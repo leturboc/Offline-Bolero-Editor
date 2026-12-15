@@ -14,15 +14,32 @@
 (function (root) {
   'use strict';
   const MAX_PL = 12, MAX_KEYS = 6, NSA_CH = 6;
+  const FN_TXT = { tal: 'TAL', tl: 'T&L', listen: 'Listen', talk: 'Talk', monitor: 'Monitor' };
+  const MODE_TXT = [' (Momentary)', ' (Latching)', ' (Auto)'];
   const norm = (s) => String(s ?? '').trim();
   const lc = (s) => norm(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const K = (s) => lc(s).replace(/[^a-z0-9]+/g, ' ').trim();
 
   // ---------------------------------------------------------------- lecture des cases
+  // fonction de touche écrite dans une case (TaL, TL, Listen, Talk, Mon…) et mode éventuel « (auto latch) »
+  function parseCell(v) {
+    const raw = lc(v); if (!raw.trim()) return null;
+    let mode = null;
+    const par = /\(([^)]*)\)/.exec(raw); const pm = par ? par[1] : '';
+    if (/auto/.test(pm)) mode = 2; else if (/latch|verrou|maintenu/.test(pm)) mode = 1; else if (/moment|fugiti|push|appui/.test(pm)) mode = 0;
+    const l = raw.replace(/\([^)]*\)/g, '').replace(/\s+/g, '');
+    if (!l) return null;
+    if (/^(tal|talkalwayslisten|talk-alwayslisten|tal\/al)$/.test(l)) return { mark: 'both', fid: 'tal', mode };
+    if (/^(tl|t\/l|t&l|t\+l|talk&listen|talkandlisten|talk\+listen|talklisten)$/.test(l)) return { mark: 'both', fid: 'tl', mode };
+    if (/^(mon|monitor)$/.test(l)) return { mark: 'listen', fid: 'monitor', mode };
+    const m = parseMark(l); if (!m) return null;
+    return { mark: m, fid: m === 'listen' ? 'listen' : m === 'talk' ? 'talk' : null, mode };
+  }
   function parseMark(v) {
-    const l = lc(v).replace(/\s+/g, '');
+    const l = lc(v).replace(/\([^)]*\)/g, '').replace(/\s+/g, '');
     if (!l) return null;
     if (/^(-|—|–|non|no|n|0|nc|\/)$/.test(l)) return null;
+    if (/^(mon|monitor)$/.test(l)) return 'listen';
     if (/^(tl|t\/l|t&l|t\+l|tal|p\/e|pe|p\+e|parle\/ecoute|both|<->|↔|⇄|2)$/.test(l)) return 'both';
     if (/^(x|✓|✔|✅|oui|yes|y|o|1|•|●|ok|v|true|vrai)$/.test(l)) return 'x';
     if (/^(t|p|talk|parle|→|->|>|tx|emet)$/.test(l)) return 'talk';
@@ -43,6 +60,7 @@
   const LISTEN_RE = /(prgm|programme|program\b|retour|ambiance|son salle|mix\b|input|entree)/;
   const TALK_RE = /(ordre|\bhp\b|annonce|sono|appel|output|sortie|oreillette)/;
   const META = [
+    ['id', /^(id|user id|userid|uid|n|no|num|numero|id bp|bp id|beltpack id|id beltpack)$/],
     ['count', /^(nb|nbre|nombre|qte|quantite|qty|count|quantity|nb bp|nb de bp|beltpacks?)$/],
     ['dept', /^(service|dept|departement|equipe|team|pole)$/],
     ['type', /^(type|nature)$/],
@@ -53,11 +71,13 @@
   const LIST_HDR = /(parle|talk|ecoute|listen|entend|communique|avec qui|a qui)/;
 
   // ---------------------------------------------------------------- repérage des tableaux
-  function findBlocks(sheets) {
-    const out = [];
-    for (const sh of sheets) {
-      if (/lisez|read ?me|aide|help|legende|legend|notice/i.test(lc(sh.name))) continue;
-      const rows = (sh.rows || []).map((r) => (r || []).map(norm));
+  // en-tête de la colonne des libellés qui indique un tableau « à l'envers » (partylines en lignes, personnes en colonnes)
+  const TRANSPOSE_RE = /^(partylines?|pl|pls|canal|canaux|channels?|groupes?|conf|conferences?|boucles?|intercom)$/;
+  const transposeRows = (rows) => { const w = Math.max(0, ...rows.map((r) => r.length)); return Array.from({ length: w }, (_, c) => rows.map((r) => r[c] || '')); };
+  function findBlocks(sheets, opts = {}) {
+    const out = []; const roles = opts.colRoles || {};
+    const META_ROLES = ['id', 'count', 'dept', 'person', 'note', 'type'];
+    const scan = (sh, rows) => {
       for (let h = 0; h < Math.min(25, rows.length - 1); h++) {
         const hdr = rows[h]; if (hdr.filter(Boolean).length < 2 || hdr.some((x) => x.length > 40)) continue;
         // corps : lignes suivantes jusqu'à deux lignes vides
@@ -67,35 +87,53 @@
         // colonne des libellés : la première colonne qui contient du texte sur la plupart des lignes
         const width = Math.max(hdr.length, ...body.map((b) => b.row.length));
         let lcol = -1;
-        for (let c = 0; c < width && lcol < 0; c++) { const filled = body.filter((b) => b.row[c] && parseMark(b.row[c]) === '?').length; if (filled >= body.length * 0.6) lcol = c; }
+        for (let c = 0; c < width && lcol < 0; c++) { const fr = roles[K(hdr[c] || '')]; if (fr && fr !== 'label') continue; if (fr === 'label') { lcol = c; break; } if (metaOf(hdr[c] || '') && metaOf(hdr[c]) !== 'person') continue; const filled = body.filter((b) => b.row[c] && /[a-z]/i.test(b.row[c]) && parseMark(b.row[c]) === '?').length; if (filled >= body.length * 0.6) lcol = c; }
         if (lcol < 0) continue;
-        const meta = {}; const markCols = []; const listCols = [];
-        for (let c = lcol + 1; c < width; c++) {
+        const meta = {}; const markCols = []; const force = {};
+        for (let c = 0; c < width; c++) {
+          if (c === lcol) continue;
           const name = hdr[c]; if (!name) continue;
+          const fr = roles[K(name)];
+          if (fr === 'ignore') continue;
+          if (META_ROLES.includes(fr)) { if (!(fr in meta)) meta[fr] = c; continue; }
+          if (fr === 'poste' || fr === 'partyline' || fr === 'externe') { markCols.push(c); force[c] = fr; continue; }
+          if (c < lcol) { const m = metaOf(name); if (m && !(m in meta)) meta[m] = c; continue; }
           const m = metaOf(name); if (m) { if (!(m in meta)) meta[m] = c; continue; }
           markCols.push(c);
         }
         // forme « liste » : Poste | Parle avec | Écoute…
         const lst = markCols.filter((c) => LIST_HDR.test(K(hdr[c])) && body.some((b) => /[a-z]{2}/i.test(b.row[c] || '') && parseMark(b.row[c]) === '?') && body.every((b) => (b.row[c] || '').split(/[,;\n+/]/).every((n) => n.trim().length <= 30)));
-        if (lst.length) { out.push({ kind: 'list', sheet: sh.name, h, hdr, body, lcol, meta, cols: lst }); break; }
+        if (lst.length && !Object.keys(force).length) return { kind: 'list', sheet: sh.name, h, hdr, body, lcol, meta, cols: lst, force };
         let marks = 0, other = 0;
         for (const b of body) for (const c of markCols) { const m = parseMark(b.row[c]); if (m === '?') other++; else if (m) marks++; }
-        if (markCols.length >= 1 && marks >= 2 && marks >= (marks + other) * 0.6) { out.push({ kind: 'matrix', sheet: sh.name, h, hdr, body, lcol, meta, cols: markCols }); break; }
+        if (markCols.length >= 1 && marks >= 2 && (marks >= (marks + other) * 0.6 || Object.keys(force).length)) return { kind: 'matrix', sheet: sh.name, h, hdr, body, lcol, meta, cols: markCols, force };
       }
+      return null;
+    };
+    for (const sh of sheets) {
+      if (/lisez|read ?me|aide|help|legende|legend|notice/i.test(lc(sh.name))) continue;
+      if (opts.sheet && sh.name !== opts.sheet) continue;
+      const rows = (sh.rows || []).map((r) => (r || []).map(norm));
+      let b = opts.transpose === true ? null : scan(sh, rows);
+      if (opts.transpose === true || (opts.transpose !== false && b && TRANSPOSE_RE.test(K(b.hdr[b.lcol] || '')))) {
+        const t = scan(sh, transposeRows(rows)); if (t) { t.transposed = true; b = t; }
+      }
+      if (b) out.push(b);
     }
     return out;
   }
 
   // ---------------------------------------------------------------- graphe
-  function buildGraph(blocks) {
+  function buildGraph(blocks, opts = {}) {
     const ent = new Map(); // clé -> poste / groupe / externe
     const warn = [];
+    let colOrder = 0;
     const get = (raw, from, chanCol) => {
       const p = parseName(raw); const k = (chanCol ? 'g:' : '') + K(p.name); if (!k || k === 'g:') return null;
       let e = ent.get(k);
-      if (!e) { e = { key: k, name: p.name, count: 1, tag: null, row: false, col: false, dept: '', people: [], type: '' }; ent.set(k, e); }
+      if (!e) { e = { key: k, name: p.name, count: 1, tag: null, row: false, col: false, dept: '', people: [], ids: [], type: '', order: 1e9 }; ent.set(k, e); }
       if (p.tag) e.tag = p.tag;
-      if (from === 'row') { e.row = true; e.count = Math.max(e.count, p.count); } else e.col = true;
+      if (from === 'row') { e.row = true; e.count = Math.max(e.count, p.count); } else { e.col = true; if (e.order === 1e9) e.order = colOrder++; }
       return e;
     };
     const cells = []; // {r, c, mark, ref}
@@ -114,13 +152,17 @@
         if (b.meta.dept != null && row[b.meta.dept]) r.dept = row[b.meta.dept];
         if (b.meta.type != null && row[b.meta.type]) r.type = lc(row[b.meta.type]);
         if (b.meta.person != null && row[b.meta.person]) r.people.push(...row[b.meta.person].split(/\s*[,;\n/]\s*/).filter(Boolean));
+        if (b.meta.id != null && row[b.meta.id]) r.ids.push(...(row[b.meta.id].match(/\d+/g) || []).map(Number));
         if (b.kind === 'matrix') {
           for (const c of b.cols) {
-            const m = parseMark(row[c]); if (!m) continue;
-            const ce = get(b.hdr[c], 'col', b.chanCols); if (!ce) continue;
-            if (b.chanCols) ce.chan = true;
-            if (m === '?') warn.push(`${ref} : « ${row[c]} » (colonne ${b.hdr[c]}) compris comme X`);
-            cells.push({ r, c: ce, mark: m === '?' ? 'x' : m, ref });
+            const fr = b.force[c]; const chan = fr ? fr !== 'poste' : b.chanCols;
+            const ce = get(b.hdr[c], 'col', chan); if (!ce) continue;
+            if (fr) ce.forced = fr === 'partyline' ? 'group' : fr === 'externe' ? 'ext' : 'person';
+            if (chan) ce.chan = true;
+            (b.colEnt || (b.colEnt = {}))[c] = ce;
+            const pc = parseCell(row[c]); if (!pc) continue;
+            if (pc.mark === '?') warn.push(`${ref} : « ${row[c]} » (colonne ${b.hdr[c]}) compris comme X`);
+            cells.push({ r, c: ce, mark: pc.mark === '?' ? 'x' : pc.mark, fid: pc.fid, mode: pc.mode, ref });
           }
         } else {
           for (const c of b.cols) {
@@ -139,6 +181,7 @@
     const isExtTag = (e) => !!e.tag || /^(nsa|4 ?fils|ext|externe|entree|sortie|input|output|audio)/.test(e.type);
     for (const e of ent.values()) {
       if (e.row) e.role = isExtTag(e) ? 'ext' : 'person';
+      else if (e.forced) e.role = e.forced;
       else if (e.tag) e.role = 'ext';
       else if (GROUP_RE.test(K(e.name))) e.role = 'group';
       else if (e.chan && !EXT_RE.test(K(e.name))) e.role = 'group';
@@ -148,12 +191,15 @@
     const pp = cells.filter((x) => x.c && x.r.role === 'person' && x.c.role === 'person' && x.r !== x.c);
     const seen = new Set(pp.map((x) => x.r.key + '>' + x.c.key));
     const full = pp.some((x) => seen.has(x.c.key + '>' + x.r.key));
-    const xMode = full ? 'dir' : 'mutual';
-    const persons = rows.filter((e) => e.role === 'person');
+    const xMode = opts.xMode === 'mutual' || opts.xMode === 'dir' ? opts.xMode : full ? 'dir' : 'mutual';
+    const persons = [...ent.values()].filter((e) => e.role === 'person');
     // liaisons
     const talk = new Map(persons.map((p) => [p.key, new Set()])); // a parle à b
     const addTalk = (a, b) => { if (a !== b && talk.has(a.key) && talk.has(b.key)) talk.get(a.key).add(b.key); };
-    const groups = new Map(); // nom -> {name, tal:Set, listen:Set, talk:Set}
+    const groups = new Map(); // nom -> {name, tal:Set, listen:Set, talk:Set, fn: Map(clé -> {fid, mode}), order}
+    const newGroup = (c) => ({ name: c.name, tal: new Set(), listen: new Set(), talk: new Set(), fn: new Map(), forced: true, order: c.order });
+    // toutes les colonnes partyline existent, même vides (le client les a prévues)
+    for (const e of [...ent.values()].filter((e) => e.role === 'group').sort((a, b) => a.order - b.order)) groups.set(e.key, newGroup(e));
     const exts = new Map(); // clé -> {e, users: Map(personKey -> {talk, listen})}
     const extUse = (x, p, t, l) => {
       let g = exts.get(x.key); if (!g) { g = { e: x, users: new Map() }; exts.set(x.key, g); }
@@ -175,8 +221,9 @@
         if (m === 'both' || m === 'talk') addTalk(r, c);
         if (m === 'both' || m === 'listen') addTalk(c, r);
       } else if (r.role === 'person' && c.role === 'group') {
-        let g = groups.get(c.key); if (!g) { g = { name: c.name, tal: new Set(), listen: new Set(), talk: new Set(), forced: true }; groups.set(c.key, g); }
+        let g = groups.get(c.key); if (!g) { g = newGroup(c); groups.set(c.key, g); }
         (x.mark === 'listen' ? g.listen : x.mark === 'talk' ? g.talk : g.tal).add(r.key);
+        if (x.fid || x.mode != null) g.fn.set(r.key, { fid: x.fid || (x.mark === 'listen' ? 'listen' : x.mark === 'talk' ? 'talk' : 'tal'), mode: x.mode });
       } else if (r.role === 'person' && c.role === 'ext') {
         const m = x.mark === 'x' ? extDefault(c) : x.mark;
         extUse(c, r, m !== 'listen', m !== 'talk');
@@ -195,13 +242,35 @@
       const f = (k) => (family.has(k) ? '@' : k);
       const out = [...G.talk.get(p.key)].map(f).sort().join(',');
       const inn = G.persons.filter((q) => G.talk.get(q.key).has(p.key)).map((q) => f(q.key)).sort().join(',');
-      const gr = [...G.groups.values()].map((g) => (g.tal.has(p.key) ? 'T' : g.listen.has(p.key) ? 'L' : g.talk.has(p.key) ? 'P' : '-')).join('');
+      const gr = [...G.groups.values()].map((g) => { const f = g.fn.get(p.key); return (g.tal.has(p.key) ? 'T' : g.listen.has(p.key) ? 'L' : g.talk.has(p.key) ? 'P' : '-') + (f ? f.fid + f.mode : ''); }).join(',');
       const ex = [...G.exts.values()].map((x) => { const u = x.users.get(p.key); return u ? (u.talk ? 't' : '') + (u.listen ? 'l' : '') : '-'; }).join('');
       return [out, inn, gr, ex, lc(p.dept)].join('|');
     };
-    const fam = new Map();
-    for (const p of G.persons) { const b = K(base(p.name)); if (!fam.has(b)) fam.set(b, []); fam.get(b).push(p); }
+    // membres (beltpacks) d'un poste : nom et User ID éventuel
+    const membersOf = (p) => Array.from({ length: p.count }, (_, i) => ({ name: p.people[i] || (p.count > 1 ? `${p.name} ${i + 1}` : p.name), id: p.ids[i] }));
     const nodes = []; const of = new Map();
+    // 1. postes sans liaison directe entre personnes (tableau « utilisateurs × partylines ») : mêmes touches + nom commun -> un profil
+    //    « SON1 (Mika) », « SON1 (Paul) » -> SON1 ; « Amanda (prod) », « Julie (prod) » -> prod ; « Light (Thomas) », « Light Remi » -> Light
+    const linked = (p) => G.talk.get(p.key).size > 0 || G.persons.some((q) => G.talk.get(q.key).has(p.key));
+    const commonLabel = (names) => {
+      const outside = names.map((n) => n.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim());
+      const words = outside.map((n) => n.split(' '));
+      const pre = []; for (let i = 0; ; i++) { const w = words[0][i]; if (!w || words.some((x) => !x[i] || K(x[i]) !== K(w))) break; pre.push(w); }
+      if (pre.join(' ').length >= 3) return pre.join(' ').replace(/[\s\-_#.:]+$/, '');
+      const par = names.map((n) => { const m = /\(([^)]*)\)/.exec(n); return m ? m[1].trim() : ''; });
+      if (par[0] && par.every((x) => K(x) === K(par[0]))) return par[0];
+      return '';
+    };
+    const bySig0 = new Map();
+    for (const p of G.persons) if (!linked(p)) { const s = sig(p, new Set()); if (!bySig0.has(s)) bySig0.set(s, []); bySig0.get(s).push(p); }
+    for (const [, same] of bySig0) {
+      if (same.length < 2) continue;
+      const label = commonLabel(same.map((p) => p.name)); if (!label) continue;
+      const n = { name: label, count: same.reduce((a, p) => a + p.count, 0), members: same.flatMap(membersOf), dept: same[0].dept, keys: same.map((p) => p.key), self: true };
+      nodes.push(n); for (const p of same) of.set(p.key, n);
+    }
+    const fam = new Map();
+    for (const p of G.persons) { if (of.has(p.key)) continue; const b = K(base(p.name)); if (!fam.has(b)) fam.set(b, []); fam.get(b).push(p); }
     for (const [, list] of fam) {
       const keys = new Set(list.map((p) => p.key));
       const bySig = new Map();
@@ -211,13 +280,16 @@
         const n = {
           name: merged ? base(same[0].name) : same[0].name,
           count: same.reduce((a, p) => a + p.count, 0),
-          people: merged ? same.flatMap((p) => (p.people.length ? p.people : p.count > 1 ? Array.from({ length: p.count }, (_, i) => p.name + ' ' + (i + 1)) : [p.name])) : same[0].people,
+          members: same.flatMap(membersOf),
           dept: same[0].dept, keys: same.map((p) => p.key),
           self: merged ? same.some((p) => same.some((q) => q !== p && G.talk.get(p.key).has(q.key) && G.talk.get(q.key).has(p.key))) || same.length > 1 : (same[0].count > 1),
         };
         nodes.push(n); for (const p of same) of.set(p.key, n);
       }
     }
+    // ordre du tableau
+    const pos = new Map(G.persons.map((p, i) => [p.key, i]));
+    nodes.sort((a, b) => Math.min(...a.keys.map((k) => pos.get(k))) - Math.min(...b.keys.map((k) => pos.get(k))));
     // liaisons entre nœuds
     for (const n of nodes) { n.out = new Set(); n.inn = new Set(); }
     for (const p of G.persons) for (const k of G.talk.get(p.key)) { const a = of.get(p.key), b = of.get(k); if (a !== b) { a.out.add(b); b.inn.add(a); } }
@@ -242,9 +314,9 @@
 
   // ---------------------------------------------------------------- déduction
   function infer(sheets, opts = {}) {
-    const blocks = findBlocks(sheets);
+    const blocks = findBlocks(sheets, opts);
     if (!blocks.length) return null;
-    const G = buildGraph(blocks);
+    const G = buildGraph(blocks, opts);
     if (G.persons.length < 1) return null;
     const warnings = G.warn.slice();
     const { nodes, of } = mergePersons(G);
@@ -253,7 +325,9 @@
     // 1. partylines imposées par le tableau (colonnes GENERAL, PL …)
     for (const g of G.groups.values()) {
       const S = (set) => new Set([...set].map((k) => of.get(k)));
-      pls.push({ name: g.name, tal: S(g.tal), listen: S(g.listen), talk: S(g.talk), forced: true });
+      const fn = new Map(); for (const [k, f] of g.fn) fn.set(of.get(k), f);
+      pls.push({ name: g.name.slice(0, 24), tal: S(g.tal), listen: S(g.listen), talk: S(g.talk), fn, forced: true, order: g.order });
+      if (!g.tal.size && !g.listen.size && !g.talk.size) warnings.push(`Partyline « ${g.name} » : personne dessus (créée quand même)`);
     }
     // 2. conversations (dans les deux sens) -> partylines par recouvrement en cliques
     const adj = new Map(nodes.map((n) => [n, new Set([...n.out].filter((m) => m.out.has(n)))]));
@@ -341,9 +415,15 @@
     for (const n of nodes) {
       const keys = [];
       const size = (p) => p.tal.size + p.listen.size;
-      for (const p of pls.filter((p) => p.tal.has(n)).sort((a, b) => size(b) - size(a))) keys.push({ t: 'TAL ' + p.name, why: 'partyline' });
-      for (const p of pls.filter((p) => p.listen.has(n))) keys.push({ t: 'Listen ' + p.name, why: 'écoute seule' });
-      for (const p of pls.filter((p) => p.talk.has(n))) keys.push({ t: 'Talk ' + p.name, why: 'parole seule' });
+      // partylines du tableau : dans l'ordre des colonnes, avec la fonction écrite dans la case
+      for (const p of pls.filter((p) => p.forced && (p.tal.has(n) || p.listen.has(n) || p.talk.has(n))).sort((a, b) => a.order - b.order)) {
+        const f = p.fn && p.fn.get(n); const fid = f ? f.fid : p.tal.has(n) ? 'tal' : p.listen.has(n) ? 'listen' : 'talk';
+        keys.push({ t: FN_TXT[fid] + ' ' + p.name + (f && f.mode != null ? MODE_TXT[f.mode] : ''), why: 'partyline' });
+      }
+      const auto = pls.filter((p) => !p.forced);
+      for (const p of auto.filter((p) => p.tal.has(n)).sort((a, b) => size(b) - size(a))) keys.push({ t: 'TAL ' + p.name, why: 'partyline' });
+      for (const p of auto.filter((p) => p.listen.has(n))) keys.push({ t: 'Listen ' + p.name, why: 'écoute seule' });
+      for (const p of auto.filter((p) => p.talk.has(n))) keys.push({ t: 'Talk ' + p.name, why: 'parole seule' });
       for (const c of chans) for (const y of c.users) if (y.node === n) keys.push({ t: (y.u.talk && y.u.listen ? 'T&L ' : y.u.talk ? 'Talk ' : 'Listen ') + c.name, why: 'externe' });
       if (keys.length > MAX_KEYS) warnings.push(`${n.name} : ${keys.length} touches nécessaires pour ${MAX_KEYS} disponibles, non placées : ${keys.slice(MAX_KEYS).map((k) => k.t).join(', ')}`);
       profiles.push({ node: n, keys: keys.slice(0, MAX_KEYS), all: keys });
@@ -360,17 +440,35 @@
       const k = pr.keys.map((x) => x.t); while (k.length < MAX_KEYS) k.push('');
       req.profiles.push({ name: pr.name, bpName: pr.node.name.slice(0, 24), keys: k, reply: 'Reply', ref: ref('Profil ' + pr.name), cols: [] });
     }
+    // User ID : celui du tableau s'il y en a un, sinon le premier libre
+    const usedIds = new Set(opts.usedUids || []); const dupIds = new Set();
+    for (const pr of profiles) for (const m of pr.node.members) if (m.id != null) { if (usedIds.has(m.id)) dupIds.add(m.id); usedIds.add(m.id); }
+    for (const d of dupIds) warnings.push(`User ID ${d} utilisé deux fois (dans le tableau ou déjà dans la config)`);
     let uid = (opts.firstUid || 1);
+    const freeId = () => { while (usedIds.has(uid)) uid++; usedIds.add(uid); return uid; };
     for (const pr of profiles) {
       const n = pr.node;
-      for (let i = 0; i < n.count; i++) {
-        const nm = n.people[i] || (n.count > 1 ? `${n.name} ${i + 1}` : n.name);
-        req.beltpacks.push({ name: nm.slice(0, 24), uid: uid++, profile: pr.name, serial: '', note: n.count > 1 ? `${n.name} ${i + 1}/${n.count}` : '', ref: ref('Beltpack ' + nm) });
+      for (let i = 0; i < n.members.length; i++) {
+        const m = n.members[i]; const nm = m.name;
+        const id = m.id != null && m.id >= 0 && m.id <= 999 ? m.id : freeId();
+        req.beltpacks.push({ name: nm.slice(0, 24), uid: id, profile: pr.name, serial: '', note: n.count > 1 ? `${n.name} ${i + 1}/${n.count}` : '', ref: ref('Beltpack ' + nm) });
       }
     }
     const report = {
-      sheets: [...new Set(blocks.map((b) => b.sheet))], kind: blocks[0].kind, xMode: G.xMode,
-      persons: nodes.map((n) => ({ name: n.name, count: n.count, people: n.people })),
+      sheets: [...new Set(blocks.map((b) => b.sheet))], kind: blocks[0].kind, xMode: G.xMode, xAuto: !opts.xMode,
+      // ce que l'outil a compris de chaque colonne (modifiable dans l'aperçu)
+      blocks: blocks.map((b) => ({ sheet: b.sheet, transposed: !!b.transposed, kind: b.kind, label: b.hdr[b.lcol], cols: (() => {
+        const roleOf = { person: 'poste', group: 'partyline', ext: 'externe' };
+        const list = [];
+        b.hdr.forEach((h, c) => {
+          if (!h || c === b.lcol) return;
+          const metaRole = Object.keys(b.meta).find((k) => b.meta[k] === c);
+          const e = b.colEnt && b.colEnt[c];
+          list.push({ h, role: metaRole || (b.kind === 'list' && b.cols.includes(c) ? 'liste' : e ? roleOf[e.role] || 'externe' : 'ignore'), forced: !!(opts.colRoles && opts.colRoles[K(h)]) });
+        });
+        return list;
+      })() })),
+      persons: nodes.map((n) => ({ name: n.name, count: n.count, members: n.members })),
       partylines: pls.map((p) => ({ name: p.name, tal: [...p.tal].map((n) => n.name), listen: [...p.listen].map((n) => n.name), talk: [...p.talk].map((n) => n.name), forced: p.forced })),
       nsa: chans.map((c, i) => ({ name: c.name, type: c.type, nsa: 'NSA ' + (Math.floor(i / NSA_CH) + 1), pair: (i % NSA_CH) + 1, users: c.users.map((y) => y.node.name + (y.u.talk && y.u.listen ? '' : y.u.talk ? ' (parle)' : ' (écoute)')) })),
       profiles: profiles.map((p) => ({ name: p.name, count: p.node.count, keys: p.all.map((k) => k.t) })),

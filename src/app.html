@@ -193,6 +193,8 @@ ul.checks li.w{background:rgba(217,162,58,.14);color:#8a5a00}ul.checks li.w:befo
 .ok-line{color:var(--ok);font-weight:600}
 .inf{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0 10px}.inf th{text-align:left;font-weight:600;color:var(--mut,#667);font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:5px 8px;border-bottom:1px solid #dde2ea}.inf td{padding:5px 8px;border-bottom:1px solid #eef1f5;vertical-align:top}.inf td.k{white-space:nowrap}.inf .x{color:#c0392b}.inf b{font-weight:600}
 .infbox{margin-top:12px;background:#eef4ff;border:1px solid #cfdffb;color:#1f2937;padding:10px 12px;border-radius:8px;font-size:12.5px;line-height:1.5}.infbox a{color:#2563eb}
+.rdbar{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;margin:4px 0 8px}.rdbar label{display:flex;gap:6px;align-items:center}.rdbar select{font-size:12px}
+.rdcols{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.rdc{display:flex;flex-direction:column;gap:3px;border:1px solid #dde2ea;border-radius:7px;padding:6px 8px;min-width:110px;max-width:170px;font-size:12px;background:#fff}.rdc b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rdc i{font-style:normal;color:#778;font-size:11px}.rdc select{font-size:11.5px}.rdc.forced{border-color:#3d8bfd;box-shadow:0 0 0 1px #3d8bfd inset}.rdc.lab0{background:#f4f6fa}
 .infh{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#556;margin:14px 0 2px}
 .mxwrap{overflow:auto;max-height:calc(100vh - 260px);border:1px solid var(--line);border-radius:6px}
 table.mx{border-collapse:separate;border-spacing:0;font-size:12px}
@@ -264,6 +266,9 @@ table.rt.keys td{font-size:12px}
 </script>
 <script>
 /*__MATRIX__*/
+</script>
+<script>
+/*__PDF__*/
 </script>
 <script>
 'use strict';
@@ -1119,13 +1124,28 @@ async function sheetTemplate() {
   for (const s of sh) if (ex[s.name]) s.rows = [s.rows[0], ...ex[s.name]];
   download(SX.writeXlsx(sh), 'Modele_demande_intercom_Bolero.xlsx', XLSX_TYPE); toast('Modèle téléchargé');
 }
+// « Lecture du tableau » : ce que l'outil a compris de chaque colonne, modifiable
+const COL_ROLES = [['poste', 'Poste (personne)'], ['partyline', 'Partyline'], ['externe', 'Source externe (NSA)'], ['id', 'User ID'], ['count', 'Quantité de BP'], ['person', 'Nom des personnes'], ['dept', 'Service'], ['ignore', 'Ignorer']];
+function readingHtml(r, sheets, o) {
+  const key = (h) => String(h).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const b = r.blocks[0];
+  const sheetNames = sheets.map((x) => x.name).filter((n) => !/lisez|read ?me/i.test(n));
+  return `<div class="infh">Lecture du tableau <span class="note" style="text-transform:none;letter-spacing:0;font-weight:400">— corrige ici si l'outil s'est trompé, tout est recalculé</span></div>
+    <div class="rdbar">
+      ${sheetNames.length > 1 ? `<label>Feuille <select id="rdSheet"><option value="">${esc(b.sheet)} (trouvée)</option>${sheetNames.filter((n) => n !== b.sheet).map((n) => `<option ${o.sheet === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
+      <label><input type="checkbox" id="rdTranspose" ${b.transposed ? 'checked' : ''}> Tableau à l'envers (partylines en lignes, personnes en colonnes)</label>
+      ${r.kind === 'matrix' && r.blocks[0].cols.some((c) => c.role === 'poste') ? `<label>Un X entre deux postes : <select id="rdX"><option value="">automatique (${r.xMode === 'mutual' ? 'les deux se parlent' : 'la ligne parle à la colonne'})</option><option value="mutual" ${o.xMode === 'mutual' ? 'selected' : ''}>les deux se parlent</option><option value="dir" ${o.xMode === 'dir' ? 'selected' : ''}>la ligne parle à la colonne</option></select></label>` : ''}
+    </div>
+    <div class="rdcols"><span class="rdc lab0"><b>${esc(b.label || '')}</b><i>noms des postes</i></span>
+      ${b.cols.map((c) => c.role === 'liste' ? `<span class="rdc"><b>${esc(c.h)}</b><i>liste de noms</i></span>` : `<span class="rdc ${c.forced ? 'forced' : ''}"><b title="${esc(c.h)}">${esc(c.h)}</b><select data-col="${esc(key(c.h))}">${c.forced ? '<option value="">(automatique)</option>' : ''}${COL_ROLES.map(([v, l]) => `<option value="${v}" ${c.role === v ? 'selected' : ''}>${l}</option>`).join('')}</select></span>`).join('')}
+    </div>`;
+}
 // rapport de la déduction (matrice « qui parle à qui »)
 function inferHtml(r, dry) {
   const list = (a) => a.length ? a.map(esc).join(', ') : '<span class="note">—</span>';
   const nbp = r.persons.reduce((a, p) => a + p.count, 0);
   return `<div class="infbox"><div><b>Matrice « qui parle à qui » détectée</b> (${r.sheets.map(esc).join(', ')}) : ${r.persons.length} poste(s), ${nbp} beltpack(s).
-    ${r.kind === 'list' ? 'Forme liste.' : r.xMode === 'mutual' ? 'Tableau rempli à moitié : un X veut dire que les deux se parlent et s\'entendent.' : 'Les deux moitiés sont remplies : un X veut dire « la ligne parle à la colonne » ; si la case en face est vide, c\'est un sens unique.'}
-    Personne n'entend quelqu'un qu'il ne doit pas entendre. <a href="#" id="infXlsx">Télécharger le résultat en tableur détaillé</a> pour renommer ou retoucher avant d'importer.</div></div>
+    ${r.kind === 'list' ? 'Forme liste (Poste | Parle avec | Écoute).' : !r.blocks[0].cols.some((c) => c.role === 'poste') ? 'Tableau postes × partylines : chaque case donne la touche (TaL, TL, Listen, X…), dans l\'ordre des colonnes.' : r.xMode === 'mutual' ? 'Tableau rempli à moitié : un X veut dire que les deux se parlent et s\'entendent. Personne n\'entend quelqu\'un qu\'il ne doit pas entendre.' : 'Les deux moitiés sont remplies : un X veut dire « la ligne parle à la colonne » ; si la case en face est vide, c\'est un sens unique.'} <a href="#" id="infXlsx">Télécharger le résultat en tableur détaillé</a> pour renommer ou retoucher avant d'importer.</div></div>
     <div class="infh">Partylines déduites (${r.partylines.length}/12)</div>
     <table class="inf"><tr><th>Partyline</th><th>Sur la partyline (Talk - Always Listen)</th><th>Écoute seule</th><th>Parle seule</th></tr>
       ${r.partylines.map((p) => `<tr><td class="k"><b>${esc(p.name)}</b>${p.forced ? ' <span class="note">(colonne du tableau)</span>' : ''}</td><td>${list(p.tal)}</td><td>${list(p.listen)}</td><td>${list(p.talk)}</td></tr>`).join('')}</table>
@@ -1139,43 +1159,98 @@ function inferHtml(r, dry) {
 }
 function matrixTemplate() { download(SX.writeXlsx(MI.templateSheets()), 'Modele_qui_parle_a_qui.xlsx', XLSX_TYPE); toast('Modèle matrice téléchargé'); }
 function sheetImport() {
-  const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.xlsx,.ods,.csv,.tsv,.txt';
+  const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.xlsx,.ods,.csv,.tsv,.txt,.pdf';
   i.onchange = async () => {
     try {
       const sheets = [];
       for (const f of i.files) sheets.push(...(await SX.readSpreadsheet(new Uint8Array(await f.arrayBuffer()), f.name)));
-      let req = SX.requestFromSheets(sheets), inf = null;
-      if (!req.profiles.length && !req.partylines.length && !req.nsa.length) { // pas le modèle détaillé : matrice « qui parle à qui » ?
-        const firstUid = 1 + Math.max(0, ...(cfg && cfg.beltpacks ? cfg.beltpacks.list.map((b) => b.uid) : []), ...loadPlan().map((r) => +r.uid || 0));
-        inf = MI.infer(sheets, { existingPartylines: cfg && cfg.partylines ? cfg.partylines.list.length : 0, firstUid });
-        if (inf) req = Object.assign(inf.req, { network: req.network });
-      }
+      const detailed = SX.requestFromSheets(sheets);
+      let req = detailed, inf = null;
+      const inferOpts = {};
+      // matrice « qui parle à qui » (ou tableau utilisateurs × partylines) : déduction, réglable dans l'aperçu
+      const runInfer = () => {
+        const used = [...(cfg && cfg.beltpacks ? cfg.beltpacks.list.map((b) => b.uid) : []), ...loadPlan().map((r) => +r.uid).filter((n) => !isNaN(n))];
+        inf = MI.infer(sheets, Object.assign({ existingPartylines: 0, firstUid: 1, usedUids: cfg ? used : [] }, inferOpts));
+        req = inf ? Object.assign(inf.req, { network: detailed.network }) : detailed;
+      };
+      if (!detailed.profiles.length && !detailed.partylines.length && !detailed.nsa.length) runInfer();
       const total = req.partylines.length + req.profiles.length + req.nsa.length + req.beltpacks.length + (req.network ? 1 : 0);
-      if (!total) { alert('Rien de reconnu dans ce fichier.\nIl faut soit une matrice « qui parle à qui » (postes en lignes, mêmes postes ou partylines en colonnes, des X dans les cases), soit le modèle détaillé. Les deux modèles sont dans le menu Tableur.'); return; }
+      if (!total) { alert('Rien de reconnu dans ce fichier.\nIl faut soit une matrice « qui parle à qui » (postes en lignes, mêmes postes ou partylines en colonnes, des X ou des fonctions TaL / TL / Listen dans les cases), soit le modèle détaillé. Les deux modèles sont dans le menu Tableur.'); return; }
       const fresh = !cfg;
-      const base = cfg ? C.parseRaw(C.serializeRaw(cfg)) : await C.newFromTemplate(b64ToBytes(TEMPLATE_B64), (req.network && req.network.name) || 'Bolero-Net');
-      const dry = SX.applyRequest(C, base, req); // essai à blanc pour montrer le résultat
-      const nsaNames = [...new Set(req.nsa.map((r) => r.name.toUpperCase()))];
-      dlgSimple('Importer la demande intercom', `
-        <div class="cols3">${grp('Trouvé dans le fichier', `<p class="note" style="margin:0">${req.network ? 'Réseau : <b>' + esc(req.network.name) + '</b><br>' : ''}${req.partylines.length} Partyline(s)<br>${req.profiles.length} profil(s)<br>${nsaNames.length} NSA (${req.nsa.length} ligne(s))<br>${req.beltpacks.length} beltpack(s) pour le plan d'appairage</p>`)}
-        ${grp('Ce qui sera fait', `<p class="note" style="margin:0">${dry.created.length} création(s), ${dry.updated.length} mise(s) à jour<br>${fresh ? 'Nouvelle configuration' : 'Ajouté à la configuration ouverte (rien n\'est supprimé)'}</p>`)}
+      const K = (x) => String(x || '').trim().toUpperCase();
+      // ce qui est dans la config ouverte mais plus dans la demande (seulement pour les parties que la demande décrit)
+      let gone, nGone;
+      const computeGone = () => {
+      gone = { partylines: [], profiles: [], plan: [] };
+      if (!fresh) {
+        if (req.partylines.length && cfg.partylines) gone.partylines = cfg.partylines.list.filter((p) => !req.partylines.some((r) => K(r.name) === K(p.name)));
+        if (req.profiles.length && cfg.profiles) gone.profiles = cfg.profiles.list.filter((p) => p.id !== 0 && p.ok && !req.profiles.some((r) => K(r.name) === K(p.name)));
+        if (req.beltpacks.length) gone.plan = loadPlan().filter((x) => !req.beltpacks.some((r) => K(r.name) === K(x.name)));
+      }
+      nGone = gone.partylines.length + gone.profiles.length + gone.plan.length;
+      };
+      computeGone();
+      // essai à blanc, avec ou sans retrait
+      const prepare = async (remove) => {
+        const base = cfg ? C.clone(cfg) : await C.newFromTemplate(b64ToBytes(TEMPLATE_B64), (req.network && req.network.name) || 'Bolero-Net');
+        if (remove) {
+          for (const p of gone.profiles) C.removeProfile(base, p.id);
+          for (const p of gone.partylines) C.removePartyline(base, p.id);
+        }
+        const dry = SX.applyRequest(C, base, req);
+        const diff = fresh ? [] : C.diffConfigs(cfg, base, { byName: true });
+        return { base, dry, diff, remove };
+      };
+      let cur = await prepare(false);
+      const draw = () => {
+        const { dry, diff } = cur;
+        $('#dlg .dbody').innerHTML = `
+        <div class="cols3">${grp('Trouvé dans le fichier', `<p class="note" style="margin:0">${req.network ? 'Réseau : <b>' + esc(req.network.name) + '</b><br>' : ''}${req.partylines.length} Partyline(s)<br>${req.profiles.length} profil(s)<br>${new Set(req.nsa.map((r) => r.name.toUpperCase())).size} NSA (${req.nsa.length} canal/canaux)<br>${req.beltpacks.length} beltpack(s) pour le plan d'appairage</p>`)}
+        ${grp('Ce qui sera fait', `<p class="note" style="margin:0">${dry.created.length} création(s), ${dry.updated.length} mise(s) à jour${cur.remove && nGone ? `, ${nGone} retrait(s)` : ''}<br>${fresh ? 'Nouvelle configuration' : 'Appliqué à la configuration ouverte'}</p>`)}
         ${grp('Problèmes', dry.errors.length ? `<p class="note" style="margin:0">${dry.errors.length} case(s) ignorée(s), voir ci-dessous</p>` : '<p class="ok-line" style="margin:0">✓ Aucun</p>')}</div>
         ${dry.errors.length ? `<ul class="checks">${dry.errors.map((e) => `<li class="w">${esc(e)}</li>`).join('')}</ul>` : ''}
-        ${inf ? inferHtml(inf.report, dry) : ''}
-        ${req.ignored.length && !inf ? `<p class="note">Tableaux non reconnus (ignorés) : ${req.ignored.map(esc).join(', ')}</p>` : ''}`,
-      async () => {
-        if (fresh) { cfg = base; fileName = ''; tab = 'profiles'; for (const k in sel) delete sel[k]; }
-        else SX.applyRequest(C, cfg, req);
-        const plan = loadPlan();
-        for (const r of dry.plan) if (!plan.some((x) => x.name === r.name && String(x.uid) === String(r.uid))) plan.push(r);
+        ${!fresh ? changesHtml(diff, gone, nGone, cur.remove) : ''}
+        ${inf ? readingHtml(inf.report, sheets, inferOpts) + inferHtml(inf.report, dry) : ''}
+        ${req.ignored.length && !inf ? `<p class="note">Tableaux non reconnus (ignorés) : ${req.ignored.map(esc).join(', ')}</p>` : ''}`;
+        const dx = $('#infXlsx'); if (dx) dx.onclick = (e) => { e.preventDefault(); download(SX.writeXlsx(SX.sheetsFromConfig(C, cur.base, cur.dry.plan)), 'Config_deduite.xlsx', XLSX_TYPE); toast('Détail téléchargé : modifie-le puis réimporte-le'); };
+        const rm = $('#chgRemove'); if (rm) rm.onchange = async () => { cur = await prepare(rm.checked); draw(); };
+        // réglages de lecture : on relance la déduction
+        const rerun = async () => { const keep = cur.remove; runInfer(); if (!inf) { alert('Plus rien de reconnu avec ces réglages.'); return; } computeGone(); cur = await prepare(keep); draw(); };
+        $$('#dlg [data-col]').forEach((sl) => sl.onchange = () => { const k = sl.dataset.col; if (sl.value === '') delete (inferOpts.colRoles || {})[k]; else (inferOpts.colRoles = inferOpts.colRoles || {})[k] = sl.value; rerun(); });
+        const tr = $('#rdTranspose'); if (tr) tr.onchange = () => { inferOpts.transpose = tr.checked; inferOpts.colRoles = {}; rerun(); };
+        const xm = $('#rdX'); if (xm) xm.onchange = () => { if (xm.value) inferOpts.xMode = xm.value; else delete inferOpts.xMode; rerun(); };
+        const sh = $('#rdSheet'); if (sh) sh.onchange = () => { if (sh.value) inferOpts.sheet = sh.value; else delete inferOpts.sheet; inferOpts.colRoles = {}; rerun(); };
+      };
+      dlgSimple('Importer la demande intercom', '', async () => {
+        const { base, dry, remove } = cur;
+        cfg = base; if (fresh) { fileName = ''; tab = 'profiles'; for (const k in sel) delete sel[k]; }
+        let plan = remove ? loadPlan().filter((x) => !gone.plan.includes(x)) : loadPlan();
+        for (const r of dry.plan) {
+          const same = plan.find((x) => K(x.name) === K(r.name));
+          if (same) Object.assign(same, r); else plan.push(r);
+        }
         savePlan(plan); setDirty(); render();
-        toast(`Demande importée : ${dry.created.length} création(s), ${dry.updated.length} mise(s) à jour`, 4500);
+        toast(`Demande importée : ${dry.created.length} création(s), ${dry.updated.length} mise(s) à jour${remove && nGone ? `, ${nGone} retrait(s)` : ''}`, 4500);
       }, 'Importer');
       $('#dlg').style.width = 'min(1100px,96vw)';
-      const dx = $('#infXlsx'); if (dx) dx.onclick = (e) => { e.preventDefault(); download(SX.writeXlsx(SX.sheetsFromConfig(C, base, dry.plan)), 'Config_deduite.xlsx', XLSX_TYPE); toast('Détail téléchargé : modifie-le puis réimporte-le'); };
-    } catch (err) { alert('Impossible de lire ce tableur :\n' + err.message); }
+      draw();
+    } catch (err) { alert('Impossible de lire ce fichier :\n' + err.message); }
   };
   i.click();
+}
+// « Ce qui a changé » : la demande comparée à la configuration ouverte (ex. le client renvoie une version modifiée)
+function changesHtml(diff, gone, nGone, remove) {
+  const sections = [...new Set(diff.map((d) => d.section))];
+  const MAX = 300;
+  return `<div class="infh">Ce qui change par rapport à la configuration ouverte (${diff.length})</div>
+    ${nGone ? `<div class="infbox" style="margin-top:4px"><label class="lab" style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="chgRemove" ${remove ? 'checked' : ''} style="margin-top:3px">
+      <span><b>Retirer ce qui n'est plus dans la demande</b> (${nGone}) :
+      ${gone.partylines.length ? `<br>Partylines : ${gone.partylines.map((p) => esc(p.name)).join(', ')}` : ''}
+      ${gone.profiles.length ? `<br>Profils : ${gone.profiles.map((p) => esc(p.name)).join(', ')} <span class="note">(leurs beltpacks passent sur le Default Profile)</span>` : ''}
+      ${gone.plan.length ? `<br>Plan d'appairage : ${gone.plan.map((p) => esc(p.name)).join(', ')}` : ''}</span></label></div>` : ''}
+    ${diff.length ? `<div style="max-height:40vh;overflow:auto"><table class="inf"><tr><th>Partie</th><th>Élément</th><th>Avant</th><th>Après</th></tr>
+      ${sections.map((sec) => diff.filter((d) => d.section === sec).slice(0, MAX).map((d) => `<tr><td class="k">${esc(sec)}</td><td>${esc(d.item)}</td><td>${esc(String(d.a))}</td><td><b>${esc(String(d.b))}</b></td></tr>`).join('')).join('')}
+    </table></div>` : '<p class="ok-line">✓ Aucun changement : la configuration correspond déjà à la demande.</p>'}`;
 }
 
 // ------------------------------------------------------------------ matrice de routage

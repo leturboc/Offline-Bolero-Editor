@@ -499,10 +499,17 @@
     return cfg;
   }
 
+  // Copie indépendante (essais à blanc) : garde ce qui vient du fichier d'origine
+  function clone(cfg) {
+    const c = parseRaw(serializeRaw(cfg));
+    c.containerVersion = cfg.containerVersion; c.originalRaw = cfg.originalRaw;
+    c.warnings = cfg.warnings.slice(); if (cfg.template) c.template = cfg.template;
+    return c;
+  }
   // Sauvegarde : met à jour les horodatages des blocs modifiés et de l'en-tête.
   async function save(cfg, { touchTimestamps = true } = {}) {
     let raw = serializeRaw(cfg);
-    if (touchTimestamps && !eq(raw, cfg.originalRaw)) {
+    if (touchTimestamps && !(cfg.originalRaw && eq(raw, cfg.originalRaw))) {
       const ts = nowTs();
       cfg.blocks.forEach((blk) => { if (blk.dirty) blk.ts = Math.max(ts, blk.ts + 1); });
       cfg.header[0] = (ts >>> 24) & 0xff; cfg.header[1] = (ts >>> 16) & 0xff; cfg.header[2] = (ts >>> 8) & 0xff; cfg.header[3] = ts & 0xff;
@@ -773,7 +780,8 @@
   }
 
   // ---------------------------------------------------------------- comparaison de deux configurations
-  function diffConfigs(a, b) {
+  // opts.byName : partylines et profils associés par leur nom (comparaison avec une demande réimportée)
+  function diffConfigs(a, b, opts = {}) {
     const rows = [];
     const add = (section, item, va, vb) => { if (String(va) !== String(vb)) rows.push({ section, item, a: va === undefined ? '—' : va, b: vb === undefined ? '—' : vb }); };
     add('Network Space', 'Name', a.network && a.network.name, b.network && b.network.name);
@@ -789,8 +797,8 @@
     const L = (c, k) => (c[k] ? c[k].list : []);
     const keysF = (i) => [i === 6 ? 'Reply' : 'Key ' + (i + 1), (x, c) => (x.ok ? keyText(c, x.keys[i]) || 'None' : '(non lisible)')];
     const K = [0, 1, 2, 3, 4, 5, 6].map(keysF);
-    byKey(L(a, 'partylines'), L(b, 'partylines'), (x) => x.id, 'Partylines', (x) => x.id + ' ' + x.name, [['Name', (x) => x.name], ['Enabled', (x) => (x.enabled ? 'oui' : 'non')], ['Show on Reply', (x) => (x.showOnReply ? 'oui' : 'non')]]);
-    byKey(L(a, 'profiles'), L(b, 'profiles'), (x) => x.id, 'Profiles', (x) => x.name, [['Name', (x) => x.name], ['Name (BP)', (x) => x.bpName], ...K, ['Autres réglages (audio, menus…)', (x) => (x.ok ? 'empreinte ' + hash(x.rest) : '')]]);
+    byKey(L(a, 'partylines'), L(b, 'partylines'), opts.byName ? (x) => x.name.trim().toUpperCase() : (x) => x.id, 'Partylines', (x) => x.id + ' ' + x.name, [['Name', (x) => x.name], ['Enabled', (x) => (x.enabled ? 'oui' : 'non')], ['Show on Reply', (x) => (x.showOnReply ? 'oui' : 'non')]]);
+    byKey(L(a, 'profiles'), L(b, 'profiles'), opts.byName ? (x) => x.name.trim().toUpperCase() : (x) => x.id, 'Profiles', (x) => x.name, [['Name', (x) => x.name], ['Name (BP)', (x) => x.bpName], ...K, ['Autres réglages (audio, menus…)', (x) => (x.ok ? 'empreinte ' + hash(x.rest) : '')]]);
     const prName = (c, id) => { const p = L(c, 'profiles').find((x) => x.id === id); return p ? p.name : id; };
     byKey(L(a, 'beltpacks'), L(b, 'beltpacks'), (x) => hex(x.dev), 'Beltpacks', (x) => x.name, [['Name', (x) => x.name], ['ID', (x) => x.uid], ['Profile', (x, c) => prName(c, x.profile)], ...K]);
     byKey(L(a, 'io'), L(b, 'io'), (x) => x.id, 'IO Devices', (x) => x.name, [['Name', (x) => x.name], ['Multicast IP', (x) => ipToStr(x.stream1)], ['Pairs', (x) => x.pairs.map((p) => PAIR_MODES[p.mode] || p.mode).join(' / ')], ['Hardware', (x) => hex(x.hw).toUpperCase()]]);
@@ -821,7 +829,7 @@
   }
 
   const api = {
-    crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, load, save, newFromTemplate, makeBlankTemplate,
+    crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, clone, load, save, newFromTemplate, makeBlankTemplate,
     KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
     funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
     propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,

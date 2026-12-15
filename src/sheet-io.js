@@ -148,8 +148,13 @@
   }
   async function readSpreadsheet(bytes, fileName = '') {
     const ext = (fileName.split('.').pop() || '').toLowerCase();
+    if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) { // %PDF
+      const P = (typeof PdfTable !== 'undefined' && PdfTable) || (typeof require === 'function' ? require('./pdf-table.js') : null);
+      if (!P) throw new Error('Lecture PDF indisponible');
+      return P.read(bytes);
+    }
     if (ext === 'csv' || ext === 'txt' || ext === 'tsv') return readCsv(new TextDecoder().decode(bytes), fileName);
-    if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error('Format non reconnu : utilise .xlsx, .ods ou .csv');
+    if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error('Format non reconnu : utilise .xlsx, .ods, .csv ou .pdf');
     const z = await unzip(bytes);
     if (z.has('xl/workbook.xml')) return readXlsx(bytes);
     if (z.has('content.xml')) return readOds(bytes);
@@ -211,13 +216,17 @@
         return { fid, dest, mode };
       }
     }
+    // pas de fonction écrite : le nom seul (« Show Call ») -> fonction choisie selon la destination
+    if (/[a-z0-9]/i.test(t) && t.length <= 40) return { fid: 'auto', dest: t, mode };
     return { error: 'fonction non reconnue' };
   }
+  // en-têtes acceptés pour la touche n (Key 1, Touche 1, Bouton 1, K1, Key A…)
+  const KEY_HDR = (n) => { const L = 'abcdef'[n - 1]; return ['key ' + n, 'key' + n, 'touche ' + n, 'touche' + n, 'bouton ' + n, 'btn ' + n, 'k' + n, 'key ' + L, 'touche ' + L]; };
   // reconnaît le rôle d'un tableau d'après sa ligne d'en-tête
   function classify(header, sheetName) {
     const h = header.map(lc); const has = (x) => h.some((c) => c === x || c.startsWith(x));
     const sn = lc(sheetName);
-    if (has('key 1') || has('touche 1')) return 'profiles';
+    if (KEY_HDR(1).some((x) => has(x))) return 'profiles';
     if (has('pair') || has('paire')) return 'nsa';
     if (has('show on reply') || has('enabled') || has('actif') || (h[0] && (h[0].startsWith('partyline') || h[0] === 'pl')) || sn.startsWith('partyline')) return 'partylines';
     if ((has('id') || has('user id')) && has('profile') || has('serial') || sn.startsWith('beltpack') || sn.includes('appairage')) return 'beltpacks';
@@ -243,7 +252,7 @@
           body.forEach(({ row, line }) => { if (row[cN]) req.partylines.push({ name: row[cN], enabled: cE >= 0 ? yes(row[cE], true) : true, showOnReply: cR >= 0 ? yes(row[cR], true) : true, ref: ref(line) }); });
         } else if (role === 'profiles') {
           const cN = Math.max(0, col('profile', 'profil', 'name', 'nom')), cB = col('name (bp)', 'nom (bp)', 'nom des bp', 'bp name');
-          const kc = [1, 2, 3, 4, 5, 6].map((k) => col('key ' + k, 'touche ' + k)); const cR = col('reply');
+          const kc = [1, 2, 3, 4, 5, 6].map((k) => col(...KEY_HDR(k))); const cR = col('reply');
           body.forEach(({ row, line }) => { if (row[cN]) req.profiles.push({ name: row[cN], bpName: cB >= 0 ? row[cB] : '', keys: kc.map((c) => (c >= 0 ? row[c] || '' : '')), reply: cR >= 0 ? row[cR] : null, ref: ref(line), cols: kc.map((c) => (c >= 0 ? colName(c) : '')) }); });
         } else if (role === 'nsa') {
           const cN = Math.max(0, col('nsa', 'io device', 'config')), cIp = col('multicast'), cP = col('pair', 'paire'), cT = col('type', 'mode');
@@ -328,9 +337,16 @@
         if (k.fid === 'none') { keys[i] = { func: 0, mode: 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] }; return; }
         if (k.fid === 'reply' || k.fid === 'beep') { keys[i] = { func: C.funcCode(cfg, k.fid), mode: k.mode ?? 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] }; return; }
         if (i === 6) { err(where, 'la touche Reply n\'accepte que Reply ou None'); return; }
-        const d = findDest(k.fid, k.dest);
         if (!k.dest) { err(where, `« ${cell} » : destination manquante`); return; }
+        let d = findDest(k.fid === 'auto' ? 'tal' : k.fid, k.dest);
+        // destination inconnue : on crée la partyline (le client l'a citée sans la déclarer)
+        const canPL = k.fid === 'auto' || allowed[k.fid].includes(2);
+        if (!d && cfg.partylines && canPL) {
+          if (cfg.partylines.list.length >= 12) { err(where, `« ${k.dest} » introuvable, et plus de partyline disponible (12 max)`); return; }
+          const pl = C.addPartyline(cfg, k.dest.slice(0, 24)); rep.created.push('Partyline ' + pl.name + ' (citée dans ' + where + ')'); d = { type: 2, id: pl.id };
+        }
         if (!d) { err(where, `destination « ${k.dest} » introuvable (ni Partyline, ni canal NSA, ni beltpack)`); return; }
+        if (k.fid === 'auto') k.fid = d.type === 2 ? 'tal' : d.type === 5 ? 'listen' : d.type === 6 ? 'talk' : 'tl';
         if (!allowed[k.fid].includes(d.type)) { err(where, `${SHORT[k.fid]} n'est pas possible vers ${C.DEST_LABEL[d.type]} « ${k.dest} »`); return; }
         keys[i] = { func: C.funcCode(cfg, k.fid), mode: k.mode ?? DEFAULT_MODE[k.fid] ?? 0, prio: keys[i].prio || 0, group: keys[i].group || 0, dests: [d] };
       });

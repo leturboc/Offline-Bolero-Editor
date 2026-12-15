@@ -193,6 +193,8 @@ ul.checks li.w{background:rgba(217,162,58,.14);color:#8a5a00}ul.checks li.w:befo
 .ok-line{color:var(--ok);font-weight:600}
 .inf{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0 10px}.inf th{text-align:left;font-weight:600;color:var(--mut,#667);font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:5px 8px;border-bottom:1px solid #dde2ea}.inf td{padding:5px 8px;border-bottom:1px solid #eef1f5;vertical-align:top}.inf td.k{white-space:nowrap}.inf .x{color:#c0392b}.inf b{font-weight:600}
 .infbox{margin-top:12px;background:#eef4ff;border:1px solid #cfdffb;color:#1f2937;padding:10px 12px;border-radius:8px;font-size:12.5px;line-height:1.5}.infbox a{color:#2563eb}
+.rdbar{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;margin:4px 0 8px}.rdbar label{display:flex;gap:6px;align-items:center}.rdbar select{font-size:12px}
+.rdcols{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.rdc{display:flex;flex-direction:column;gap:3px;border:1px solid #dde2ea;border-radius:7px;padding:6px 8px;min-width:110px;max-width:170px;font-size:12px;background:#fff}.rdc b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rdc i{font-style:normal;color:#778;font-size:11px}.rdc select{font-size:11.5px}.rdc.forced{border-color:#3d8bfd;box-shadow:0 0 0 1px #3d8bfd inset}.rdc.lab0{background:#f4f6fa}
 .infh{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#556;margin:14px 0 2px}
 .mxwrap{overflow:auto;max-height:calc(100vh - 260px);border:1px solid var(--line);border-radius:6px}
 table.mx{border-collapse:separate;border-spacing:0;font-size:12px}
@@ -758,10 +760,17 @@ table.rt.keys td{font-size:12px}
     return cfg;
   }
 
+  // Copie indépendante (essais à blanc) : garde ce qui vient du fichier d'origine
+  function clone(cfg) {
+    const c = parseRaw(serializeRaw(cfg));
+    c.containerVersion = cfg.containerVersion; c.originalRaw = cfg.originalRaw;
+    c.warnings = cfg.warnings.slice(); if (cfg.template) c.template = cfg.template;
+    return c;
+  }
   // Sauvegarde : met à jour les horodatages des blocs modifiés et de l'en-tête.
   async function save(cfg, { touchTimestamps = true } = {}) {
     let raw = serializeRaw(cfg);
-    if (touchTimestamps && !eq(raw, cfg.originalRaw)) {
+    if (touchTimestamps && !(cfg.originalRaw && eq(raw, cfg.originalRaw))) {
       const ts = nowTs();
       cfg.blocks.forEach((blk) => { if (blk.dirty) blk.ts = Math.max(ts, blk.ts + 1); });
       cfg.header[0] = (ts >>> 24) & 0xff; cfg.header[1] = (ts >>> 16) & 0xff; cfg.header[2] = (ts >>> 8) & 0xff; cfg.header[3] = ts & 0xff;
@@ -1032,7 +1041,8 @@ table.rt.keys td{font-size:12px}
   }
 
   // ---------------------------------------------------------------- comparaison de deux configurations
-  function diffConfigs(a, b) {
+  // opts.byName : partylines et profils associés par leur nom (comparaison avec une demande réimportée)
+  function diffConfigs(a, b, opts = {}) {
     const rows = [];
     const add = (section, item, va, vb) => { if (String(va) !== String(vb)) rows.push({ section, item, a: va === undefined ? '—' : va, b: vb === undefined ? '—' : vb }); };
     add('Network Space', 'Name', a.network && a.network.name, b.network && b.network.name);
@@ -1048,8 +1058,8 @@ table.rt.keys td{font-size:12px}
     const L = (c, k) => (c[k] ? c[k].list : []);
     const keysF = (i) => [i === 6 ? 'Reply' : 'Key ' + (i + 1), (x, c) => (x.ok ? keyText(c, x.keys[i]) || 'None' : '(non lisible)')];
     const K = [0, 1, 2, 3, 4, 5, 6].map(keysF);
-    byKey(L(a, 'partylines'), L(b, 'partylines'), (x) => x.id, 'Partylines', (x) => x.id + ' ' + x.name, [['Name', (x) => x.name], ['Enabled', (x) => (x.enabled ? 'oui' : 'non')], ['Show on Reply', (x) => (x.showOnReply ? 'oui' : 'non')]]);
-    byKey(L(a, 'profiles'), L(b, 'profiles'), (x) => x.id, 'Profiles', (x) => x.name, [['Name', (x) => x.name], ['Name (BP)', (x) => x.bpName], ...K, ['Autres réglages (audio, menus…)', (x) => (x.ok ? 'empreinte ' + hash(x.rest) : '')]]);
+    byKey(L(a, 'partylines'), L(b, 'partylines'), opts.byName ? (x) => x.name.trim().toUpperCase() : (x) => x.id, 'Partylines', (x) => x.id + ' ' + x.name, [['Name', (x) => x.name], ['Enabled', (x) => (x.enabled ? 'oui' : 'non')], ['Show on Reply', (x) => (x.showOnReply ? 'oui' : 'non')]]);
+    byKey(L(a, 'profiles'), L(b, 'profiles'), opts.byName ? (x) => x.name.trim().toUpperCase() : (x) => x.id, 'Profiles', (x) => x.name, [['Name', (x) => x.name], ['Name (BP)', (x) => x.bpName], ...K, ['Autres réglages (audio, menus…)', (x) => (x.ok ? 'empreinte ' + hash(x.rest) : '')]]);
     const prName = (c, id) => { const p = L(c, 'profiles').find((x) => x.id === id); return p ? p.name : id; };
     byKey(L(a, 'beltpacks'), L(b, 'beltpacks'), (x) => hex(x.dev), 'Beltpacks', (x) => x.name, [['Name', (x) => x.name], ['ID', (x) => x.uid], ['Profile', (x, c) => prName(c, x.profile)], ...K]);
     byKey(L(a, 'io'), L(b, 'io'), (x) => x.id, 'IO Devices', (x) => x.name, [['Name', (x) => x.name], ['Multicast IP', (x) => ipToStr(x.stream1)], ['Pairs', (x) => x.pairs.map((p) => PAIR_MODES[p.mode] || p.mode).join(' / ')], ['Hardware', (x) => hex(x.hw).toUpperCase()]]);
@@ -1080,7 +1090,7 @@ table.rt.keys td{font-size:12px}
   }
 
   const api = {
-    crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, load, save, newFromTemplate, makeBlankTemplate,
+    crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, clone, load, save, newFromTemplate, makeBlankTemplate,
     KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
     funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
     propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
@@ -1244,8 +1254,13 @@ table.rt.keys td{font-size:12px}
   }
   async function readSpreadsheet(bytes, fileName = '') {
     const ext = (fileName.split('.').pop() || '').toLowerCase();
+    if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) { // %PDF
+      const P = (typeof PdfTable !== 'undefined' && PdfTable) || (typeof require === 'function' ? require('./pdf-table.js') : null);
+      if (!P) throw new Error('Lecture PDF indisponible');
+      return P.read(bytes);
+    }
     if (ext === 'csv' || ext === 'txt' || ext === 'tsv') return readCsv(new TextDecoder().decode(bytes), fileName);
-    if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error('Format non reconnu : utilise .xlsx, .ods ou .csv');
+    if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error('Format non reconnu : utilise .xlsx, .ods, .csv ou .pdf');
     const z = await unzip(bytes);
     if (z.has('xl/workbook.xml')) return readXlsx(bytes);
     if (z.has('content.xml')) return readOds(bytes);
@@ -1307,13 +1322,17 @@ table.rt.keys td{font-size:12px}
         return { fid, dest, mode };
       }
     }
+    // pas de fonction écrite : le nom seul (« Show Call ») -> fonction choisie selon la destination
+    if (/[a-z0-9]/i.test(t) && t.length <= 40) return { fid: 'auto', dest: t, mode };
     return { error: 'fonction non reconnue' };
   }
+  // en-têtes acceptés pour la touche n (Key 1, Touche 1, Bouton 1, K1, Key A…)
+  const KEY_HDR = (n) => { const L = 'abcdef'[n - 1]; return ['key ' + n, 'key' + n, 'touche ' + n, 'touche' + n, 'bouton ' + n, 'btn ' + n, 'k' + n, 'key ' + L, 'touche ' + L]; };
   // reconnaît le rôle d'un tableau d'après sa ligne d'en-tête
   function classify(header, sheetName) {
     const h = header.map(lc); const has = (x) => h.some((c) => c === x || c.startsWith(x));
     const sn = lc(sheetName);
-    if (has('key 1') || has('touche 1')) return 'profiles';
+    if (KEY_HDR(1).some((x) => has(x))) return 'profiles';
     if (has('pair') || has('paire')) return 'nsa';
     if (has('show on reply') || has('enabled') || has('actif') || (h[0] && (h[0].startsWith('partyline') || h[0] === 'pl')) || sn.startsWith('partyline')) return 'partylines';
     if ((has('id') || has('user id')) && has('profile') || has('serial') || sn.startsWith('beltpack') || sn.includes('appairage')) return 'beltpacks';
@@ -1339,7 +1358,7 @@ table.rt.keys td{font-size:12px}
           body.forEach(({ row, line }) => { if (row[cN]) req.partylines.push({ name: row[cN], enabled: cE >= 0 ? yes(row[cE], true) : true, showOnReply: cR >= 0 ? yes(row[cR], true) : true, ref: ref(line) }); });
         } else if (role === 'profiles') {
           const cN = Math.max(0, col('profile', 'profil', 'name', 'nom')), cB = col('name (bp)', 'nom (bp)', 'nom des bp', 'bp name');
-          const kc = [1, 2, 3, 4, 5, 6].map((k) => col('key ' + k, 'touche ' + k)); const cR = col('reply');
+          const kc = [1, 2, 3, 4, 5, 6].map((k) => col(...KEY_HDR(k))); const cR = col('reply');
           body.forEach(({ row, line }) => { if (row[cN]) req.profiles.push({ name: row[cN], bpName: cB >= 0 ? row[cB] : '', keys: kc.map((c) => (c >= 0 ? row[c] || '' : '')), reply: cR >= 0 ? row[cR] : null, ref: ref(line), cols: kc.map((c) => (c >= 0 ? colName(c) : '')) }); });
         } else if (role === 'nsa') {
           const cN = Math.max(0, col('nsa', 'io device', 'config')), cIp = col('multicast'), cP = col('pair', 'paire'), cT = col('type', 'mode');
@@ -1424,9 +1443,16 @@ table.rt.keys td{font-size:12px}
         if (k.fid === 'none') { keys[i] = { func: 0, mode: 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] }; return; }
         if (k.fid === 'reply' || k.fid === 'beep') { keys[i] = { func: C.funcCode(cfg, k.fid), mode: k.mode ?? 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] }; return; }
         if (i === 6) { err(where, 'la touche Reply n\'accepte que Reply ou None'); return; }
-        const d = findDest(k.fid, k.dest);
         if (!k.dest) { err(where, `« ${cell} » : destination manquante`); return; }
+        let d = findDest(k.fid === 'auto' ? 'tal' : k.fid, k.dest);
+        // destination inconnue : on crée la partyline (le client l'a citée sans la déclarer)
+        const canPL = k.fid === 'auto' || allowed[k.fid].includes(2);
+        if (!d && cfg.partylines && canPL) {
+          if (cfg.partylines.list.length >= 12) { err(where, `« ${k.dest} » introuvable, et plus de partyline disponible (12 max)`); return; }
+          const pl = C.addPartyline(cfg, k.dest.slice(0, 24)); rep.created.push('Partyline ' + pl.name + ' (citée dans ' + where + ')'); d = { type: 2, id: pl.id };
+        }
         if (!d) { err(where, `destination « ${k.dest} » introuvable (ni Partyline, ni canal NSA, ni beltpack)`); return; }
+        if (k.fid === 'auto') k.fid = d.type === 2 ? 'tal' : d.type === 5 ? 'listen' : d.type === 6 ? 'talk' : 'tl';
         if (!allowed[k.fid].includes(d.type)) { err(where, `${SHORT[k.fid]} n'est pas possible vers ${C.DEST_LABEL[d.type]} « ${k.dest} »`); return; }
         keys[i] = { func: C.funcCode(cfg, k.fid), mode: k.mode ?? DEFAULT_MODE[k.fid] ?? 0, prio: keys[i].prio || 0, group: keys[i].group || 0, dests: [d] };
       });
@@ -1528,15 +1554,32 @@ table.rt.keys td{font-size:12px}
 (function (root) {
   'use strict';
   const MAX_PL = 12, MAX_KEYS = 6, NSA_CH = 6;
+  const FN_TXT = { tal: 'TAL', tl: 'T&L', listen: 'Listen', talk: 'Talk', monitor: 'Monitor' };
+  const MODE_TXT = [' (Momentary)', ' (Latching)', ' (Auto)'];
   const norm = (s) => String(s ?? '').trim();
   const lc = (s) => norm(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const K = (s) => lc(s).replace(/[^a-z0-9]+/g, ' ').trim();
 
   // ---------------------------------------------------------------- lecture des cases
+  // fonction de touche écrite dans une case (TaL, TL, Listen, Talk, Mon…) et mode éventuel « (auto latch) »
+  function parseCell(v) {
+    const raw = lc(v); if (!raw.trim()) return null;
+    let mode = null;
+    const par = /\(([^)]*)\)/.exec(raw); const pm = par ? par[1] : '';
+    if (/auto/.test(pm)) mode = 2; else if (/latch|verrou|maintenu/.test(pm)) mode = 1; else if (/moment|fugiti|push|appui/.test(pm)) mode = 0;
+    const l = raw.replace(/\([^)]*\)/g, '').replace(/\s+/g, '');
+    if (!l) return null;
+    if (/^(tal|talkalwayslisten|talk-alwayslisten|tal\/al)$/.test(l)) return { mark: 'both', fid: 'tal', mode };
+    if (/^(tl|t\/l|t&l|t\+l|talk&listen|talkandlisten|talk\+listen|talklisten)$/.test(l)) return { mark: 'both', fid: 'tl', mode };
+    if (/^(mon|monitor)$/.test(l)) return { mark: 'listen', fid: 'monitor', mode };
+    const m = parseMark(l); if (!m) return null;
+    return { mark: m, fid: m === 'listen' ? 'listen' : m === 'talk' ? 'talk' : null, mode };
+  }
   function parseMark(v) {
-    const l = lc(v).replace(/\s+/g, '');
+    const l = lc(v).replace(/\([^)]*\)/g, '').replace(/\s+/g, '');
     if (!l) return null;
     if (/^(-|—|–|non|no|n|0|nc|\/)$/.test(l)) return null;
+    if (/^(mon|monitor)$/.test(l)) return 'listen';
     if (/^(tl|t\/l|t&l|t\+l|tal|p\/e|pe|p\+e|parle\/ecoute|both|<->|↔|⇄|2)$/.test(l)) return 'both';
     if (/^(x|✓|✔|✅|oui|yes|y|o|1|•|●|ok|v|true|vrai)$/.test(l)) return 'x';
     if (/^(t|p|talk|parle|→|->|>|tx|emet)$/.test(l)) return 'talk';
@@ -1557,6 +1600,7 @@ table.rt.keys td{font-size:12px}
   const LISTEN_RE = /(prgm|programme|program\b|retour|ambiance|son salle|mix\b|input|entree)/;
   const TALK_RE = /(ordre|\bhp\b|annonce|sono|appel|output|sortie|oreillette)/;
   const META = [
+    ['id', /^(id|user id|userid|uid|n|no|num|numero|id bp|bp id|beltpack id|id beltpack)$/],
     ['count', /^(nb|nbre|nombre|qte|quantite|qty|count|quantity|nb bp|nb de bp|beltpacks?)$/],
     ['dept', /^(service|dept|departement|equipe|team|pole)$/],
     ['type', /^(type|nature)$/],
@@ -1567,11 +1611,13 @@ table.rt.keys td{font-size:12px}
   const LIST_HDR = /(parle|talk|ecoute|listen|entend|communique|avec qui|a qui)/;
 
   // ---------------------------------------------------------------- repérage des tableaux
-  function findBlocks(sheets) {
-    const out = [];
-    for (const sh of sheets) {
-      if (/lisez|read ?me|aide|help|legende|legend|notice/i.test(lc(sh.name))) continue;
-      const rows = (sh.rows || []).map((r) => (r || []).map(norm));
+  // en-tête de la colonne des libellés qui indique un tableau « à l'envers » (partylines en lignes, personnes en colonnes)
+  const TRANSPOSE_RE = /^(partylines?|pl|pls|canal|canaux|channels?|groupes?|conf|conferences?|boucles?|intercom)$/;
+  const transposeRows = (rows) => { const w = Math.max(0, ...rows.map((r) => r.length)); return Array.from({ length: w }, (_, c) => rows.map((r) => r[c] || '')); };
+  function findBlocks(sheets, opts = {}) {
+    const out = []; const roles = opts.colRoles || {};
+    const META_ROLES = ['id', 'count', 'dept', 'person', 'note', 'type'];
+    const scan = (sh, rows) => {
       for (let h = 0; h < Math.min(25, rows.length - 1); h++) {
         const hdr = rows[h]; if (hdr.filter(Boolean).length < 2 || hdr.some((x) => x.length > 40)) continue;
         // corps : lignes suivantes jusqu'à deux lignes vides
@@ -1581,35 +1627,53 @@ table.rt.keys td{font-size:12px}
         // colonne des libellés : la première colonne qui contient du texte sur la plupart des lignes
         const width = Math.max(hdr.length, ...body.map((b) => b.row.length));
         let lcol = -1;
-        for (let c = 0; c < width && lcol < 0; c++) { const filled = body.filter((b) => b.row[c] && parseMark(b.row[c]) === '?').length; if (filled >= body.length * 0.6) lcol = c; }
+        for (let c = 0; c < width && lcol < 0; c++) { const fr = roles[K(hdr[c] || '')]; if (fr && fr !== 'label') continue; if (fr === 'label') { lcol = c; break; } if (metaOf(hdr[c] || '') && metaOf(hdr[c]) !== 'person') continue; const filled = body.filter((b) => b.row[c] && /[a-z]/i.test(b.row[c]) && parseMark(b.row[c]) === '?').length; if (filled >= body.length * 0.6) lcol = c; }
         if (lcol < 0) continue;
-        const meta = {}; const markCols = []; const listCols = [];
-        for (let c = lcol + 1; c < width; c++) {
+        const meta = {}; const markCols = []; const force = {};
+        for (let c = 0; c < width; c++) {
+          if (c === lcol) continue;
           const name = hdr[c]; if (!name) continue;
+          const fr = roles[K(name)];
+          if (fr === 'ignore') continue;
+          if (META_ROLES.includes(fr)) { if (!(fr in meta)) meta[fr] = c; continue; }
+          if (fr === 'poste' || fr === 'partyline' || fr === 'externe') { markCols.push(c); force[c] = fr; continue; }
+          if (c < lcol) { const m = metaOf(name); if (m && !(m in meta)) meta[m] = c; continue; }
           const m = metaOf(name); if (m) { if (!(m in meta)) meta[m] = c; continue; }
           markCols.push(c);
         }
         // forme « liste » : Poste | Parle avec | Écoute…
         const lst = markCols.filter((c) => LIST_HDR.test(K(hdr[c])) && body.some((b) => /[a-z]{2}/i.test(b.row[c] || '') && parseMark(b.row[c]) === '?') && body.every((b) => (b.row[c] || '').split(/[,;\n+/]/).every((n) => n.trim().length <= 30)));
-        if (lst.length) { out.push({ kind: 'list', sheet: sh.name, h, hdr, body, lcol, meta, cols: lst }); break; }
+        if (lst.length && !Object.keys(force).length) return { kind: 'list', sheet: sh.name, h, hdr, body, lcol, meta, cols: lst, force };
         let marks = 0, other = 0;
         for (const b of body) for (const c of markCols) { const m = parseMark(b.row[c]); if (m === '?') other++; else if (m) marks++; }
-        if (markCols.length >= 1 && marks >= 2 && marks >= (marks + other) * 0.6) { out.push({ kind: 'matrix', sheet: sh.name, h, hdr, body, lcol, meta, cols: markCols }); break; }
+        if (markCols.length >= 1 && marks >= 2 && (marks >= (marks + other) * 0.6 || Object.keys(force).length)) return { kind: 'matrix', sheet: sh.name, h, hdr, body, lcol, meta, cols: markCols, force };
       }
+      return null;
+    };
+    for (const sh of sheets) {
+      if (/lisez|read ?me|aide|help|legende|legend|notice/i.test(lc(sh.name))) continue;
+      if (opts.sheet && sh.name !== opts.sheet) continue;
+      const rows = (sh.rows || []).map((r) => (r || []).map(norm));
+      let b = opts.transpose === true ? null : scan(sh, rows);
+      if (opts.transpose === true || (opts.transpose !== false && b && TRANSPOSE_RE.test(K(b.hdr[b.lcol] || '')))) {
+        const t = scan(sh, transposeRows(rows)); if (t) { t.transposed = true; b = t; }
+      }
+      if (b) out.push(b);
     }
     return out;
   }
 
   // ---------------------------------------------------------------- graphe
-  function buildGraph(blocks) {
+  function buildGraph(blocks, opts = {}) {
     const ent = new Map(); // clé -> poste / groupe / externe
     const warn = [];
+    let colOrder = 0;
     const get = (raw, from, chanCol) => {
       const p = parseName(raw); const k = (chanCol ? 'g:' : '') + K(p.name); if (!k || k === 'g:') return null;
       let e = ent.get(k);
-      if (!e) { e = { key: k, name: p.name, count: 1, tag: null, row: false, col: false, dept: '', people: [], type: '' }; ent.set(k, e); }
+      if (!e) { e = { key: k, name: p.name, count: 1, tag: null, row: false, col: false, dept: '', people: [], ids: [], type: '', order: 1e9 }; ent.set(k, e); }
       if (p.tag) e.tag = p.tag;
-      if (from === 'row') { e.row = true; e.count = Math.max(e.count, p.count); } else e.col = true;
+      if (from === 'row') { e.row = true; e.count = Math.max(e.count, p.count); } else { e.col = true; if (e.order === 1e9) e.order = colOrder++; }
       return e;
     };
     const cells = []; // {r, c, mark, ref}
@@ -1628,13 +1692,17 @@ table.rt.keys td{font-size:12px}
         if (b.meta.dept != null && row[b.meta.dept]) r.dept = row[b.meta.dept];
         if (b.meta.type != null && row[b.meta.type]) r.type = lc(row[b.meta.type]);
         if (b.meta.person != null && row[b.meta.person]) r.people.push(...row[b.meta.person].split(/\s*[,;\n/]\s*/).filter(Boolean));
+        if (b.meta.id != null && row[b.meta.id]) r.ids.push(...(row[b.meta.id].match(/\d+/g) || []).map(Number));
         if (b.kind === 'matrix') {
           for (const c of b.cols) {
-            const m = parseMark(row[c]); if (!m) continue;
-            const ce = get(b.hdr[c], 'col', b.chanCols); if (!ce) continue;
-            if (b.chanCols) ce.chan = true;
-            if (m === '?') warn.push(`${ref} : « ${row[c]} » (colonne ${b.hdr[c]}) compris comme X`);
-            cells.push({ r, c: ce, mark: m === '?' ? 'x' : m, ref });
+            const fr = b.force[c]; const chan = fr ? fr !== 'poste' : b.chanCols;
+            const ce = get(b.hdr[c], 'col', chan); if (!ce) continue;
+            if (fr) ce.forced = fr === 'partyline' ? 'group' : fr === 'externe' ? 'ext' : 'person';
+            if (chan) ce.chan = true;
+            (b.colEnt || (b.colEnt = {}))[c] = ce;
+            const pc = parseCell(row[c]); if (!pc) continue;
+            if (pc.mark === '?') warn.push(`${ref} : « ${row[c]} » (colonne ${b.hdr[c]}) compris comme X`);
+            cells.push({ r, c: ce, mark: pc.mark === '?' ? 'x' : pc.mark, fid: pc.fid, mode: pc.mode, ref });
           }
         } else {
           for (const c of b.cols) {
@@ -1653,6 +1721,7 @@ table.rt.keys td{font-size:12px}
     const isExtTag = (e) => !!e.tag || /^(nsa|4 ?fils|ext|externe|entree|sortie|input|output|audio)/.test(e.type);
     for (const e of ent.values()) {
       if (e.row) e.role = isExtTag(e) ? 'ext' : 'person';
+      else if (e.forced) e.role = e.forced;
       else if (e.tag) e.role = 'ext';
       else if (GROUP_RE.test(K(e.name))) e.role = 'group';
       else if (e.chan && !EXT_RE.test(K(e.name))) e.role = 'group';
@@ -1662,12 +1731,15 @@ table.rt.keys td{font-size:12px}
     const pp = cells.filter((x) => x.c && x.r.role === 'person' && x.c.role === 'person' && x.r !== x.c);
     const seen = new Set(pp.map((x) => x.r.key + '>' + x.c.key));
     const full = pp.some((x) => seen.has(x.c.key + '>' + x.r.key));
-    const xMode = full ? 'dir' : 'mutual';
-    const persons = rows.filter((e) => e.role === 'person');
+    const xMode = opts.xMode === 'mutual' || opts.xMode === 'dir' ? opts.xMode : full ? 'dir' : 'mutual';
+    const persons = [...ent.values()].filter((e) => e.role === 'person');
     // liaisons
     const talk = new Map(persons.map((p) => [p.key, new Set()])); // a parle à b
     const addTalk = (a, b) => { if (a !== b && talk.has(a.key) && talk.has(b.key)) talk.get(a.key).add(b.key); };
-    const groups = new Map(); // nom -> {name, tal:Set, listen:Set, talk:Set}
+    const groups = new Map(); // nom -> {name, tal:Set, listen:Set, talk:Set, fn: Map(clé -> {fid, mode}), order}
+    const newGroup = (c) => ({ name: c.name, tal: new Set(), listen: new Set(), talk: new Set(), fn: new Map(), forced: true, order: c.order });
+    // toutes les colonnes partyline existent, même vides (le client les a prévues)
+    for (const e of [...ent.values()].filter((e) => e.role === 'group').sort((a, b) => a.order - b.order)) groups.set(e.key, newGroup(e));
     const exts = new Map(); // clé -> {e, users: Map(personKey -> {talk, listen})}
     const extUse = (x, p, t, l) => {
       let g = exts.get(x.key); if (!g) { g = { e: x, users: new Map() }; exts.set(x.key, g); }
@@ -1689,8 +1761,9 @@ table.rt.keys td{font-size:12px}
         if (m === 'both' || m === 'talk') addTalk(r, c);
         if (m === 'both' || m === 'listen') addTalk(c, r);
       } else if (r.role === 'person' && c.role === 'group') {
-        let g = groups.get(c.key); if (!g) { g = { name: c.name, tal: new Set(), listen: new Set(), talk: new Set(), forced: true }; groups.set(c.key, g); }
+        let g = groups.get(c.key); if (!g) { g = newGroup(c); groups.set(c.key, g); }
         (x.mark === 'listen' ? g.listen : x.mark === 'talk' ? g.talk : g.tal).add(r.key);
+        if (x.fid || x.mode != null) g.fn.set(r.key, { fid: x.fid || (x.mark === 'listen' ? 'listen' : x.mark === 'talk' ? 'talk' : 'tal'), mode: x.mode });
       } else if (r.role === 'person' && c.role === 'ext') {
         const m = x.mark === 'x' ? extDefault(c) : x.mark;
         extUse(c, r, m !== 'listen', m !== 'talk');
@@ -1709,13 +1782,35 @@ table.rt.keys td{font-size:12px}
       const f = (k) => (family.has(k) ? '@' : k);
       const out = [...G.talk.get(p.key)].map(f).sort().join(',');
       const inn = G.persons.filter((q) => G.talk.get(q.key).has(p.key)).map((q) => f(q.key)).sort().join(',');
-      const gr = [...G.groups.values()].map((g) => (g.tal.has(p.key) ? 'T' : g.listen.has(p.key) ? 'L' : g.talk.has(p.key) ? 'P' : '-')).join('');
+      const gr = [...G.groups.values()].map((g) => { const f = g.fn.get(p.key); return (g.tal.has(p.key) ? 'T' : g.listen.has(p.key) ? 'L' : g.talk.has(p.key) ? 'P' : '-') + (f ? f.fid + f.mode : ''); }).join(',');
       const ex = [...G.exts.values()].map((x) => { const u = x.users.get(p.key); return u ? (u.talk ? 't' : '') + (u.listen ? 'l' : '') : '-'; }).join('');
       return [out, inn, gr, ex, lc(p.dept)].join('|');
     };
-    const fam = new Map();
-    for (const p of G.persons) { const b = K(base(p.name)); if (!fam.has(b)) fam.set(b, []); fam.get(b).push(p); }
+    // membres (beltpacks) d'un poste : nom et User ID éventuel
+    const membersOf = (p) => Array.from({ length: p.count }, (_, i) => ({ name: p.people[i] || (p.count > 1 ? `${p.name} ${i + 1}` : p.name), id: p.ids[i] }));
     const nodes = []; const of = new Map();
+    // 1. postes sans liaison directe entre personnes (tableau « utilisateurs × partylines ») : mêmes touches + nom commun -> un profil
+    //    « SON1 (Mika) », « SON1 (Paul) » -> SON1 ; « Amanda (prod) », « Julie (prod) » -> prod ; « Light (Thomas) », « Light Remi » -> Light
+    const linked = (p) => G.talk.get(p.key).size > 0 || G.persons.some((q) => G.talk.get(q.key).has(p.key));
+    const commonLabel = (names) => {
+      const outside = names.map((n) => n.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim());
+      const words = outside.map((n) => n.split(' '));
+      const pre = []; for (let i = 0; ; i++) { const w = words[0][i]; if (!w || words.some((x) => !x[i] || K(x[i]) !== K(w))) break; pre.push(w); }
+      if (pre.join(' ').length >= 3) return pre.join(' ').replace(/[\s\-_#.:]+$/, '');
+      const par = names.map((n) => { const m = /\(([^)]*)\)/.exec(n); return m ? m[1].trim() : ''; });
+      if (par[0] && par.every((x) => K(x) === K(par[0]))) return par[0];
+      return '';
+    };
+    const bySig0 = new Map();
+    for (const p of G.persons) if (!linked(p)) { const s = sig(p, new Set()); if (!bySig0.has(s)) bySig0.set(s, []); bySig0.get(s).push(p); }
+    for (const [, same] of bySig0) {
+      if (same.length < 2) continue;
+      const label = commonLabel(same.map((p) => p.name)); if (!label) continue;
+      const n = { name: label, count: same.reduce((a, p) => a + p.count, 0), members: same.flatMap(membersOf), dept: same[0].dept, keys: same.map((p) => p.key), self: true };
+      nodes.push(n); for (const p of same) of.set(p.key, n);
+    }
+    const fam = new Map();
+    for (const p of G.persons) { if (of.has(p.key)) continue; const b = K(base(p.name)); if (!fam.has(b)) fam.set(b, []); fam.get(b).push(p); }
     for (const [, list] of fam) {
       const keys = new Set(list.map((p) => p.key));
       const bySig = new Map();
@@ -1725,13 +1820,16 @@ table.rt.keys td{font-size:12px}
         const n = {
           name: merged ? base(same[0].name) : same[0].name,
           count: same.reduce((a, p) => a + p.count, 0),
-          people: merged ? same.flatMap((p) => (p.people.length ? p.people : p.count > 1 ? Array.from({ length: p.count }, (_, i) => p.name + ' ' + (i + 1)) : [p.name])) : same[0].people,
+          members: same.flatMap(membersOf),
           dept: same[0].dept, keys: same.map((p) => p.key),
           self: merged ? same.some((p) => same.some((q) => q !== p && G.talk.get(p.key).has(q.key) && G.talk.get(q.key).has(p.key))) || same.length > 1 : (same[0].count > 1),
         };
         nodes.push(n); for (const p of same) of.set(p.key, n);
       }
     }
+    // ordre du tableau
+    const pos = new Map(G.persons.map((p, i) => [p.key, i]));
+    nodes.sort((a, b) => Math.min(...a.keys.map((k) => pos.get(k))) - Math.min(...b.keys.map((k) => pos.get(k))));
     // liaisons entre nœuds
     for (const n of nodes) { n.out = new Set(); n.inn = new Set(); }
     for (const p of G.persons) for (const k of G.talk.get(p.key)) { const a = of.get(p.key), b = of.get(k); if (a !== b) { a.out.add(b); b.inn.add(a); } }
@@ -1756,9 +1854,9 @@ table.rt.keys td{font-size:12px}
 
   // ---------------------------------------------------------------- déduction
   function infer(sheets, opts = {}) {
-    const blocks = findBlocks(sheets);
+    const blocks = findBlocks(sheets, opts);
     if (!blocks.length) return null;
-    const G = buildGraph(blocks);
+    const G = buildGraph(blocks, opts);
     if (G.persons.length < 1) return null;
     const warnings = G.warn.slice();
     const { nodes, of } = mergePersons(G);
@@ -1767,7 +1865,9 @@ table.rt.keys td{font-size:12px}
     // 1. partylines imposées par le tableau (colonnes GENERAL, PL …)
     for (const g of G.groups.values()) {
       const S = (set) => new Set([...set].map((k) => of.get(k)));
-      pls.push({ name: g.name, tal: S(g.tal), listen: S(g.listen), talk: S(g.talk), forced: true });
+      const fn = new Map(); for (const [k, f] of g.fn) fn.set(of.get(k), f);
+      pls.push({ name: g.name.slice(0, 24), tal: S(g.tal), listen: S(g.listen), talk: S(g.talk), fn, forced: true, order: g.order });
+      if (!g.tal.size && !g.listen.size && !g.talk.size) warnings.push(`Partyline « ${g.name} » : personne dessus (créée quand même)`);
     }
     // 2. conversations (dans les deux sens) -> partylines par recouvrement en cliques
     const adj = new Map(nodes.map((n) => [n, new Set([...n.out].filter((m) => m.out.has(n)))]));
@@ -1855,9 +1955,15 @@ table.rt.keys td{font-size:12px}
     for (const n of nodes) {
       const keys = [];
       const size = (p) => p.tal.size + p.listen.size;
-      for (const p of pls.filter((p) => p.tal.has(n)).sort((a, b) => size(b) - size(a))) keys.push({ t: 'TAL ' + p.name, why: 'partyline' });
-      for (const p of pls.filter((p) => p.listen.has(n))) keys.push({ t: 'Listen ' + p.name, why: 'écoute seule' });
-      for (const p of pls.filter((p) => p.talk.has(n))) keys.push({ t: 'Talk ' + p.name, why: 'parole seule' });
+      // partylines du tableau : dans l'ordre des colonnes, avec la fonction écrite dans la case
+      for (const p of pls.filter((p) => p.forced && (p.tal.has(n) || p.listen.has(n) || p.talk.has(n))).sort((a, b) => a.order - b.order)) {
+        const f = p.fn && p.fn.get(n); const fid = f ? f.fid : p.tal.has(n) ? 'tal' : p.listen.has(n) ? 'listen' : 'talk';
+        keys.push({ t: FN_TXT[fid] + ' ' + p.name + (f && f.mode != null ? MODE_TXT[f.mode] : ''), why: 'partyline' });
+      }
+      const auto = pls.filter((p) => !p.forced);
+      for (const p of auto.filter((p) => p.tal.has(n)).sort((a, b) => size(b) - size(a))) keys.push({ t: 'TAL ' + p.name, why: 'partyline' });
+      for (const p of auto.filter((p) => p.listen.has(n))) keys.push({ t: 'Listen ' + p.name, why: 'écoute seule' });
+      for (const p of auto.filter((p) => p.talk.has(n))) keys.push({ t: 'Talk ' + p.name, why: 'parole seule' });
       for (const c of chans) for (const y of c.users) if (y.node === n) keys.push({ t: (y.u.talk && y.u.listen ? 'T&L ' : y.u.talk ? 'Talk ' : 'Listen ') + c.name, why: 'externe' });
       if (keys.length > MAX_KEYS) warnings.push(`${n.name} : ${keys.length} touches nécessaires pour ${MAX_KEYS} disponibles, non placées : ${keys.slice(MAX_KEYS).map((k) => k.t).join(', ')}`);
       profiles.push({ node: n, keys: keys.slice(0, MAX_KEYS), all: keys });
@@ -1874,17 +1980,35 @@ table.rt.keys td{font-size:12px}
       const k = pr.keys.map((x) => x.t); while (k.length < MAX_KEYS) k.push('');
       req.profiles.push({ name: pr.name, bpName: pr.node.name.slice(0, 24), keys: k, reply: 'Reply', ref: ref('Profil ' + pr.name), cols: [] });
     }
+    // User ID : celui du tableau s'il y en a un, sinon le premier libre
+    const usedIds = new Set(opts.usedUids || []); const dupIds = new Set();
+    for (const pr of profiles) for (const m of pr.node.members) if (m.id != null) { if (usedIds.has(m.id)) dupIds.add(m.id); usedIds.add(m.id); }
+    for (const d of dupIds) warnings.push(`User ID ${d} utilisé deux fois (dans le tableau ou déjà dans la config)`);
     let uid = (opts.firstUid || 1);
+    const freeId = () => { while (usedIds.has(uid)) uid++; usedIds.add(uid); return uid; };
     for (const pr of profiles) {
       const n = pr.node;
-      for (let i = 0; i < n.count; i++) {
-        const nm = n.people[i] || (n.count > 1 ? `${n.name} ${i + 1}` : n.name);
-        req.beltpacks.push({ name: nm.slice(0, 24), uid: uid++, profile: pr.name, serial: '', note: n.count > 1 ? `${n.name} ${i + 1}/${n.count}` : '', ref: ref('Beltpack ' + nm) });
+      for (let i = 0; i < n.members.length; i++) {
+        const m = n.members[i]; const nm = m.name;
+        const id = m.id != null && m.id >= 0 && m.id <= 999 ? m.id : freeId();
+        req.beltpacks.push({ name: nm.slice(0, 24), uid: id, profile: pr.name, serial: '', note: n.count > 1 ? `${n.name} ${i + 1}/${n.count}` : '', ref: ref('Beltpack ' + nm) });
       }
     }
     const report = {
-      sheets: [...new Set(blocks.map((b) => b.sheet))], kind: blocks[0].kind, xMode: G.xMode,
-      persons: nodes.map((n) => ({ name: n.name, count: n.count, people: n.people })),
+      sheets: [...new Set(blocks.map((b) => b.sheet))], kind: blocks[0].kind, xMode: G.xMode, xAuto: !opts.xMode,
+      // ce que l'outil a compris de chaque colonne (modifiable dans l'aperçu)
+      blocks: blocks.map((b) => ({ sheet: b.sheet, transposed: !!b.transposed, kind: b.kind, label: b.hdr[b.lcol], cols: (() => {
+        const roleOf = { person: 'poste', group: 'partyline', ext: 'externe' };
+        const list = [];
+        b.hdr.forEach((h, c) => {
+          if (!h || c === b.lcol) return;
+          const metaRole = Object.keys(b.meta).find((k) => b.meta[k] === c);
+          const e = b.colEnt && b.colEnt[c];
+          list.push({ h, role: metaRole || (b.kind === 'list' && b.cols.includes(c) ? 'liste' : e ? roleOf[e.role] || 'externe' : 'ignore'), forced: !!(opts.colRoles && opts.colRoles[K(h)]) });
+        });
+        return list;
+      })() })),
+      persons: nodes.map((n) => ({ name: n.name, count: n.count, members: n.members })),
       partylines: pls.map((p) => ({ name: p.name, tal: [...p.tal].map((n) => n.name), listen: [...p.listen].map((n) => n.name), talk: [...p.talk].map((n) => n.name), forced: p.forced })),
       nsa: chans.map((c, i) => ({ name: c.name, type: c.type, nsa: 'NSA ' + (Math.floor(i / NSA_CH) + 1), pair: (i % NSA_CH) + 1, users: c.users.map((y) => y.node.name + (y.u.talk && y.u.listen ? '' : y.u.talk ? ' (parle)' : ' (écoute)')) })),
       profiles: profiles.map((p) => ({ name: p.name, count: p.node.count, keys: p.all.map((k) => k.t) })),
@@ -1924,6 +2048,289 @@ table.rt.keys td{font-size:12px}
   const api = { infer, findBlocks, parseMark, parseName, templateSheets };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MatrixInfer = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Lecture des tableaux d'un PDF (tableur exporté en PDF), hors ligne, sans dépendance.
+ * Extrait les textes et leur position (polices Type0/Identity-H, TrueType, Type1, ToUnicode),
+ * puis reconstitue lignes et colonnes. Un PDF scanné (image) n'a pas de texte : il n'est pas lisible ici.
+ * read(bytes) -> [{ name: 'PDF p1', rows: [[...]] }, ...]
+ */
+(function (root) {
+  'use strict';
+  const latin1 = (u8, a = 0, b = u8.length) => { let s = ''; for (let i = a; i < b; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, Math.min(b, i + 8192))); return s; };
+
+  async function inflate(u8) {
+    // zlib (FlateDecode) ; on tolère une fin tronquée
+    const ds = new DecompressionStream('deflate');
+    const w = ds.writable.getWriter(); w.write(u8).catch(() => {}); w.close().catch(() => {});
+    const r = ds.readable.getReader(); const parts = []; let n = 0;
+    try { for (;;) { const { done, value } = await r.read(); if (done) break; parts.push(value); n += value.length; } } catch (e) { if (!n) throw e; }
+    const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+  }
+
+  // ---------------------------------------------------------------- lexique PDF
+  const WS = /[\x00\t\n\f\r ]/, DELIM = /[()<>[\]{}/%]/;
+  class Lexer {
+    constructor(s, p = 0) { this.s = s; this.p = p; }
+    skip() { const s = this.s; for (;;) { while (this.p < s.length && WS.test(s[this.p])) this.p++; if (s[this.p] === '%') { while (this.p < s.length && s[this.p] !== '\n' && s[this.p] !== '\r') this.p++; } else return; } }
+    // renvoie {t:'num'|'name'|'str'|'hex'|'arr'|'dict'|'op'|'ref'|'eof', v}
+    next() {
+      this.skip(); const s = this.s; if (this.p >= s.length) return { t: 'eof' };
+      const c = s[this.p];
+      if (c === '/') { let j = this.p + 1; while (j < s.length && !WS.test(s[j]) && !DELIM.test(s[j])) j++; const v = s.slice(this.p + 1, j).replace(/#([0-9a-f]{2})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))); this.p = j; return { t: 'name', v }; }
+      if (c === '(') { this.p++; let depth = 1, out = ''; while (this.p < s.length) { const ch = s[this.p++]; if (ch === '\\') { const e = s[this.p++]; const map = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' }; if (e in map) out += map[e]; else if (/[0-7]/.test(e)) { let o = e; while (o.length < 3 && /[0-7]/.test(s[this.p])) o += s[this.p++]; out += String.fromCharCode(parseInt(o, 8) & 255); } else if (e === '\r') { if (s[this.p] === '\n') this.p++; } else if (e !== '\n') out += e; } else if (ch === '(') { depth++; out += ch; } else if (ch === ')') { if (--depth === 0) break; out += ch; } else out += ch; } return { t: 'str', v: out }; }
+      if (c === '<' && s[this.p + 1] === '<') { this.p += 2; const d = {}; for (;;) { this.skip(); if (s[this.p] === '>' && s[this.p + 1] === '>') { this.p += 2; break; } const k = this.next(); if (k.t === 'eof') break; if (k.t !== 'name') continue; d[k.v] = this.value(); } return { t: 'dict', v: d }; }
+      if (c === '<') { const j = s.indexOf('>', this.p); const h = s.slice(this.p + 1, j).replace(/\s+/g, ''); this.p = j + 1; let out = ''; for (let i = 0; i < h.length; i += 2) out += String.fromCharCode(parseInt((h[i] + (h[i + 1] || '0')), 16)); return { t: 'str', v: out, hex: true }; }
+      if (c === '[') { this.p++; const a = []; for (;;) { this.skip(); if (s[this.p] === ']') { this.p++; break; } if (this.p >= s.length) break; a.push(this.value()); } return { t: 'arr', v: a }; }
+      if (c === ']' || c === '>' || c === ')' || c === '{' || c === '}') { this.p++; return this.next(); }
+      let j = this.p; while (j < s.length && !WS.test(s[j]) && !DELIM.test(s[j])) j++;
+      const w = s.slice(this.p, j); this.p = j;
+      if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(w)) return { t: 'num', v: parseFloat(w) };
+      return { t: 'op', v: w };
+    }
+    // valeur avec références « n g R »
+    value() {
+      const a = this.next();
+      if (a.t === 'num' && Number.isInteger(a.v)) {
+        const save = this.p; const b = this.next();
+        if (b.t === 'num' && Number.isInteger(b.v)) { const c = this.next(); if (c.t === 'op' && c.v === 'R') return { t: 'ref', v: a.v }; }
+        this.p = save;
+      }
+      return a;
+    }
+  }
+  const plain = (x) => {
+    if (!x) return x;
+    if (x.t === 'dict') { const o = { __dict: true }; for (const k in x.v) o[k] = plain(x.v[k]); return o; }
+    if (x.t === 'arr') return x.v.map(plain);
+    if (x.t === 'ref') return { __ref: x.v };
+    if (x.t === 'op') return x.v === 'true' ? true : x.v === 'false' ? false : x.v === 'null' ? null : x.v;
+    return x.t === 'name' ? '/' + x.v : x.v;
+  };
+
+  // ---------------------------------------------------------------- objets
+  async function loadObjects(u8) {
+    const s = latin1(u8); const objs = new Map();
+    const re = /(\d+)\s+(\d+)\s+obj\b/g; let m;
+    while ((m = re.exec(s))) {
+      const num = +m[1]; const lx = new Lexer(s, re.lastIndex);
+      let val; try { val = plain(lx.value()); } catch (e) { continue; }
+      const o = { val };
+      lx.skip();
+      if (s.startsWith('stream', lx.p)) {
+        let a = lx.p + 6; if (s[a] === '\r') a++; if (s[a] === '\n') a++;
+        let len = val && typeof val.Length === 'number' ? val.Length : -1;
+        let b = len >= 0 && s.startsWith('endstream', skipWs(s, a + len)) ? a + len : s.indexOf('endstream', a);
+        if (b < 0) b = s.length;
+        o.raw = u8.subarray(a, b); re.lastIndex = b;
+      }
+      objs.set(num, o); // la dernière définition l'emporte (mises à jour incrémentales)
+    }
+    // flux d'objets (PDF 1.5+)
+    for (const [, o] of [...objs]) {
+      if (!o.raw || !o.val || o.val.Type !== '/ObjStm') continue;
+      try {
+        const data = latin1(await decodeStream(objs, o)); const n = o.val.N, first = o.val.First;
+        const lx = new Lexer(data); const idx = [];
+        for (let i = 0; i < n; i++) idx.push([lx.next().v, lx.next().v]);
+        for (const [num, off] of idx) if (!objs.has(num)) { const l2 = new Lexer(data, first + off); objs.set(num, { val: plain(l2.value()) }); }
+      } catch (e) { /* ignoré */ }
+    }
+    return objs;
+  }
+  const skipWs = (s, p) => { while (p < s.length && WS.test(s[p])) p++; return p; };
+  const deref = (objs, v) => { let n = 0; while (v && v.__ref != null && n++ < 20) { const o = objs.get(v.__ref); v = o ? o.val : null; } return v; };
+  async function decodeStream(objs, o) {
+    if (o.dec) return o.dec;
+    let f = deref(objs, o.val && o.val.Filter); if (!Array.isArray(f)) f = f ? [f] : [];
+    let d = o.raw;
+    for (const x of f) { if (x === '/FlateDecode' || x === '/Fl') d = await inflate(d); else throw new Error('filtre non géré ' + x); }
+    o.dec = d; return d;
+  }
+  const objOf = (objs, v) => (v && v.__ref != null ? objs.get(v.__ref) : null);
+
+  // ---------------------------------------------------------------- polices
+  const WIN = (() => { const m = {}; const hi = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ'; for (let i = 0; i < 32; i++) m[0x80 + i] = hi[i]; return m; })();
+  const GLYPH = { space: ' ', hyphen: '-', period: '.', comma: ',', colon: ':', semicolon: ';', slash: '/', parenleft: '(', parenright: ')', ampersand: '&', quotesingle: "'", quoteright: '’', underscore: '_', question: '?', exclam: '!', plus: '+', equal: '=', numbersign: '#', at: '@', eacute: 'é', egrave: 'è', ecircumflex: 'ê', agrave: 'à', acircumflex: 'â', ccedilla: 'ç', ocircumflex: 'ô', ugrave: 'ù', ucircumflex: 'û', idieresis: 'ï', icircumflex: 'î', Eacute: 'É', Egrave: 'È', zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9' };
+  async function loadFont(objs, ref) {
+    const f = deref(objs, ref) || {};
+    const font = { two: false, map: null, widths: {}, dw: 1000, enc: {} };
+    if (f.Subtype === '/Type0') {
+      font.two = true; font.dw = 1000;
+      const df = deref(objs, (deref(objs, f.DescendantFonts) || [])[0]) || {};
+      if (typeof df.DW === 'number') font.dw = df.DW;
+      const W = deref(objs, df.W) || [];
+      for (let i = 0; i < W.length;) {
+        const a = W[i], b = deref(objs, W[i + 1]);
+        if (Array.isArray(b)) { b.forEach((w, k) => { font.widths[a + k] = w; }); i += 2; } else { for (let c = a; c <= b; c++) font.widths[c] = W[i + 2]; i += 3; }
+      }
+    } else {
+      font.dw = 500;
+      const fc = f.FirstChar || 0; const ws = deref(objs, f.Widths) || [];
+      ws.forEach((w, k) => { font.widths[fc + k] = deref(objs, w); });
+      const enc = deref(objs, f.Encoding);
+      if (enc && enc.Differences) { let c = 0; for (const d of enc.Differences) { if (typeof d === 'number') c = d; else { const g = String(d).slice(1); font.enc[c++] = GLYPH[g] || (g.length === 1 ? g : /^uni([0-9A-F]{4})$/.test(g) ? String.fromCharCode(parseInt(g.slice(3), 16)) : ''); } } }
+    }
+    const tu = objOf(objs, f.ToUnicode);
+    if (tu && tu.raw) { try { font.map = parseCMap(latin1(await decodeStream(objs, tu))); if (font.map.bytes === 2 && f.Subtype !== '/Type0') font.two = true; } catch (e) { /* sans table */ } }
+    return font;
+  }
+  function parseCMap(s) {
+    const map = new Map(); let bytes = 1;
+    const hex = (h) => h.replace(/[<>\s]/g, '');
+    const uni = (h) => { h = hex(h); let o = ''; for (let i = 0; i + 3 < h.length + 0; i += 4) o += String.fromCharCode(parseInt(h.slice(i, i + 4), 16)); if (h.length === 2) o = String.fromCharCode(parseInt(h, 16)); return o; };
+    const cs = /begincodespacerange([\s\S]*?)endcodespacerange/.exec(s); if (cs) { const m = /<([0-9a-f]+)>/i.exec(cs[1]); if (m) bytes = m[1].length / 2; }
+    for (const blk of s.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) for (const m of blk[1].matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]*)>/gi)) map.set(parseInt(m[1], 16), uni(m[2]));
+    for (const blk of s.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+      for (const m of blk[1].matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*(<[0-9a-f]*>|\[[^\]]*\])/gi)) {
+        const lo = parseInt(m[1], 16), hi = parseInt(m[2], 16);
+        if (m[3][0] === '[') { const list = [...m[3].matchAll(/<([0-9a-f]*)>/gi)].map((x) => uni(x[1])); for (let c = lo; c <= hi && c - lo < list.length; c++) map.set(c, list[c - lo]); }
+        else { const base = hex(m[3]); const last = parseInt(base.slice(-4), 16); const pre = base.length > 4 ? uni(base.slice(0, -4)) : ''; for (let c = lo; c <= hi && c - lo < 65536; c++) map.set(c, pre + String.fromCharCode(last + c - lo)); }
+      }
+    }
+    return { map, bytes };
+  }
+  function decodeText(font, str) {
+    const out = []; const two = font.two || (font.map && font.map.bytes === 2);
+    for (let i = 0; i < str.length; i += two ? 2 : 1) {
+      const code = two ? (str.charCodeAt(i) << 8) | (str.charCodeAt(i + 1) || 0) : str.charCodeAt(i);
+      let ch = font.map && font.map.map.has(code) ? font.map.map.get(code) : null;
+      if (ch == null) ch = font.enc[code] != null ? font.enc[code] : two ? '' : (WIN[code] || String.fromCharCode(code));
+      const w = font.widths[code] != null ? font.widths[code] : font.dw;
+      out.push({ ch, w, space: !two && code === 32 });
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- contenu des pages
+  const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
+  const apply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  async function runContent(objs, data, resources, ctm0, items, depth = 0) {
+    if (depth > 6) return;
+    const res = deref(objs, resources) || {};
+    const fontsDict = deref(objs, res.Font) || {}; const xo = deref(objs, res.XObject) || {};
+    const fonts = {};
+    const getFont = async (n) => { if (!(n in fonts)) fonts[n] = await loadFont(objs, fontsDict[n]); return fonts[n]; };
+    const lx = new Lexer(data);
+    let gs = { ctm: ctm0 }; const stack = [];
+    let tm = [1, 0, 0, 1, 0, 0], tlm = tm, font = null, size = 1, tc = 0, tw = 0, th = 1, tl = 0, rise = 0;
+    const ops = [];
+    const show = (str) => {
+      if (!font) return;
+      const glyphs = decodeText(font, str);
+      let text = '';
+      const m0 = mul([size * th, 0, 0, size, 0, rise], mul(tm, gs.ctm));
+      const start = apply(m0, 0, 0);
+      let adv = 0;
+      for (const g of glyphs) { text += g.ch; adv += (g.w / 1000) * size + tc + (g.space ? tw : 0); }
+      tm = mul([1, 0, 0, 1, adv * th, 0], tm);
+      const end = apply(mul([size * th, 0, 0, size, 0, rise], mul([1, 0, 0, 1, 0, 0], mul(tm, gs.ctm))), 0, 0);
+      const hgt = Math.abs(apply(m0, 0, 1)[1] - start[1]) || size;
+      if (text.trim()) items.push({ x: Math.min(start[0], end[0]), x1: Math.max(start[0], end[0]), y: start[1], h: hgt, text });
+      else if (text) items.push({ x: Math.min(start[0], end[0]), x1: Math.max(start[0], end[0]), y: start[1], h: hgt, text: ' ', blank: true });
+    };
+    for (;;) {
+      const tok = lx.value(); if (tok.t === 'eof') break;
+      if (tok.t !== 'op') { ops.push(tok); continue; }
+      const op = tok.v; const a = ops.splice(0); const n = (i) => (a[i] ? a[i].v : 0);
+      switch (op) {
+        case 'q': stack.push(gs); gs = { ctm: gs.ctm.slice() }; break;
+        case 'Q': gs = stack.pop() || gs; break;
+        case 'cm': gs.ctm = mul([n(0), n(1), n(2), n(3), n(4), n(5)], gs.ctm); break;
+        case 'BT': tm = tlm = [1, 0, 0, 1, 0, 0]; break;
+        case 'Tf': font = await getFont(a[0] && a[0].v); size = n(1); break;
+        case 'Tc': tc = n(0); break; case 'Tw': tw = n(0); break; case 'Tz': th = n(0) / 100; break; case 'TL': tl = n(0); break; case 'Ts': rise = n(0); break;
+        case 'Td': tm = tlm = mul([1, 0, 0, 1, n(0), n(1)], tlm); break;
+        case 'TD': tl = -n(1); tm = tlm = mul([1, 0, 0, 1, n(0), n(1)], tlm); break;
+        case 'Tm': tm = tlm = [n(0), n(1), n(2), n(3), n(4), n(5)]; break;
+        case 'T*': tm = tlm = mul([1, 0, 0, 1, 0, -tl], tlm); break;
+        case 'Tj': show(a[0] ? a[0].v : ''); break;
+        case "'": tm = tlm = mul([1, 0, 0, 1, 0, -tl], tlm); show(a[0] ? a[0].v : ''); break;
+        case '"': tw = n(0); tc = n(1); tm = tlm = mul([1, 0, 0, 1, 0, -tl], tlm); show(a[2] ? a[2].v : ''); break;
+        case 'TJ': {
+          for (const el of (a[0] && a[0].t === 'arr' ? a[0].v : [])) {
+            if (el.t === 'num') { const d = (-el.v / 1000) * size * th; if (-el.v > 250 && items.length) items.push({ gap: true }); tm = mul([1, 0, 0, 1, d, 0], tm); }
+            else show(el.v);
+          }
+          break;
+        }
+        case 'Do': {
+          const x = objOf(objs, xo[a[0] && a[0].v]);
+          if (x && x.val && x.val.Subtype === '/Form' && x.raw) {
+            const mt = Array.isArray(x.val.Matrix) ? x.val.Matrix : [1, 0, 0, 1, 0, 0];
+            try { await runContent(objs, latin1(await decodeStream(objs, x)), x.val.Resources || resources, mul(mt, gs.ctm), items, depth + 1); } catch (e) { /* ignoré */ }
+          }
+          break;
+        }
+        case 'BI': { const j = lx.s.indexOf('EI', lx.p); lx.p = j < 0 ? lx.s.length : j + 2; break; }
+        default: break;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- texte -> tableau
+  function toRows(items) {
+    // fusion des morceaux d'un même mot / d'une même cellule
+    const its = []; let cut = false;
+    for (const it of items) { if (it.gap) { cut = true; continue; } const p = its[its.length - 1]; const h = Math.max(it.h, 1);
+      if (p && !cut && Math.abs(p.y - it.y) < h * 0.35 && it.x - p.x1 < h * 0.45 && it.x - p.x1 > -h * 0.5) { p.text += (it.x - p.x1 > h * 0.12 && !/\s$/.test(p.text) && !it.blank ? ' ' : '') + it.text; p.x1 = Math.max(p.x1, it.x1); }
+      else its.push(Object.assign({}, it)); cut = false; }
+    const words = its.filter((i) => i.text.trim()).map((i) => Object.assign(i, { text: i.text.replace(/\s+/g, ' ').trim() }));
+    if (!words.length) return [];
+    // lignes : regroupement par hauteur
+    words.sort((a, b) => b.y - a.y || a.x - b.x);
+    const lines = [];
+    for (const w of words) { const l = lines[lines.length - 1]; if (l && Math.abs(l.y - w.y) < Math.max(w.h, l.h) * 0.5) l.items.push(w); else lines.push({ y: w.y, h: w.h, items: [w] }); }
+    // colonnes : bandes verticales occupées (lignes d'au moins deux cellules)
+    const iv = lines.filter((l) => l.items.length >= 2).flatMap((l) => l.items.map((w) => [w.x, w.x1])).sort((a, b) => a[0] - b[0]);
+    const bands = [];
+    for (const [a, b] of iv) { const l = bands[bands.length - 1]; if (l && a <= l[1] + 0.5) l[1] = Math.max(l[1], b); else bands.push([a, b]); }
+    if (!bands.length) return lines.map((l) => [l.items.map((w) => w.text).join(' ')]);
+    const col = (w) => { const c = (w.x + w.x1) / 2; let best = 0, bd = Infinity; bands.forEach(([a, b], i) => { const d = c < a ? a - c : c > b ? c - b : 0; if (d < bd) { bd = d; best = i; } }); return best; };
+    const rows = []; let prevY = null, prevH = 0;
+    for (const l of lines) {
+      if (prevY != null && prevY - l.y > Math.max(prevH, l.h) * 3.2) rows.push([]); // grand espace = séparation de tableaux
+      const r = new Array(bands.length).fill('');
+      for (const w of l.items.sort((a, b) => a.x - b.x)) { const c = col(w); r[c] = r[c] ? r[c] + ' ' + w.text : w.text; }
+      rows.push(r); prevY = l.y; prevH = l.h;
+    }
+    return rows;
+  }
+
+  async function read(u8) {
+    const objs = await loadObjects(u8);
+    // pages dans l'ordre de l'arbre
+    const pages = [];
+    const trailerRoot = (() => { const s = latin1(u8, Math.max(0, u8.length - 4096)); const m = /\/Root\s+(\d+)\s+\d+\s+R/.exec(s) || /\/Root\s+(\d+)\s+\d+\s+R/.exec(latin1(u8)); return m ? +m[1] : null; })();
+    const walk = (node, inherited, depth = 0) => {
+      const d = deref(objs, node); if (!d || depth > 30) return;
+      const res = d.Resources || inherited;
+      if (d.Type === '/Page' || (!d.Kids && d.Contents)) pages.push({ d, res });
+      else for (const k of deref(objs, d.Kids) || []) walk(k, res, depth + 1);
+    };
+    const rootObj = trailerRoot != null ? deref(objs, { __ref: trailerRoot }) : null;
+    if (rootObj && rootObj.Pages) walk(rootObj.Pages, null);
+    if (!pages.length) for (const [, o] of objs) if (o.val && o.val.Type === '/Page') pages.push({ d: o.val, res: o.val.Resources });
+    const sheets = [];
+    for (let i = 0; i < pages.length; i++) {
+      const { d, res } = pages[i];
+      let cont = deref(objs, d.Contents); const refs = Array.isArray(cont) ? cont : [d.Contents];
+      let data = '';
+      for (const r of refs) { const o = objOf(objs, r); if (o && o.raw) { try { data += latin1(await decodeStream(objs, o)) + '\n'; } catch (e) { /* flux illisible */ } } }
+      const items = [];
+      await runContent(objs, data, res, [1, 0, 0, 1, 0, 0], items);
+      const rows = toRows(items);
+      if (rows.length) sheets.push({ name: 'PDF p' + (i + 1), rows });
+    }
+    if (!sheets.length) throw new Error('Aucun texte dans ce PDF (document scanné ?). Demande le fichier tableur d\'origine, ou recopie la matrice dans le modèle.');
+    return sheets;
+  }
+
+  const api = { read, _toRows: toRows };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.PdfTable = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -2781,13 +3188,28 @@ async function sheetTemplate() {
   for (const s of sh) if (ex[s.name]) s.rows = [s.rows[0], ...ex[s.name]];
   download(SX.writeXlsx(sh), 'Modele_demande_intercom_Bolero.xlsx', XLSX_TYPE); toast('Modèle téléchargé');
 }
+// « Lecture du tableau » : ce que l'outil a compris de chaque colonne, modifiable
+const COL_ROLES = [['poste', 'Poste (personne)'], ['partyline', 'Partyline'], ['externe', 'Source externe (NSA)'], ['id', 'User ID'], ['count', 'Quantité de BP'], ['person', 'Nom des personnes'], ['dept', 'Service'], ['ignore', 'Ignorer']];
+function readingHtml(r, sheets, o) {
+  const key = (h) => String(h).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const b = r.blocks[0];
+  const sheetNames = sheets.map((x) => x.name).filter((n) => !/lisez|read ?me/i.test(n));
+  return `<div class="infh">Lecture du tableau <span class="note" style="text-transform:none;letter-spacing:0;font-weight:400">— corrige ici si l'outil s'est trompé, tout est recalculé</span></div>
+    <div class="rdbar">
+      ${sheetNames.length > 1 ? `<label>Feuille <select id="rdSheet"><option value="">${esc(b.sheet)} (trouvée)</option>${sheetNames.filter((n) => n !== b.sheet).map((n) => `<option ${o.sheet === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
+      <label><input type="checkbox" id="rdTranspose" ${b.transposed ? 'checked' : ''}> Tableau à l'envers (partylines en lignes, personnes en colonnes)</label>
+      ${r.kind === 'matrix' && r.blocks[0].cols.some((c) => c.role === 'poste') ? `<label>Un X entre deux postes : <select id="rdX"><option value="">automatique (${r.xMode === 'mutual' ? 'les deux se parlent' : 'la ligne parle à la colonne'})</option><option value="mutual" ${o.xMode === 'mutual' ? 'selected' : ''}>les deux se parlent</option><option value="dir" ${o.xMode === 'dir' ? 'selected' : ''}>la ligne parle à la colonne</option></select></label>` : ''}
+    </div>
+    <div class="rdcols"><span class="rdc lab0"><b>${esc(b.label || '')}</b><i>noms des postes</i></span>
+      ${b.cols.map((c) => c.role === 'liste' ? `<span class="rdc"><b>${esc(c.h)}</b><i>liste de noms</i></span>` : `<span class="rdc ${c.forced ? 'forced' : ''}"><b title="${esc(c.h)}">${esc(c.h)}</b><select data-col="${esc(key(c.h))}">${c.forced ? '<option value="">(automatique)</option>' : ''}${COL_ROLES.map(([v, l]) => `<option value="${v}" ${c.role === v ? 'selected' : ''}>${l}</option>`).join('')}</select></span>`).join('')}
+    </div>`;
+}
 // rapport de la déduction (matrice « qui parle à qui »)
 function inferHtml(r, dry) {
   const list = (a) => a.length ? a.map(esc).join(', ') : '<span class="note">—</span>';
   const nbp = r.persons.reduce((a, p) => a + p.count, 0);
   return `<div class="infbox"><div><b>Matrice « qui parle à qui » détectée</b> (${r.sheets.map(esc).join(', ')}) : ${r.persons.length} poste(s), ${nbp} beltpack(s).
-    ${r.kind === 'list' ? 'Forme liste.' : r.xMode === 'mutual' ? 'Tableau rempli à moitié : un X veut dire que les deux se parlent et s\'entendent.' : 'Les deux moitiés sont remplies : un X veut dire « la ligne parle à la colonne » ; si la case en face est vide, c\'est un sens unique.'}
-    Personne n'entend quelqu'un qu'il ne doit pas entendre. <a href="#" id="infXlsx">Télécharger le résultat en tableur détaillé</a> pour renommer ou retoucher avant d'importer.</div></div>
+    ${r.kind === 'list' ? 'Forme liste (Poste | Parle avec | Écoute).' : !r.blocks[0].cols.some((c) => c.role === 'poste') ? 'Tableau postes × partylines : chaque case donne la touche (TaL, TL, Listen, X…), dans l\'ordre des colonnes.' : r.xMode === 'mutual' ? 'Tableau rempli à moitié : un X veut dire que les deux se parlent et s\'entendent. Personne n\'entend quelqu\'un qu\'il ne doit pas entendre.' : 'Les deux moitiés sont remplies : un X veut dire « la ligne parle à la colonne » ; si la case en face est vide, c\'est un sens unique.'} <a href="#" id="infXlsx">Télécharger le résultat en tableur détaillé</a> pour renommer ou retoucher avant d'importer.</div></div>
     <div class="infh">Partylines déduites (${r.partylines.length}/12)</div>
     <table class="inf"><tr><th>Partyline</th><th>Sur la partyline (Talk - Always Listen)</th><th>Écoute seule</th><th>Parle seule</th></tr>
       ${r.partylines.map((p) => `<tr><td class="k"><b>${esc(p.name)}</b>${p.forced ? ' <span class="note">(colonne du tableau)</span>' : ''}</td><td>${list(p.tal)}</td><td>${list(p.listen)}</td><td>${list(p.talk)}</td></tr>`).join('')}</table>
@@ -2801,43 +3223,98 @@ function inferHtml(r, dry) {
 }
 function matrixTemplate() { download(SX.writeXlsx(MI.templateSheets()), 'Modele_qui_parle_a_qui.xlsx', XLSX_TYPE); toast('Modèle matrice téléchargé'); }
 function sheetImport() {
-  const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.xlsx,.ods,.csv,.tsv,.txt';
+  const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.xlsx,.ods,.csv,.tsv,.txt,.pdf';
   i.onchange = async () => {
     try {
       const sheets = [];
       for (const f of i.files) sheets.push(...(await SX.readSpreadsheet(new Uint8Array(await f.arrayBuffer()), f.name)));
-      let req = SX.requestFromSheets(sheets), inf = null;
-      if (!req.profiles.length && !req.partylines.length && !req.nsa.length) { // pas le modèle détaillé : matrice « qui parle à qui » ?
-        const firstUid = 1 + Math.max(0, ...(cfg && cfg.beltpacks ? cfg.beltpacks.list.map((b) => b.uid) : []), ...loadPlan().map((r) => +r.uid || 0));
-        inf = MI.infer(sheets, { existingPartylines: cfg && cfg.partylines ? cfg.partylines.list.length : 0, firstUid });
-        if (inf) req = Object.assign(inf.req, { network: req.network });
-      }
+      const detailed = SX.requestFromSheets(sheets);
+      let req = detailed, inf = null;
+      const inferOpts = {};
+      // matrice « qui parle à qui » (ou tableau utilisateurs × partylines) : déduction, réglable dans l'aperçu
+      const runInfer = () => {
+        const used = [...(cfg && cfg.beltpacks ? cfg.beltpacks.list.map((b) => b.uid) : []), ...loadPlan().map((r) => +r.uid).filter((n) => !isNaN(n))];
+        inf = MI.infer(sheets, Object.assign({ existingPartylines: 0, firstUid: 1, usedUids: cfg ? used : [] }, inferOpts));
+        req = inf ? Object.assign(inf.req, { network: detailed.network }) : detailed;
+      };
+      if (!detailed.profiles.length && !detailed.partylines.length && !detailed.nsa.length) runInfer();
       const total = req.partylines.length + req.profiles.length + req.nsa.length + req.beltpacks.length + (req.network ? 1 : 0);
-      if (!total) { alert('Rien de reconnu dans ce fichier.\nIl faut soit une matrice « qui parle à qui » (postes en lignes, mêmes postes ou partylines en colonnes, des X dans les cases), soit le modèle détaillé. Les deux modèles sont dans le menu Tableur.'); return; }
+      if (!total) { alert('Rien de reconnu dans ce fichier.\nIl faut soit une matrice « qui parle à qui » (postes en lignes, mêmes postes ou partylines en colonnes, des X ou des fonctions TaL / TL / Listen dans les cases), soit le modèle détaillé. Les deux modèles sont dans le menu Tableur.'); return; }
       const fresh = !cfg;
-      const base = cfg ? C.parseRaw(C.serializeRaw(cfg)) : await C.newFromTemplate(b64ToBytes(TEMPLATE_B64), (req.network && req.network.name) || 'Bolero-Net');
-      const dry = SX.applyRequest(C, base, req); // essai à blanc pour montrer le résultat
-      const nsaNames = [...new Set(req.nsa.map((r) => r.name.toUpperCase()))];
-      dlgSimple('Importer la demande intercom', `
-        <div class="cols3">${grp('Trouvé dans le fichier', `<p class="note" style="margin:0">${req.network ? 'Réseau : <b>' + esc(req.network.name) + '</b><br>' : ''}${req.partylines.length} Partyline(s)<br>${req.profiles.length} profil(s)<br>${nsaNames.length} NSA (${req.nsa.length} ligne(s))<br>${req.beltpacks.length} beltpack(s) pour le plan d'appairage</p>`)}
-        ${grp('Ce qui sera fait', `<p class="note" style="margin:0">${dry.created.length} création(s), ${dry.updated.length} mise(s) à jour<br>${fresh ? 'Nouvelle configuration' : 'Ajouté à la configuration ouverte (rien n\'est supprimé)'}</p>`)}
+      const K = (x) => String(x || '').trim().toUpperCase();
+      // ce qui est dans la config ouverte mais plus dans la demande (seulement pour les parties que la demande décrit)
+      let gone, nGone;
+      const computeGone = () => {
+      gone = { partylines: [], profiles: [], plan: [] };
+      if (!fresh) {
+        if (req.partylines.length && cfg.partylines) gone.partylines = cfg.partylines.list.filter((p) => !req.partylines.some((r) => K(r.name) === K(p.name)));
+        if (req.profiles.length && cfg.profiles) gone.profiles = cfg.profiles.list.filter((p) => p.id !== 0 && p.ok && !req.profiles.some((r) => K(r.name) === K(p.name)));
+        if (req.beltpacks.length) gone.plan = loadPlan().filter((x) => !req.beltpacks.some((r) => K(r.name) === K(x.name)));
+      }
+      nGone = gone.partylines.length + gone.profiles.length + gone.plan.length;
+      };
+      computeGone();
+      // essai à blanc, avec ou sans retrait
+      const prepare = async (remove) => {
+        const base = cfg ? C.clone(cfg) : await C.newFromTemplate(b64ToBytes(TEMPLATE_B64), (req.network && req.network.name) || 'Bolero-Net');
+        if (remove) {
+          for (const p of gone.profiles) C.removeProfile(base, p.id);
+          for (const p of gone.partylines) C.removePartyline(base, p.id);
+        }
+        const dry = SX.applyRequest(C, base, req);
+        const diff = fresh ? [] : C.diffConfigs(cfg, base, { byName: true });
+        return { base, dry, diff, remove };
+      };
+      let cur = await prepare(false);
+      const draw = () => {
+        const { dry, diff } = cur;
+        $('#dlg .dbody').innerHTML = `
+        <div class="cols3">${grp('Trouvé dans le fichier', `<p class="note" style="margin:0">${req.network ? 'Réseau : <b>' + esc(req.network.name) + '</b><br>' : ''}${req.partylines.length} Partyline(s)<br>${req.profiles.length} profil(s)<br>${new Set(req.nsa.map((r) => r.name.toUpperCase())).size} NSA (${req.nsa.length} canal/canaux)<br>${req.beltpacks.length} beltpack(s) pour le plan d'appairage</p>`)}
+        ${grp('Ce qui sera fait', `<p class="note" style="margin:0">${dry.created.length} création(s), ${dry.updated.length} mise(s) à jour${cur.remove && nGone ? `, ${nGone} retrait(s)` : ''}<br>${fresh ? 'Nouvelle configuration' : 'Appliqué à la configuration ouverte'}</p>`)}
         ${grp('Problèmes', dry.errors.length ? `<p class="note" style="margin:0">${dry.errors.length} case(s) ignorée(s), voir ci-dessous</p>` : '<p class="ok-line" style="margin:0">✓ Aucun</p>')}</div>
         ${dry.errors.length ? `<ul class="checks">${dry.errors.map((e) => `<li class="w">${esc(e)}</li>`).join('')}</ul>` : ''}
-        ${inf ? inferHtml(inf.report, dry) : ''}
-        ${req.ignored.length && !inf ? `<p class="note">Tableaux non reconnus (ignorés) : ${req.ignored.map(esc).join(', ')}</p>` : ''}`,
-      async () => {
-        if (fresh) { cfg = base; fileName = ''; tab = 'profiles'; for (const k in sel) delete sel[k]; }
-        else SX.applyRequest(C, cfg, req);
-        const plan = loadPlan();
-        for (const r of dry.plan) if (!plan.some((x) => x.name === r.name && String(x.uid) === String(r.uid))) plan.push(r);
+        ${!fresh ? changesHtml(diff, gone, nGone, cur.remove) : ''}
+        ${inf ? readingHtml(inf.report, sheets, inferOpts) + inferHtml(inf.report, dry) : ''}
+        ${req.ignored.length && !inf ? `<p class="note">Tableaux non reconnus (ignorés) : ${req.ignored.map(esc).join(', ')}</p>` : ''}`;
+        const dx = $('#infXlsx'); if (dx) dx.onclick = (e) => { e.preventDefault(); download(SX.writeXlsx(SX.sheetsFromConfig(C, cur.base, cur.dry.plan)), 'Config_deduite.xlsx', XLSX_TYPE); toast('Détail téléchargé : modifie-le puis réimporte-le'); };
+        const rm = $('#chgRemove'); if (rm) rm.onchange = async () => { cur = await prepare(rm.checked); draw(); };
+        // réglages de lecture : on relance la déduction
+        const rerun = async () => { const keep = cur.remove; runInfer(); if (!inf) { alert('Plus rien de reconnu avec ces réglages.'); return; } computeGone(); cur = await prepare(keep); draw(); };
+        $$('#dlg [data-col]').forEach((sl) => sl.onchange = () => { const k = sl.dataset.col; if (sl.value === '') delete (inferOpts.colRoles || {})[k]; else (inferOpts.colRoles = inferOpts.colRoles || {})[k] = sl.value; rerun(); });
+        const tr = $('#rdTranspose'); if (tr) tr.onchange = () => { inferOpts.transpose = tr.checked; inferOpts.colRoles = {}; rerun(); };
+        const xm = $('#rdX'); if (xm) xm.onchange = () => { if (xm.value) inferOpts.xMode = xm.value; else delete inferOpts.xMode; rerun(); };
+        const sh = $('#rdSheet'); if (sh) sh.onchange = () => { if (sh.value) inferOpts.sheet = sh.value; else delete inferOpts.sheet; inferOpts.colRoles = {}; rerun(); };
+      };
+      dlgSimple('Importer la demande intercom', '', async () => {
+        const { base, dry, remove } = cur;
+        cfg = base; if (fresh) { fileName = ''; tab = 'profiles'; for (const k in sel) delete sel[k]; }
+        let plan = remove ? loadPlan().filter((x) => !gone.plan.includes(x)) : loadPlan();
+        for (const r of dry.plan) {
+          const same = plan.find((x) => K(x.name) === K(r.name));
+          if (same) Object.assign(same, r); else plan.push(r);
+        }
         savePlan(plan); setDirty(); render();
-        toast(`Demande importée : ${dry.created.length} création(s), ${dry.updated.length} mise(s) à jour`, 4500);
+        toast(`Demande importée : ${dry.created.length} création(s), ${dry.updated.length} mise(s) à jour${remove && nGone ? `, ${nGone} retrait(s)` : ''}`, 4500);
       }, 'Importer');
       $('#dlg').style.width = 'min(1100px,96vw)';
-      const dx = $('#infXlsx'); if (dx) dx.onclick = (e) => { e.preventDefault(); download(SX.writeXlsx(SX.sheetsFromConfig(C, base, dry.plan)), 'Config_deduite.xlsx', XLSX_TYPE); toast('Détail téléchargé : modifie-le puis réimporte-le'); };
-    } catch (err) { alert('Impossible de lire ce tableur :\n' + err.message); }
+      draw();
+    } catch (err) { alert('Impossible de lire ce fichier :\n' + err.message); }
   };
   i.click();
+}
+// « Ce qui a changé » : la demande comparée à la configuration ouverte (ex. le client renvoie une version modifiée)
+function changesHtml(diff, gone, nGone, remove) {
+  const sections = [...new Set(diff.map((d) => d.section))];
+  const MAX = 300;
+  return `<div class="infh">Ce qui change par rapport à la configuration ouverte (${diff.length})</div>
+    ${nGone ? `<div class="infbox" style="margin-top:4px"><label class="lab" style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="chgRemove" ${remove ? 'checked' : ''} style="margin-top:3px">
+      <span><b>Retirer ce qui n'est plus dans la demande</b> (${nGone}) :
+      ${gone.partylines.length ? `<br>Partylines : ${gone.partylines.map((p) => esc(p.name)).join(', ')}` : ''}
+      ${gone.profiles.length ? `<br>Profils : ${gone.profiles.map((p) => esc(p.name)).join(', ')} <span class="note">(leurs beltpacks passent sur le Default Profile)</span>` : ''}
+      ${gone.plan.length ? `<br>Plan d'appairage : ${gone.plan.map((p) => esc(p.name)).join(', ')}` : ''}</span></label></div>` : ''}
+    ${diff.length ? `<div style="max-height:40vh;overflow:auto"><table class="inf"><tr><th>Partie</th><th>Élément</th><th>Avant</th><th>Après</th></tr>
+      ${sections.map((sec) => diff.filter((d) => d.section === sec).slice(0, MAX).map((d) => `<tr><td class="k">${esc(sec)}</td><td>${esc(d.item)}</td><td>${esc(String(d.a))}</td><td><b>${esc(String(d.b))}</b></td></tr>`).join('')).join('')}
+    </table></div>` : '<p class="ok-line">✓ Aucun changement : la configuration correspond déjà à la demande.</p>'}`;
 }
 
 // ------------------------------------------------------------------ matrice de routage
