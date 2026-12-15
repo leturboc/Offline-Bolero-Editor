@@ -191,6 +191,9 @@ ul.checks li.e{background:rgba(229,83,75,.12);color:#b4231b}ul.checks li.e:befor
 ul.checks li.w{background:rgba(217,162,58,.14);color:#8a5a00}ul.checks li.w:before{content:"!"}
 #page ul.checks li.e{color:#ffb3ad}#page ul.checks li.w{color:#f0d9a6}
 .ok-line{color:var(--ok);font-weight:600}
+.inf{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0 10px}.inf th{text-align:left;font-weight:600;color:var(--mut,#667);font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:5px 8px;border-bottom:1px solid #dde2ea}.inf td{padding:5px 8px;border-bottom:1px solid #eef1f5;vertical-align:top}.inf td.k{white-space:nowrap}.inf .x{color:#c0392b}.inf b{font-weight:600}
+.infbox{margin-top:12px;background:#eef4ff;border:1px solid #cfdffb;color:#1f2937;padding:10px 12px;border-radius:8px;font-size:12.5px;line-height:1.5}.infbox a{color:#2563eb}
+.infh{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#556;margin:14px 0 2px}
 .mxwrap{overflow:auto;max-height:calc(100vh - 260px);border:1px solid var(--line);border-radius:6px}
 table.mx{border-collapse:separate;border-spacing:0;font-size:12px}
 table.mx th,table.mx td{border-right:1px solid #3d4248;border-bottom:1px solid #3d4248}
@@ -260,9 +263,13 @@ table.rt.keys td{font-size:12px}
 /*__SHEETIO__*/
 </script>
 <script>
+/*__MATRIX__*/
+</script>
+<script>
 'use strict';
 const C = window.BolCore;
 const SX = window.SheetIO;
+const MI = window.MatrixInfer;
 const TEMPLATE_B64 = '__TEMPLATE_B64__';
 let cfg = null, fileName = '', dirty = false, tab = 'welcome';
 const sel = {}; // sélection de lignes par page
@@ -359,7 +366,9 @@ $('#btnMatrix').onclick = () => go('matrix');
 $('#btnSheetIO').onclick = (e) => { e.stopPropagation(); openPop($('#btnSheetIO'), [
   ['Importer une demande (xlsx, ods, csv)…', sheetImport],
   ['Exporter la config en tableur (.xlsx)', cfg ? sheetExport : null, 'Ouvre d\'abord une configuration'],
-  ['Télécharger le modèle vierge (.xlsx)', sheetTemplate]]); };
+  '-',
+  ['Modèle « qui parle à qui » (matrice simple, .xlsx)', matrixTemplate],
+  ['Modèle détaillé (partylines, NSA, touches, .xlsx)', sheetTemplate]]); };
 $('#btnSheet').onclick = () => go('sheet');
 $('#btnTuto').onclick = () => setTuto(document.body.classList.contains('notuto'));
 function confirmLose() { return !dirty || confirm('Les modifications non enregistrées seront perdues. Continuer ?'); }
@@ -602,14 +611,14 @@ PAGES.welcome = () => {
     <div class="choices">
       <div class="choice" id="wNew"><h3>Nouveau Network Space</h3><p>Part d'une config vierge. Tu crées Partylines, Profiles, IO Devices (NSA)… Les beltpacks s'appairent après l'import.</p></div>
       <div class="choice" id="wOpen"><h3>Upload Net Config (.bol)</h3><p>Modifie une config sauvegardée (Save Net Config). Les beltpacks déjà enregistrés sur ce réseau restent appairés.</p></div>
-      <div class="choice wide" id="wSheet"><h3>Depuis une demande intercom (tableur)</h3><p>Importe un fichier Excel, LibreOffice ou Google Sheets rempli avec le modèle : Partylines, NSA, profils et touches, plan d'appairage sont créés automatiquement. <a href="#" id="wTpl">Télécharger le modèle vierge</a></p></div>
+      <div class="choice wide" id="wSheet"><h3>Depuis une demande intercom (tableur)</h3><p>Importe un fichier Excel, LibreOffice ou Google Sheets. Une simple matrice « qui parle à qui » suffit : les partylines, les profils et leurs touches, les NSA et le plan d'appairage sont déduits automatiquement. <a href="#" id="wMx">Modèle matrice</a> · <a href="#" id="wTpl">Modèle détaillé</a></p></div>
     </div>
     <div class="notice inf">Mode <b>Standalone</b> (AES67 ou Link) uniquement : en Integrated/Artist, les touches se configurent dans Director.</div>
     <div class="notice">Outil non officiel, basé sur l'analyse de fichiers .bol réels. Garde toujours une copie de ton fichier d'origine.</div>
   </div>`;
   $('#wNew').onclick = () => newDialog();
   $('#wOpen').onclick = () => $('#fileInput').click();
-  $('#wSheet').onclick = (e) => { if (e.target.id === 'wTpl') { e.preventDefault(); sheetTemplate(); } else sheetImport(); };
+  $('#wSheet').onclick = (e) => { if (e.target.id === 'wTpl') { e.preventDefault(); sheetTemplate(); } else if (e.target.id === 'wMx') { e.preventDefault(); matrixTemplate(); } else sheetImport(); };
 };
 
 // ----- Antennas
@@ -1110,15 +1119,39 @@ async function sheetTemplate() {
   for (const s of sh) if (ex[s.name]) s.rows = [s.rows[0], ...ex[s.name]];
   download(SX.writeXlsx(sh), 'Modele_demande_intercom_Bolero.xlsx', XLSX_TYPE); toast('Modèle téléchargé');
 }
+// rapport de la déduction (matrice « qui parle à qui »)
+function inferHtml(r, dry) {
+  const list = (a) => a.length ? a.map(esc).join(', ') : '<span class="note">—</span>';
+  const nbp = r.persons.reduce((a, p) => a + p.count, 0);
+  return `<div class="infbox"><div><b>Matrice « qui parle à qui » détectée</b> (${r.sheets.map(esc).join(', ')}) : ${r.persons.length} poste(s), ${nbp} beltpack(s).
+    ${r.kind === 'list' ? 'Forme liste.' : r.xMode === 'mutual' ? 'Tableau rempli à moitié : un X veut dire que les deux se parlent et s\'entendent.' : 'Les deux moitiés sont remplies : un X veut dire « la ligne parle à la colonne » ; si la case en face est vide, c\'est un sens unique.'}
+    Personne n'entend quelqu'un qu'il ne doit pas entendre. <a href="#" id="infXlsx">Télécharger le résultat en tableur détaillé</a> pour renommer ou retoucher avant d'importer.</div></div>
+    <div class="infh">Partylines déduites (${r.partylines.length}/12)</div>
+    <table class="inf"><tr><th>Partyline</th><th>Sur la partyline (Talk - Always Listen)</th><th>Écoute seule</th><th>Parle seule</th></tr>
+      ${r.partylines.map((p) => `<tr><td class="k"><b>${esc(p.name)}</b>${p.forced ? ' <span class="note">(colonne du tableau)</span>' : ''}</td><td>${list(p.tal)}</td><td>${list(p.listen)}</td><td>${list(p.talk)}</td></tr>`).join('')}</table>
+    <div class="infh">Profils et touches</div>
+    <table class="inf"><tr><th>Profil</th><th>BP</th>${[1, 2, 3, 4, 5, 6].map((i) => `<th>Key ${i}</th>`).join('')}</tr>
+      ${r.profiles.map((p) => `<tr><td class="k"><b>${esc(p.name)}</b></td><td>${p.count}</td>${[0, 1, 2, 3, 4, 5].map((i) => `<td>${esc(p.keys[i] || '')}</td>`).join('')}${p.keys.length > 6 ? `<td class="x">+ ${p.keys.slice(6).map(esc).join(', ')}</td>` : ''}</tr>`).join('')}</table>
+    ${r.nsa.length ? `<div class="infh">Canaux NSA (sources et destinations externes)</div>
+    <table class="inf"><tr><th>Canal</th><th>Type</th><th>NSA / Pair</th><th>Utilisé par</th></tr>
+      ${r.nsa.map((n) => `<tr><td class="k"><b>${esc(n.name)}</b></td><td>${esc(n.type)}</td><td>${esc(n.nsa)} / ${n.pair}</td><td>${list(n.users)}</td></tr>`).join('')}</table>` : ''}
+    ${r.warnings.length ? `<div class="infh">À vérifier</div><ul class="checks">${r.warnings.map((w) => `<li class="w">${esc(w)}</li>`).join('')}</ul>` : ''}`;
+}
+function matrixTemplate() { download(SX.writeXlsx(MI.templateSheets()), 'Modele_qui_parle_a_qui.xlsx', XLSX_TYPE); toast('Modèle matrice téléchargé'); }
 function sheetImport() {
   const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.xlsx,.ods,.csv,.tsv,.txt';
   i.onchange = async () => {
     try {
       const sheets = [];
       for (const f of i.files) sheets.push(...(await SX.readSpreadsheet(new Uint8Array(await f.arrayBuffer()), f.name)));
-      const req = SX.requestFromSheets(sheets);
+      let req = SX.requestFromSheets(sheets), inf = null;
+      if (!req.profiles.length && !req.partylines.length && !req.nsa.length) { // pas le modèle détaillé : matrice « qui parle à qui » ?
+        const firstUid = 1 + Math.max(0, ...(cfg && cfg.beltpacks ? cfg.beltpacks.list.map((b) => b.uid) : []), ...loadPlan().map((r) => +r.uid || 0));
+        inf = MI.infer(sheets, { existingPartylines: cfg && cfg.partylines ? cfg.partylines.list.length : 0, firstUid });
+        if (inf) req = Object.assign(inf.req, { network: req.network });
+      }
       const total = req.partylines.length + req.profiles.length + req.nsa.length + req.beltpacks.length + (req.network ? 1 : 0);
-      if (!total) { alert('Rien de reconnu dans ce fichier.\nUtilise le modèle (Tableur › Télécharger le modèle vierge) : les en-têtes de colonnes servent à reconnaître les tableaux.'); return; }
+      if (!total) { alert('Rien de reconnu dans ce fichier.\nIl faut soit une matrice « qui parle à qui » (postes en lignes, mêmes postes ou partylines en colonnes, des X dans les cases), soit le modèle détaillé. Les deux modèles sont dans le menu Tableur.'); return; }
       const fresh = !cfg;
       const base = cfg ? C.parseRaw(C.serializeRaw(cfg)) : await C.newFromTemplate(b64ToBytes(TEMPLATE_B64), (req.network && req.network.name) || 'Bolero-Net');
       const dry = SX.applyRequest(C, base, req); // essai à blanc pour montrer le résultat
@@ -1128,7 +1161,8 @@ function sheetImport() {
         ${grp('Ce qui sera fait', `<p class="note" style="margin:0">${dry.created.length} création(s), ${dry.updated.length} mise(s) à jour<br>${fresh ? 'Nouvelle configuration' : 'Ajouté à la configuration ouverte (rien n\'est supprimé)'}</p>`)}
         ${grp('Problèmes', dry.errors.length ? `<p class="note" style="margin:0">${dry.errors.length} case(s) ignorée(s), voir ci-dessous</p>` : '<p class="ok-line" style="margin:0">✓ Aucun</p>')}</div>
         ${dry.errors.length ? `<ul class="checks">${dry.errors.map((e) => `<li class="w">${esc(e)}</li>`).join('')}</ul>` : ''}
-        ${req.ignored.length ? `<p class="note">Tableaux non reconnus (ignorés) : ${req.ignored.map(esc).join(', ')}</p>` : ''}`,
+        ${inf ? inferHtml(inf.report, dry) : ''}
+        ${req.ignored.length && !inf ? `<p class="note">Tableaux non reconnus (ignorés) : ${req.ignored.map(esc).join(', ')}</p>` : ''}`,
       async () => {
         if (fresh) { cfg = base; fileName = ''; tab = 'profiles'; for (const k in sel) delete sel[k]; }
         else SX.applyRequest(C, cfg, req);
@@ -1137,7 +1171,8 @@ function sheetImport() {
         savePlan(plan); setDirty(); render();
         toast(`Demande importée : ${dry.created.length} création(s), ${dry.updated.length} mise(s) à jour`, 4500);
       }, 'Importer');
-      $('#dlg').style.width = 'min(1000px,96vw)';
+      $('#dlg').style.width = 'min(1100px,96vw)';
+      const dx = $('#infXlsx'); if (dx) dx.onclick = (e) => { e.preventDefault(); download(SX.writeXlsx(SX.sheetsFromConfig(C, base, dry.plan)), 'Config_deduite.xlsx', XLSX_TYPE); toast('Détail téléchargé : modifie-le puis réimporte-le'); };
     } catch (err) { alert('Impossible de lire ce tableur :\n' + err.message); }
   };
   i.click();
@@ -1288,7 +1323,7 @@ const TUTO = {
     <p>L'écran reprend la page web des antennes : même menu en haut, mêmes tableaux, même bouton rond <b>+</b> pour les actions, même icône crayon pour éditer, mêmes fenêtres <b>Cancel / Apply / Apply &amp; Close</b>.</p>
     <h4>Comment ça marche</h4><ol><li><b>Nouveau</b> ou <b>Ouvrir .bol</b> (bandeau du haut, ou roue ⚙).</li><li>Remplis les pages comme sur la page web Riedel.</li><li><b>Enregistrer .bol</b> : le fichier est relu et vérifié.</li><li>Le jour J : import, puis appairage (<b>Après import</b>).</li></ol>
     <h4>Ordre conseillé</h4><p>1. Partylines → 2. IO Devices (NSA) → 3. Profiles (touches) → 4. Plan d'appairage.</p>
-    <h4>Depuis une demande intercom</h4><p><b>Tableur › Télécharger le modèle vierge</b>, fais-le remplir (Excel, LibreOffice ou Google Sheets), puis <b>Tableur › Importer</b> : Partylines, NSA, profils et touches, plan d'appairage sont créés seuls. <b>Exporter</b> sort la config au même format.</p>
+    <h4>Depuis une demande intercom</h4><p>Le plus simple : une matrice « qui parle à qui » (postes en lignes et en colonnes, X dans les cases, « LUMIERE x3 » pour 3 beltpacks, colonnes PRGM, ORDRE HP… pour les NSA). <b>Tableur › Importer</b> déduit les partylines, les profils et leurs touches, les NSA et le plan d'appairage, et montre tout avant d'appliquer. Pour tout préciser à la main : <b>Modèle détaillé</b>. <b>Exporter</b> sort la config au format détaillé.</p>
     <h4>Ce qui n'est pas dans le .bol</h4><p>Les antennes, leurs IP, le mode Standalone/AES67 ou Link, l'Admin PIN et les licences restent sur les antennes.</p>`,
   antennas: `<h3>Antennas</h3><p>Sur la vraie page, on voit ici les antennes du réseau. Elles ne sont <b>pas</b> dans le fichier .bol : la liste reste donc vide hors ligne.</p>
     <h4>Ce que tu peux faire ici</h4><ul><li><b>+ › Edit Network Space</b> (ou roue ⚙) : nom du réseau, DSCP / TTL.</li></ul>

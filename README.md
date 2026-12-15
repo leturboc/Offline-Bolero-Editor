@@ -18,6 +18,15 @@ Le bandeau du haut (propre à l'outil) contient Nouveau / Ouvrir / Enregistrer, 
 
 Si une partie d'un fichier n'est pas reconnue (firmware plus récent par exemple), elle est signalée par un bandeau jaune, conservée telle quelle et réécrite à l'identique ; le reste reste modifiable. *⚙ › Copier le diagnostic* donne un résumé technique sans noms ni clés.
 
+## Depuis une demande client (tableur)
+
+**Tableur › Importer** lit un fichier Excel (.xlsx), LibreOffice (.ods), Google Sheets (téléchargé en .xlsx ou .ods) ou CSV.
+
+- **Matrice « qui parle à qui »** (le plus courant) : postes en lignes, mêmes postes en colonnes, des X dans les cases. `LUMIERE x3` = 3 beltpacks avec le même profil ; une colonne `GENERAL` (ou `PL …`) = partyline imposée ; les autres colonnes (`PRGM`, `ORDRE HP`, `MATRICE (4 fils)`…) deviennent des canaux NSA. L'outil **déduit** les partylines (le moins possible, sans que personne n'entende quelqu'un qu'il ne doit pas entendre), les profils et leurs touches (6 max, dépassements signalés), les NSA et le plan d'appairage. Une forme liste (`Poste | Parle avec | Écoute`) marche aussi.
+- **Modèle détaillé** : un onglet par partie (Partylines, NSA, Profiles, Beltpacks), pour tout préciser à la main. **Exporter** sort la config à ce format.
+
+Tout est montré avant d'appliquer ; un import crée ou met à jour, il ne supprime rien.
+
 ## Ce qui est géré
 
 | Page Riedel | Hors ligne |
