@@ -1,0 +1,4 @@
+# Ne jamais publier de vraies configurations (noms de personnes, clés d'appairage)
+*.bol
+!src/template-blank.bol
+node_modules/

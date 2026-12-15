@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolero Offline Editor</title>
+<style>
+:root{--bg:#16181c;--panel:#1f2228;--panel2:#272b33;--line:#353a44;--text:#e6e8eb;--mute:#9aa1ad;--acc:#3fb6a8;--acc2:#2a7f76;--warn:#e0a63a;--err:#e5615a;--ok:#5cc27a;--tuto:#24313a}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc2);border-color:var(--acc)}
+button.danger:hover{border-color:var(--err);color:var(--err)}
+button.small{padding:2px 8px;font-size:12px}
+button:disabled{opacity:.4;cursor:default}
+input[type=text],input[type=number],select{background:#13151a;border:1px solid var(--line);border-radius:5px;padding:5px 8px;min-width:0}
+input:focus,select:focus{outline:1px solid var(--acc)}
+header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:16px;margin:0 12px 0 0;white-space:nowrap}
+header h1 small{color:var(--mute);font-weight:400;font-size:11px;margin-left:6px}
+header .net{color:var(--acc);font-weight:600}
+header .spacer{flex:1}
+.dirty{color:var(--warn);font-size:12px}
+nav{display:flex;gap:2px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{border:none;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 12px;color:var(--mute);white-space:nowrap}
+nav button.on{color:var(--text);border-bottom-color:var(--acc)}
+nav button .n{font-size:11px;color:var(--mute);margin-left:4px}
+main{display:flex;min-height:calc(100vh - 100px)}
+#page{flex:1;padding:16px 20px;min-width:0}
+#tuto{width:360px;flex:none;background:var(--tuto);border-left:1px solid var(--line);padding:14px 16px;overflow:auto;max-height:calc(100vh - 100px);position:sticky;top:0}
+#tuto h3{margin:0 0 8px;font-size:15px}
+#tuto h4{margin:14px 0 4px;font-size:13px;color:var(--acc)}
+#tuto p,#tuto li{color:#cfd6dc;font-size:13px}
+#tuto ol,#tuto ul{padding-left:18px}
+body.notuto #tuto{display:none}
+h2{font-size:18px;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 14px}
+.bar{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
+table{border-collapse:collapse;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{background:var(--panel2);font-weight:600;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
+tr:last-child td{border-bottom:none}
+td.num{font-variant-numeric:tabular-nums;color:var(--mute)}
+td input[type=text]{width:100%}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;background:var(--panel2);border:1px solid var(--line);color:var(--mute)}
+.pill.pl{color:#8fd3ff}.pill.in{color:#9be59b}.pill.out{color:#ffc27a}.pill.fw{color:#d8a8ff}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:200px 1fr;gap:8px 14px;align-items:center}
+.grid label{color:var(--mute)}
+.muted{color:var(--mute)}
+.warnbox{background:#3a2e17;border:1px solid #6b5426;color:#f3d79a;border-radius:6px;padding:8px 12px;margin:0 0 12px;font-size:13px}
+.errbox{background:#3a1d1b;border:1px solid #6e2f2b;color:#f6b4ae;border-radius:6px;padding:8px 12px;margin:0 0 12px;font-size:13px}
+.okbox{background:#183022;border:1px solid #2d5a3c;color:#b5e6c4;border-radius:6px;padding:8px 12px;margin:0 0 12px;font-size:13px}
+.switch{position:relative;display:inline-block;width:34px;height:18px;vertical-align:middle}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:#3a3f49;border-radius:18px;cursor:pointer;transition:.15s}
+.switch span:before{content:"";position:absolute;width:14px;height:14px;left:2px;top:2px;background:#cfd3da;border-radius:50%;transition:.15s}
+.switch input:checked+span{background:var(--acc2)}
+.switch input:checked+span:before{transform:translateX(16px)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:0;max-width:min(980px,96vw);width:100%}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog .dh{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+dialog .dh h3{margin:0;font-size:16px;flex:1}
+dialog .db{padding:14px 16px;max-height:70vh;overflow:auto}
+dialog .df{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line)}
+.keys td{padding:5px 8px}
+.keys select{width:100%}
+.keyname{font-weight:600;white-space:nowrap}
+.help{display:inline-block;width:16px;height:16px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);color:var(--mute);font-size:11px;line-height:14px;text-align:center;cursor:help;margin-left:4px}
+.welcome{max-width:820px;margin:30px auto}
+.welcome .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:18px 0}
+.welcome .choice{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;cursor:pointer}
+.welcome .choice:hover{border-color:var(--acc)}
+.welcome .choice h3{margin:0 0 6px}
+.welcome .choice p{margin:0;color:var(--mute);font-size:13px}
+.steps li{margin:0 0 8px}
+.kbd{font-family:ui-monospace,monospace;background:#11141a;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--acc);border-radius:8px;padding:8px 16px;display:none;z-index:50}
+.mono{font-family:ui-monospace,monospace;font-size:12px}
+@media print{header,nav,#tuto,.bar,.noprint{display:none!important}body{background:#fff;color:#000}table{background:#fff;border-color:#999}th{background:#eee;color:#000}td,th{border-color:#bbb}#page{padding:0}.card{border:none;background:#fff}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bolero Offline Editor<small>outil non officiel · fonctionne hors ligne</small></h1>
+  <span class="net" id="hdrNet"></span><span class="dirty" id="hdrDirty"></span>
+  <span class="spacer"></span>
+  <button id="btnNew">Nouveau</button>
+  <button id="btnOpen">Ouvrir .bol</button>
+  <button id="btnSave" class="primary" disabled>Enregistrer .bol</button>
+  <label class="muted" style="display:flex;align-items:center;gap:6px">Mode tuto <span class="switch"><input type="checkbox" id="tutoToggle" checked><span></span></span></label>
+  <input type="file" id="fileInput" accept=".bol" hidden>
+</header>
+<nav id="nav"></nav>
+<main>
+  <section id="page"></section>
+  <aside id="tuto"></aside>
+</main>
+<dialog id="dlg"><div class="dh"><h3 id="dlgTitle"></h3><button class="small" data-close>✕</button></div><div class="db" id="dlgBody"></div><div class="df" id="dlgFoot"></div></dialog>
+<div id="toast"></div>
+<script>
+/*
+ * bol-core.js — lecture / écriture des fichiers de configuration Riedel Bolero (.bol, "Net Config").
+ *
+ * Format reconstitué par rétro-ingénierie (aucune documentation officielle) :
+ *
+ *   Fichier  = [u16 CRC16-XMODEM des octets 2..fin][u8 version=2][u32 taille décompressée][flux zlib]
+ *   Contenu  = [u16 format=6][u8 nb blocs=9][u32 ts][u32 dev][u32 dev][u32 ts][u32 ts]
+ *              puis 9 blocs : [u32 ts modif][u32 id appareil][u16 version bloc][u32 longueur][données]
+ *
+ *   Bloc 0 : Network Space (nom + réglages réseau)
+ *   Bloc 1 : Partylines
+ *   Bloc 2 : Profiles
+ *   Bloc 3 : Beltpacks (appareils enregistrés, avec leur clé d'appairage)
+ *   Bloc 4/5 : inconnus (conservés tels quels)
+ *   Bloc 6 : IO Devices (configurations NSA-002A)
+ *   Bloc 7 : Audio Channels (canaux des NSA)
+ *   Bloc 8 : Triggers (GPIO des NSA)
+ *
+ * Tout octet non compris est conservé tel quel ("raw") pour que la relecture/réécriture d'un fichier
+ * non modifié redonne exactement les mêmes octets.
+ *
+ * Fonctionne dans le navigateur (CompressionStream) et dans Node >= 18.
+ */
+(function (root) {
+  'use strict';
+
+  // ---------------------------------------------------------------- utilitaires octets
+  const te = new TextEncoder();
+  const td = new TextDecoder('utf-8', { fatal: true });
+
+  function crc16xmodem(bytes) {
+    let crc = 0;
+    for (let i = 0; i < bytes.length; i++) {
+      crc ^= bytes[i] << 8;
+      for (let k = 0; k < 8; k++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+    return crc;
+  }
+
+  class Reader {
+    constructor(bytes, pos = 0, end = bytes.length) { this.b = bytes; this.p = pos; this.end = end; }
+    need(n) { if (this.p + n > this.end) throw new Error('Fin de données inattendue @' + this.p); }
+    u8() { this.need(1); return this.b[this.p++]; }
+    u16() { this.need(2); const v = (this.b[this.p] << 8) | this.b[this.p + 1]; this.p += 2; return v; }
+    u32() { this.need(4); const v = ((this.b[this.p] << 24) >>> 0) + (this.b[this.p + 1] << 16) + (this.b[this.p + 2] << 8) + this.b[this.p + 3]; this.p += 4; return v; }
+    bytes(n) { this.need(n); const v = this.b.slice(this.p, this.p + n); this.p += n; return v; }
+    str8() { const n = this.u8(); return td.decode(this.bytes(n)); }
+    str16() { const n = this.u16(); return td.decode(this.bytes(n)); }
+    varint() { let v = 0, s = 0, x; do { x = this.u8(); v += (x & 0x7f) * Math.pow(2, s); s += 7; } while (x & 0x80); return v; }
+    get left() { return this.end - this.p; }
+  }
+
+  class Writer {
+    constructor() { this.parts = []; this.len = 0; }
+    push(arr) { this.parts.push(arr); this.len += arr.length; }
+    u8(v) { this.push(Uint8Array.of(v & 0xff)); }
+    u16(v) { this.push(Uint8Array.of((v >> 8) & 0xff, v & 0xff)); }
+    u32(v) { this.push(Uint8Array.of((v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff)); }
+    bytes(a) { this.push(a instanceof Uint8Array ? a : Uint8Array.from(a)); }
+    str8(s) { const e = te.encode(s); if (e.length > 255) throw new Error('Texte trop long : ' + s); this.u8(e.length); this.push(e); }
+    str16(s) { const e = te.encode(s); this.u16(e.length); this.push(e); }
+    varint(v) { do { let x = v % 128; v = Math.floor(v / 128); if (v > 0) x |= 0x80; this.u8(x); } while (v > 0); }
+    out() { const o = new Uint8Array(this.len); let p = 0; for (const a of this.parts) { o.set(a, p); p += a.length; } return o; }
+  }
+
+  const eq = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+  const hex = (a) => Array.from(a, (x) => x.toString(16).padStart(2, '0')).join('');
+  const fromHex = (h) => Uint8Array.from(h.match(/../g) || [], (x) => parseInt(x, 16));
+  const nowTs = () => Math.floor(Date.now() / 1000);
+  const isTs = (v) => v === 0 || (v >= 0x58000000 && v <= 0x80000000);
+
+  // ---------------------------------------------------------------- compression
+  async function streamAll(stream, input) {
+    const s = new Blob([input]).stream().pipeThrough(stream);
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  async function inflate(bytes) {
+    if (typeof DecompressionStream !== 'undefined') return streamAll(new DecompressionStream('deflate'), bytes);
+    return new Uint8Array(require('zlib').inflateSync(bytes));
+  }
+  async function deflate(bytes) {
+    if (typeof CompressionStream !== 'undefined') return streamAll(new CompressionStream('deflate'), bytes);
+    return new Uint8Array(require('zlib').deflateSync(bytes));
+  }
+
+  async function unpackContainer(file) {
+    if (file.length < 9) throw new Error('Fichier trop court');
+    const crc = (file[0] << 8) | file[1];
+    const calc = crc16xmodem(file.subarray(2));
+    if (crc !== calc) throw new Error("Checksum invalide : ce n'est pas un fichier .bol valide (ou il est corrompu)");
+    const ver = file[2];
+    const size = new Reader(file, 3).u32();
+    const raw = await inflate(file.subarray(7));
+    if (raw.length !== size) throw new Error('Taille décompressée incohérente');
+    return { containerVersion: ver, raw };
+  }
+
+  async function packContainer(raw, containerVersion = 2) {
+    const z = await deflate(raw);
+    const out = new Uint8Array(7 + z.length);
+    out[2] = containerVersion;
+    out[3] = (raw.length >>> 24) & 0xff; out[4] = (raw.length >>> 16) & 0xff; out[5] = (raw.length >>> 8) & 0xff; out[6] = raw.length & 0xff;
+    out.set(z, 7);
+    const crc = crc16xmodem(out.subarray(2));
+    out[0] = crc >> 8; out[1] = crc & 0xff;
+    return out;
+  }
+
+  // ---------------------------------------------------------------- énumérations (intitulés de la page web Riedel)
+  // Fonctions de touche. Format "ancien" (blocs v0x10, firmware 3.1) = liste exacte du manuel 3.1.
+  const KEY_FUNCS_V10 = ['None', 'Talk', 'Talk - Always Listen', 'Talk & Listen', 'Listen', 'Monitor', 'Monitor Select',
+    'Notification / Beep Select', 'Reply', 'Menu Shortcut', 'Toggle', 'Monitor Trigger', 'Set Trigger', 'Volume Increase', 'Volume Decrease'];
+  // Format "récent" (blocs v0x11) : une fonction a été ajoutée avant Reply (Reply passe de 8 à 9).
+  const KEY_FUNCS_V11 = ['None', 'Talk', 'Talk - Always Listen', 'Talk & Listen', 'Listen', 'Monitor', 'Monitor Select',
+    'Fonction n°7 (ajoutée après 3.1)', 'Notification / Beep Select', 'Reply', 'Menu Shortcut', 'Toggle', 'Monitor Trigger', 'Set Trigger', 'Volume Increase', 'Volume Decrease'];
+  // Fonctions éditables en toute sécurité dans l'éditeur (code -> v10, v11)
+  const SAFE_FUNCS = [
+    { id: 'none', label: 'None', v10: 0, v11: 0, dest: false },
+    { id: 'talk', label: 'Talk', v10: 1, v11: 1, dest: true },
+    { id: 'tal', label: 'Talk - Always Listen', v10: 2, v11: 2, dest: true },
+    { id: 'tl', label: 'Talk & Listen', v10: 3, v11: 3, dest: true },
+    { id: 'listen', label: 'Listen', v10: 4, v11: 4, dest: true },
+    { id: 'monitor', label: 'Monitor', v10: 5, v11: 5, dest: true },
+    { id: 'beep', label: 'Notification / Beep Select', v10: 7, v11: 8, dest: false },
+    { id: 'reply', label: 'Reply', v10: 8, v11: 9, dest: false },
+  ];
+  const KEY_MODES = ['Momentary', 'Latching', 'Auto'];
+  // Types de destination
+  const DEST = { NONE: 0, BELTPACK: 1, PARTYLINE: 2, FOURWIRE: 3, INPUT: 5, OUTPUT: 6, TRIG_IN: 7, TRIG_OUT: 8 };
+  const DEST_LABEL = { 1: 'Beltpack', 2: 'Partyline', 3: '4-Wire', 5: 'Input', 6: 'Output', 7: 'Trigger In', 8: 'Trigger Out' };
+  // Modes des paires audio NSA (page IO Devices > Audio Channels > Pair)
+  const PAIR_MODES = ['Unused', '4-Wire split', '4-Wire', 'Input only', 'Output only'];
+  const TRIGGER_FORCE = ['Normal', 'Force On', 'Force Off'];
+  const PIN_MODES = ['Off', 'Normal', 'Latching', 'Toggle', 'Auto'];
+
+  // ---------------------------------------------------------------- bloc 1 : Partylines
+  function parsePartylines(b) {
+    const r = new Reader(b);
+    const tomb = []; const nt = r.u16();
+    for (let i = 0; i < nt; i++) tomb.push({ id: r.u16(), ts: r.u32() });
+    const list = []; const n = r.u8();
+    for (let i = 0; i < n; i++) list.push({ id: r.u16(), name: r.str16(), enabled: r.u8(), ts: r.u32(), showOnReply: r.u8() });
+    if (r.left) throw new Error('Partylines : octets en trop');
+    return { tomb, list };
+  }
+  function writePartylines(d) {
+    const w = new Writer();
+    w.u16(d.tomb.length); for (const t of d.tomb) { w.u16(t.id); w.u32(t.ts); }
+    w.u8(d.list.length);
+    for (const p of d.list) { w.u16(p.id); w.str16(p.name); w.u8(p.enabled ? 1 : 0); w.u32(p.ts); w.u8(p.showOnReply ? 1 : 0); }
+    return w.out();
+  }
+
+  // ---------------------------------------------------------------- touches + liste "Audio Usage"
+  function readAudioUsage(r) {
+    const n = r.u16(); const list = [];
+    for (let i = 0; i < n; i++) list.push({ type: r.u8(), id: r.u16(), z: r.u16(), flags: r.varint(), last: r.u8() });
+    return list;
+  }
+  function writeAudioUsage(w, list) {
+    w.u16(list.length);
+    for (const e of list) { w.u8(e.type); w.u16(e.id); w.u16(e.z); w.varint(e.flags); w.u8(e.last); }
+  }
+  function readKeys(r, v11) {
+    const keys = [];
+    for (let k = 0; k < 7; k++) {
+      const key = { func: r.u8(), mode: r.u8(), prio: r.u8(), group: r.u8(), dests: [] };
+      const n = r.u8();
+      for (let i = 0; i < n; i++) {
+        const t = v11 ? r.u16() : r.u8();
+        key.dests.push(t ? { type: t, id: r.u16() } : { type: 0, id: 0 });
+      }
+      keys.push(key);
+    }
+    return keys;
+  }
+  function writeKeys(w, keys, v11) {
+    for (const k of keys) {
+      w.u8(k.func); w.u8(k.mode); w.u8(k.prio); w.u8(k.group); w.u8(k.dests.length);
+      for (const d of k.dests) { if (v11) w.u16(d.type); else w.u8(d.type); if (d.type) w.u16(d.id); }
+    }
+  }
+  // Recalcule la liste "Audio Usage" à partir des touches (comme le fait l'interface Riedel) :
+  //  bit 0 = utilisé par une touche, bit 7 = écoute permanente (Talk - Always Listen), autres bits conservés.
+  function rebuildAudioUsage(oldList, keys) {
+    const map = new Map();
+    for (const e of oldList) map.set(e.type + ':' + e.id, Object.assign({}, e, { flags: e.flags & ~0x81 }));
+    for (const k of keys) {
+      if (!k.func) continue;
+      for (const d of k.dests) {
+        if (!d.type) continue;
+        const key = d.type + ':' + d.id;
+        let e = map.get(key);
+        if (!e) { e = { type: d.type, id: d.id, z: 0, flags: 0, last: 1 }; map.set(key, e); }
+        e.flags |= 0x01;
+        if (k.func === 2 && d.type === DEST.PARTYLINE) e.flags |= 0x80;
+      }
+    }
+    return [...map.values()].filter((e) => e.flags !== 0)
+      .sort((a, b) => a.type - b.type || a.id - b.id);
+  }
+  function emptyKeys(v11) {
+    const keys = [];
+    for (let i = 0; i < 7; i++) keys.push({ func: i === 6 ? (v11 ? 9 : 8) : 0, mode: 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] });
+    return keys;
+  }
+
+  // ---------------------------------------------------------------- bloc 2 : Profiles
+  function looksLikeProfileStart(b, q, end) {
+    if (q >= end) return q === end;
+    try {
+      const r = new Reader(b, q, end);
+      const n = r.str8(); r.u16(); const bp = r.str8();
+      return n.length > 0 && !/[\x00-\x1f]/.test(n + bp);
+    } catch (e) { return false; }
+  }
+  function parseProfiles(b, v11) {
+    const r = new Reader(b);
+    const tomb = []; const nt = r.u16();
+    for (let i = 0; i < nt; i++) tomb.push({ id: r.u16(), ts: r.u32() });
+    const n = r.u8(); const list = [];
+    for (let i = 0; i < n; i++) {
+      const start = r.p;
+      // fin de l'entrée : "00 01 00" + horodatage, suivi de l'entrée suivante (ou fin du bloc)
+      let end = -1;
+      for (let q = start + 20; q + 7 <= b.length; q++) {
+        if (b[q] === 0 && b[q + 1] === 1 && b[q + 2] === 0) {
+          const ts = new Reader(b, q + 3).u32();
+          if (isTs(ts) && (i === n - 1 ? q + 7 === b.length : looksLikeProfileStart(b, q + 7, b.length))) { end = q + 7; break; }
+        }
+      }
+      if (end < 0) throw new Error('Profiles : impossible de délimiter le profil n°' + (i + 1));
+      const raw = b.slice(start, end);
+      const e = { raw };
+      try {
+        const er = new Reader(b, start, end - 7);
+        e.name = er.str8(); e.id = er.u16(); e.bpName = er.str8(); e.flagA = er.u8(); e.flagB = er.u8();
+        e.audio = readAudioUsage(er); e.keys = readKeys(er, v11);
+        e.rest = er.bytes(er.left);
+        e.tail = b.slice(end - 7, end);
+        e.ts = new Reader(e.tail, 3).u32();
+        if (!eq(writeProfileEntry(e, v11), raw)) throw new Error('relecture différente');
+        e.ok = true;
+      } catch (err) {
+        e.ok = false; e.err = String(err.message || err);
+        const er = new Reader(b, start, end); e.name = er.str8(); e.id = er.u16(); e.bpName = er.str8();
+      }
+      list.push(e);
+      r.p = end;
+    }
+    if (r.left) throw new Error('Profiles : octets en trop');
+    return { tomb, list };
+  }
+  function writeProfileEntry(e, v11) {
+    if (!e.ok && e.raw) return e.raw;
+    const w = new Writer();
+    w.str8(e.name); w.u16(e.id); w.str8(e.bpName); w.u8(e.flagA); w.u8(e.flagB);
+    writeAudioUsage(w, e.audio); writeKeys(w, e.keys, v11); w.bytes(e.rest);
+    const t = e.tail.slice(); t[3] = (e.ts >>> 24) & 0xff; t[4] = (e.ts >>> 16) & 0xff; t[5] = (e.ts >>> 8) & 0xff; t[6] = e.ts & 0xff;
+    w.bytes(t);
+    return w.out();
+  }
+  function writeProfiles(d, v11) {
+    const w = new Writer();
+    w.u16(d.tomb.length); for (const t of d.tomb) { w.u16(t.id); w.u32(t.ts); }
+    w.u8(d.list.length); for (const e of d.list) w.bytes(writeProfileEntry(e, v11));
+    return w.out();
+  }
+
+  // ---------------------------------------------------------------- bloc 3 : Beltpacks
+  // Un beltpack se termine par 17 octets : 00 + id antenne (4) + 3 horodatages.
+  function bpTailBefore(b, q) {
+    if (q < 17 || b[q - 17] !== 0) return false;
+    for (const o of [12, 8, 4]) { const v = ((b[q - o] << 24) >>> 0) + (b[q - o + 1] << 16) + (b[q - o + 2] << 8) + b[q - o + 3]; if (!isTs(v)) return false; }
+    return true;
+  }
+  function looksLikeBpStart(b, q, slot) {
+    if (!bpTailBefore(b, q)) return false;
+    try {
+      const r = new Reader(b, q);
+      if (r.u16() !== slot) return false;
+      r.bytes(8); r.bytes(32); r.u16(); const name = r.str8(); r.u16(); readAudioUsage(r);
+      return !/[\x00-\x1f]/.test(name);
+    } catch (e) { return false; }
+  }
+  function parseBeltpacks(b, v11) {
+    const r = new Reader(b);
+    const n = r.u16();
+    // liste finale de "tombstones" (u16 n + n × (u16 id, u32 ts)), cherchée depuis la fin
+    let tombStart = -1;
+    for (let k = 0; 2 + 6 * k <= b.length - 2; k++) {
+      const q = b.length - 2 - 6 * k;
+      if (((b[q] << 8) | b[q + 1]) !== k) continue;
+      let okTs = true;
+      for (let j = 0; j < k; j++) if (!isTs(new Reader(b, q + 2 + 6 * j + 2).u32())) { okTs = false; break; }
+      if (!okTs) continue;
+      if (n === 0 ? q === 2 : bpTailBefore(b, q)) { tombStart = q; break; }
+    }
+    if (tombStart < 0) throw new Error('Beltpacks : fin de bloc introuvable');
+    const tomb = []; { const tr = new Reader(b, tombStart); const k = tr.u16(); for (let j = 0; j < k; j++) tomb.push({ id: tr.u16(), ts: tr.u32() }); }
+    const list = [];
+    for (let i = 0; i < n; i++) {
+      const start = r.p;
+      let end = -1;
+      if (i === n - 1) end = tombStart;
+      else for (let q = start + 60; q < tombStart; q++) if (looksLikeBpStart(b, q, i + 1)) { end = q; break; }
+      if (end < 0) throw new Error('Beltpacks : impossible de délimiter le beltpack n°' + (i + 1));
+      const raw = b.slice(start, end);
+      const e = { raw };
+      const er = new Reader(b, start, end);
+      er.u16(); e.dev = er.bytes(8); e.key = er.bytes(32); e.profile = er.u16(); e.name = er.str8(); e.uid = er.u16();
+      try {
+        e.audio = readAudioUsage(er); e.keys = readKeys(er, v11); e.rest = er.bytes(er.left);
+        if (!eq(writeBpEntry(e, i, v11), raw)) throw new Error('relecture différente');
+        e.ok = true;
+      } catch (err) { e.ok = false; e.err = String(err.message || err); e.tailRaw = b.slice(start + 2 + 8 + 32 + 2 + 1 + te.encode(e.name).length + 2, end); }
+      list.push(e);
+      r.p = end;
+    }
+    return { list, tomb };
+  }
+  function writeBpEntry(e, slot, v11) {
+    const w = new Writer();
+    w.u16(slot); w.bytes(e.dev); w.bytes(e.key); w.u16(e.profile); w.str8(e.name); w.u16(e.uid);
+    if (e.ok === false) { w.bytes(e.tailRaw); return w.out(); }
+    writeAudioUsage(w, e.audio); writeKeys(w, e.keys, v11); w.bytes(e.rest);
+    return w.out();
+  }
+  function writeBeltpacks(d, v11) {
+    const w = new Writer();
+    w.u16(d.list.length);
+    d.list.forEach((e, i) => w.bytes(writeBpEntry(e, i, v11)));
+    w.u16(d.tomb.length); for (const t of d.tomb) { w.u16(t.id); w.u32(t.ts); }
+    return w.out();
+  }
+
+  // ---------------------------------------------------------------- bloc 6 : IO Devices (NSA-002A)
+  function parseIoDevices(b, v6) {
+    const r = new Reader(b); const n = r.u8(); const list = [];
+    for (let i = 0; i < n; i++) {
+      const e = { id: r.u8(), type: r.u8(), name: r.str8(), description: r.str8(), stream1: r.bytes(6), stream2: r.bytes(6), pairs: [] };
+      const np = r.u8();
+      for (let k = 0; k < np; k++) {
+        if (v6) { const idx = r.u8(), mode = r.u8(), inCh = r.u8(), outCh = r.u8(), x = r.bytes(4); e.pairs.push({ idx, mode, inCh, outCh, x }); }
+        else { const lead = r.u8(), mode = r.u8(), inCh = r.u8(), outCh = r.u8(); e.pairs.push({ lead, mode, inCh, outCh }); }
+      }
+      const ni = r.u8(); e.trigIn = Array.from(r.bytes(ni));
+      const no = r.u8(); e.trigOut = Array.from(r.bytes(no));
+      e.extra = r.bytes(2); e.hw = r.bytes(6); e.ts = r.u32();
+      list.push(e);
+    }
+    if (r.left) throw new Error('IO Devices : octets en trop');
+    return { list };
+  }
+  function writeIoDevices(d, v6) {
+    const w = new Writer(); w.u8(d.list.length);
+    for (const e of d.list) {
+      w.u8(e.id); w.u8(e.type); w.str8(e.name); w.str8(e.description || ''); w.bytes(e.stream1); w.bytes(e.stream2);
+      w.u8(e.pairs.length);
+      for (const p of e.pairs) {
+        if (v6) { w.u8(p.idx); w.u8(p.mode); w.u8(p.inCh); w.u8(p.outCh); w.bytes(p.x); }
+        else { w.u8(p.lead); w.u8(p.mode); w.u8(p.inCh); w.u8(p.outCh); }
+      }
+      w.u8(e.trigIn.length); w.bytes(e.trigIn); w.u8(e.trigOut.length); w.bytes(e.trigOut);
+      w.bytes(e.extra); w.bytes(e.hw); w.u32(e.ts);
+    }
+    return w.out();
+  }
+
+  // ---------------------------------------------------------------- bloc 7 : Audio Channels
+  function parseAudioChannels(b, v6) {
+    const r = new Reader(b); const tomb = []; const nt = r.u16();
+    for (let i = 0; i < nt; i++) tomb.push({ dev: r.u8(), ts: r.u32() });
+    const n = r.u16(); const list = [];
+    for (let i = 0; i < n; i++) {
+      const e = { type: r.u8(), dev: r.u8(), ch: r.u8(), ts: r.u32() };
+      e.link = r.bytes(v6 ? 8 : 5);
+      e.name = r.str8();
+      e.settings = r.bytes(20);
+      list.push(e);
+    }
+    if (r.left) throw new Error('Audio Channels : octets en trop');
+    return { tomb, list };
+  }
+  function writeAudioChannels(d) {
+    const w = new Writer(); w.u16(d.tomb.length); for (const t of d.tomb) { w.u8(t.dev); w.u32(t.ts); }
+    w.u16(d.list.length);
+    for (const e of d.list) { w.u8(e.type); w.u8(e.dev); w.u8(e.ch); w.u32(e.ts); w.bytes(e.link); w.str8(e.name); w.bytes(e.settings); }
+    return w.out();
+  }
+
+  // ---------------------------------------------------------------- bloc 8 : Triggers
+  function parseTriggers(b) {
+    const r = new Reader(b); const tomb = []; const nt = r.u16();
+    for (let i = 0; i < nt; i++) tomb.push({ dev: r.u8(), ts: r.u32() });
+    const n = r.u16(); const list = [];
+    for (let i = 0; i < n; i++) {
+      const e = { type: r.u8(), dev: r.u8(), idx: r.u8(), ts: r.u32(), dev2: r.u8(), idx2: r.u8(), enabled: r.u8(), name: r.str8(), force: r.u8() };
+      list.push(e);
+    }
+    if (r.left) throw new Error('Triggers : octets en trop');
+    return { tomb, list };
+  }
+  function writeTriggers(d) {
+    const w = new Writer(); w.u16(d.tomb.length); for (const t of d.tomb) { w.u8(t.dev); w.u32(t.ts); }
+    w.u16(d.list.length);
+    for (const e of d.list) { w.u8(e.type); w.u8(e.dev); w.u8(e.idx); w.u32(e.ts); w.u8(e.dev2); w.u8(e.idx2); w.u8(e.enabled ? 1 : 0); w.str8(e.name); w.u8(e.force); }
+    return w.out();
+  }
+
+  // ---------------------------------------------------------------- bloc 0 : Network Space
+  // Après le nom : octets bruts. Champs identifiés (décalages relatifs à la fin du nom) :
+  const NET_FIELDS = { dscpPtp: 65, dscpRtp: 66, dscpControl: 67, ttl: 68 };
+  function parseNetwork(b) {
+    const r = new Reader(b); const name = r.str8(); const rest = r.bytes(r.left);
+    const net = { name, rest };
+    for (const k in NET_FIELDS) net[k] = rest[NET_FIELDS[k]];
+    return net;
+  }
+  function writeNetwork(n) {
+    const w = new Writer(); w.str8(n.name);
+    const rest = n.rest.slice();
+    for (const k in NET_FIELDS) if (typeof n[k] === 'number') rest[NET_FIELDS[k]] = n[k];
+    w.bytes(rest); return w.out();
+  }
+
+  // ---------------------------------------------------------------- fichier complet
+  const BLOCK_NAMES = ['Network Space', 'Partylines', 'Profiles', 'Beltpacks', 'Bloc 4', 'Bloc 5', 'IO Devices', 'Audio Channels', 'Triggers'];
+
+  function parseRaw(raw) {
+    const r = new Reader(raw);
+    const cfg = { format: r.u16(), nblocks: r.u8(), header: r.bytes(20), blocks: [], warnings: [] };
+    if (cfg.format !== 6 || cfg.nblocks !== 9) cfg.warnings.push('Version de format inattendue (' + cfg.format + '/' + cfg.nblocks + ') : édition limitée.');
+    for (let i = 0; i < cfg.nblocks; i++) {
+      const ts = r.u32(), dev = r.u32(), ver = r.u16(), len = r.u32();
+      cfg.blocks.push({ ts, dev, ver, data: r.bytes(len), dirty: false });
+    }
+    if (r.left) throw new Error('Octets en trop en fin de fichier');
+    const B = cfg.blocks;
+    cfg.v11 = B[2] && B[2].ver >= 0x11; // touches : destination sur 2 octets, fonction "Reply" = 9
+    cfg.io6 = B[6] && B[6].ver >= 6;
+    const tryParse = (i, fn) => { try { return fn(); } catch (e) { cfg.warnings.push(BLOCK_NAMES[i] + ' : ' + e.message + ' (bloc conservé tel quel, non éditable)'); return null; } };
+    cfg.network = tryParse(0, () => parseNetwork(B[0].data));
+    cfg.partylines = tryParse(1, () => parsePartylines(B[1].data));
+    cfg.profiles = tryParse(2, () => parseProfiles(B[2].data, cfg.v11));
+    cfg.beltpacks = tryParse(3, () => parseBeltpacks(B[3].data, cfg.v11));
+    cfg.io = tryParse(6, () => parseIoDevices(B[6].data, cfg.io6));
+    cfg.audio = tryParse(7, () => parseAudioChannels(B[7].data, cfg.io6));
+    cfg.triggers = tryParse(8, () => parseTriggers(B[8].data));
+    for (const p of (cfg.profiles ? cfg.profiles.list : [])) if (!p.ok) cfg.warnings.push('Profil "' + p.name + '" : contenu avancé non reconnu (' + p.err + '), conservé tel quel.');
+    for (const p of (cfg.beltpacks ? cfg.beltpacks.list : [])) if (!p.ok) cfg.warnings.push('Beltpack "' + p.name + '" : contenu avancé non reconnu (' + p.err + '), touches non éditables.');
+    return cfg;
+  }
+
+  function serializeRaw(cfg) {
+    const B = cfg.blocks;
+    const gen = [
+      () => cfg.network && writeNetwork(cfg.network),
+      () => cfg.partylines && writePartylines(cfg.partylines),
+      () => cfg.profiles && writeProfiles(cfg.profiles, cfg.v11),
+      () => cfg.beltpacks && writeBeltpacks(cfg.beltpacks, cfg.v11),
+      () => null, () => null,
+      () => cfg.io && writeIoDevices(cfg.io, cfg.io6),
+      () => cfg.audio && writeAudioChannels(cfg.audio),
+      () => cfg.triggers && writeTriggers(cfg.triggers),
+    ];
+    const w = new Writer();
+    w.u16(cfg.format); w.u8(B.length); w.bytes(cfg.header);
+    B.forEach((blk, i) => {
+      const d = (gen[i] && gen[i]()) || blk.data;
+      if (!eq(d, blk.data)) blk.dirty = true;
+      blk.data = d;
+      w.u32(blk.ts); w.u32(blk.dev); w.u16(blk.ver); w.u32(d.length); w.bytes(d);
+    });
+    return w.out();
+  }
+
+  async function load(fileBytes) {
+    const { containerVersion, raw } = await unpackContainer(fileBytes instanceof Uint8Array ? fileBytes : new Uint8Array(fileBytes));
+    const cfg = parseRaw(raw);
+    cfg.containerVersion = containerVersion;
+    cfg.originalRaw = raw;
+    return cfg;
+  }
+
+  // Sauvegarde : met à jour les horodatages des blocs modifiés et de l'en-tête.
+  async function save(cfg, { touchTimestamps = true } = {}) {
+    let raw = serializeRaw(cfg);
+    if (touchTimestamps && !eq(raw, cfg.originalRaw)) {
+      const ts = nowTs();
+      cfg.blocks.forEach((blk) => { if (blk.dirty) blk.ts = Math.max(ts, blk.ts + 1); });
+      cfg.header[0] = (ts >>> 24) & 0xff; cfg.header[1] = (ts >>> 16) & 0xff; cfg.header[2] = (ts >>> 8) & 0xff; cfg.header[3] = ts & 0xff;
+      raw = serializeRaw(cfg);
+    }
+    return packContainer(raw, cfg.containerVersion || 2);
+  }
+
+  // ---------------------------------------------------------------- opérations de haut niveau
+  function funcCode(cfg, id) { const f = SAFE_FUNCS.find((x) => x.id === id); return f ? (cfg.v11 ? f.v11 : f.v10) : 0; }
+  function funcInfo(cfg, code) {
+    const f = SAFE_FUNCS.find((x) => (cfg.v11 ? x.v11 : x.v10) === code);
+    if (f) return f;
+    const names = cfg.v11 ? KEY_FUNCS_V11 : KEY_FUNCS_V10;
+    return { id: 'raw' + code, label: (names[code] || 'Fonction ' + code) + ' (conservée)', raw: true, dest: true };
+  }
+
+  function nextFreeId(list, key = 'id', start = 1, max = 0xffff) {
+    const used = new Set(list.map((x) => x[key]));
+    for (let i = start; i <= max; i++) if (!used.has(i)) return i;
+    throw new Error('Plus d\'identifiant libre');
+  }
+
+  function addPartyline(cfg, name) {
+    const pl = cfg.partylines;
+    if (pl.list.length >= 12) throw new Error('Maximum 12 Partylines (limite Riedel)');
+    const id = nextFreeId(pl.list, 'id', 1, 12);
+    pl.tomb = pl.tomb.filter((t) => t.id !== id);
+    const p = { id, name, enabled: 1, ts: 0, showOnReply: 1 };
+    pl.list.push(p); pl.list.sort((a, b) => a.id - b.id);
+    return p;
+  }
+  function removeRefs(cfg, pred) {
+    const scrub = (e) => {
+      if (!e.ok) return;
+      for (const k of e.keys) if (k.dests.some((d) => d.type && pred(d))) { k.func = 0; k.mode = 0; k.prio = 0; k.group = 0; k.dests = [{ type: 0, id: 0 }]; }
+      e.audio = e.audio.filter((a) => !pred(a));
+    };
+    if (cfg.profiles) cfg.profiles.list.forEach(scrub);
+    if (cfg.beltpacks) cfg.beltpacks.list.forEach(scrub);
+  }
+  function removePartyline(cfg, id) {
+    const pl = cfg.partylines;
+    pl.list = pl.list.filter((p) => p.id !== id);
+    pl.tomb = pl.tomb.filter((t) => t.id !== id); pl.tomb.push({ id, ts: nowTs() }); pl.tomb.sort((a, b) => a.id - b.id);
+    removeRefs(cfg, (d) => d.type === DEST.PARTYLINE && d.id === id);
+  }
+
+  function setKeys(cfg, entry, keys) {
+    entry.keys = keys;
+    entry.audio = rebuildAudioUsage(entry.audio, keys);
+  }
+
+  function addProfile(cfg, name, copyFromId) {
+    const P = cfg.profiles;
+    const src = P.list.find((p) => p.id === copyFromId && p.ok) || P.list.find((p) => p.id === 0 && p.ok) || P.list.find((p) => p.ok) || (cfg.template && cfg.template.profile);
+    if (!src) throw new Error('Aucun profil modèle disponible');
+    const id = nextFreeId(P.list, 'id', 1, 255);
+    const p = {
+      ok: true, name, id, bpName: src.bpName, flagA: src.flagA, flagB: src.flagB,
+      audio: src.audio.map((a) => Object.assign({}, a)), keys: JSON.parse(JSON.stringify(src.keys)),
+      rest: src.rest.slice(), tail: src.tail.slice(), ts: nowTs(),
+    };
+    P.tomb = P.tomb.filter((t) => t.id !== id);
+    P.list.push(p);
+    return p;
+  }
+  function removeProfile(cfg, id) {
+    if (id === 0) throw new Error('Le "Default Profile" ne peut pas être supprimé');
+    const P = cfg.profiles;
+    P.list = P.list.filter((p) => p.id !== id);
+    P.tomb = P.tomb.filter((t) => t.id !== id); P.tomb.push({ id, ts: nowTs() }); P.tomb.sort((a, b) => a.id - b.id);
+    if (cfg.beltpacks) cfg.beltpacks.list.forEach((b) => { if (b.profile === id) b.profile = 0; });
+  }
+  // "Change Profile" : comme dans la page web, applique les touches du profil au beltpack
+  function applyProfileToBeltpack(cfg, bp, profileId) {
+    bp.profile = profileId;
+    const p = cfg.profiles && cfg.profiles.list.find((x) => x.id === profileId);
+    if (p && p.ok && bp.ok) { bp.keys = JSON.parse(JSON.stringify(p.keys)); bp.audio = rebuildAudioUsage(bp.audio, bp.keys); }
+  }
+  function propagateProfile(cfg, profile) {
+    if (!cfg.beltpacks) return 0; let n = 0;
+    for (const bp of cfg.beltpacks.list) if (bp.profile === profile.id && bp.ok) { applyProfileToBeltpack(cfg, bp, profile.id); n++; }
+    return n;
+  }
+  // "Deregister" : retire le beltpack ; les références de touches vers les beltpacks (par position) sont décalées.
+  function removeBeltpack(cfg, index) {
+    const B = cfg.beltpacks; const bp = B.list[index];
+    B.list.splice(index, 1);
+    removeRefs(cfg, (d) => d.type === DEST.BELTPACK && d.id === index);
+    const shift = (e) => {
+      if (!e.ok) return;
+      for (const k of e.keys) for (const d of k.dests) if (d.type === DEST.BELTPACK && d.id > index) d.id--;
+      for (const a of e.audio) if (a.type === DEST.BELTPACK && a.id > index) a.id--;
+    };
+    cfg.profiles.list.forEach(shift); B.list.forEach(shift);
+    return bp;
+  }
+  function setIoMulticast(cfg, dev, ipStr) {
+    const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ipStr.trim());
+    if (!m || m.slice(1).some((x) => +x > 255) || +m[1] < 224 || +m[1] > 239) throw new Error('Adresse multicast invalide (224.0.0.0 – 239.255.255.255)');
+    const e = cfg.io.list.find((x) => x.id === dev);
+    for (let i = 0; i < 4; i++) { e.stream1[i] = +m[i + 1]; e.stream2[i] = +m[i + 1]; }
+  }
+
+  // ----- NSA
+  function channelTypeForMode(mode) { return mode === 2 ? [DEST.FOURWIRE] : mode === 1 ? [DEST.INPUT, DEST.OUTPUT] : mode === 3 ? [DEST.INPUT] : mode === 4 ? [DEST.OUTPUT] : []; }
+  const DEFAULT_CH_SETTINGS = {
+    3: '070000ec000000000000' + '01e8fd0401900190' + '0001',
+    5: '030000ec000000000000' + '01e8fd0401900190' + '0001',
+    6: '050000ec000000000000' + '00fafd0101900000' + '0001',
+  };
+  function makeLink(cfg, dev, ch, mode, type) {
+    const inCh = type === DEST.OUTPUT ? 0xff : ch, outCh = type === DEST.INPUT ? 0xff : ch;
+    if (cfg.io6) return Uint8Array.of(dev, ch, inCh, outCh, inCh === 0xff ? 0 : 1, inCh, outCh === 0xff ? 0 : 1, outCh);
+    return Uint8Array.of(1, dev, ch, inCh, outCh);
+  }
+  function makePair(cfg, idx, mode) {
+    const inCh = mode === 0 || mode === 4 ? 0xff : idx, outCh = mode === 0 || mode === 3 ? 0xff : idx;
+    if (cfg.io6) return { idx, mode, inCh, outCh, x: Uint8Array.of(inCh === 0xff ? 0 : 1, inCh, outCh === 0xff ? 0 : 1, outCh) };
+    return { lead: 1, mode, inCh, outCh };
+  }
+  function addIoDevice(cfg, name) {
+    const io = cfg.io;
+    const id = nextFreeId(io.list, 'id', 1, 250);
+    const ip = Uint8Array.of(239, 124, 239, (100 + id) & 0xff);
+    const e = {
+      id, type: 1, name, description: '',
+      stream1: Uint8Array.of(...ip, 0xa0, 0x2d), stream2: Uint8Array.of(...ip, 0x9c, 0x45),
+      pairs: [], trigIn: [1, 1, 1], trigOut: [1, 1, 1], extra: Uint8Array.of(0, 0), hw: new Uint8Array(6), ts: nowTs(),
+    };
+    for (let i = 0; i < 6; i++) e.pairs.push(makePair(cfg, i, 0));
+    io.list.push(e);
+    // triggers par défaut "TI x/1..3" / "TO x/1..3"
+    for (const [type, pre] of [[7, 'TI'], [8, 'TO']]) for (let k = 0; k < 3; k++)
+      cfg.triggers.list.push({ type, dev: id, idx: k, ts: nowTs(), dev2: id, idx2: k, enabled: 1, name: pre + ' ' + id + '/' + (k + 1), force: 0 });
+    cfg.triggers.list.sort((a, b) => a.type - b.type || a.dev - b.dev || a.idx - b.idx);
+    return e;
+  }
+  function setPairMode(cfg, dev, idx, mode, name) {
+    const e = cfg.io.list.find((x) => x.id === dev);
+    const old = e.pairs[idx];
+    e.pairs[idx] = Object.assign(makePair(cfg, idx, mode), cfg.io6 ? { idx: old.idx } : {});
+    const want = channelTypeForMode(mode);
+    const A = cfg.audio.list;
+    const existing = A.filter((c) => c.dev === dev && c.ch === idx);
+    // supprime les canaux qui ne correspondent plus
+    for (const c of existing) if (!want.includes(c.type)) {
+      A.splice(A.indexOf(c), 1);
+      removeRefs(cfg, (d) => d.type === c.type && d.id === ((dev << 8) | idx));
+    }
+    for (const t of want) {
+      let c = A.find((x) => x.dev === dev && x.ch === idx && x.type === t);
+      const base = name || ((t === DEST.FOURWIRE ? '4-Wire' : t === DEST.INPUT ? 'Input' : 'Output') + ' Cfg ' + dev + '/Ch ' + (idx + 1));
+      if (!c) {
+        c = { type: t, dev, ch: idx, ts: nowTs(), name: base, settings: fromHex(DEFAULT_CH_SETTINGS[t]) };
+        A.push(c);
+      }
+      c.link = makeLink(cfg, dev, idx, mode, t);
+    }
+    A.sort((a, b) => a.dev - b.dev || a.ch - b.ch || a.type - b.type);
+  }
+  function removeIoDevice(cfg, dev) {
+    cfg.io.list = cfg.io.list.filter((e) => e.id !== dev);
+    cfg.audio.list = cfg.audio.list.filter((c) => c.dev !== dev);
+    cfg.triggers.list = cfg.triggers.list.filter((t) => t.dev !== dev);
+    cfg.audio.tomb = cfg.audio.tomb.filter((t) => t.dev !== dev); cfg.audio.tomb.push({ dev, ts: nowTs() });
+    cfg.triggers.tomb = cfg.triggers.tomb.filter((t) => t.dev !== dev); cfg.triggers.tomb.push({ dev, ts: nowTs() });
+    removeRefs(cfg, (d) => d.type >= 3 && d.type <= 8 && (d.id >> 8) === dev);
+  }
+  function ipToStr(b) { return b[0] + '.' + b[1] + '.' + b[2] + '.' + b[3]; }
+
+  // ---------------------------------------------------------------- nouveau fichier depuis un modèle
+  async function newFromTemplate(templateBytes, netName) {
+    const cfg = await load(templateBytes);
+    cfg.network.name = netName;
+    cfg.originalRaw = new Uint8Array(0); // force la mise à jour des horodatages à l'enregistrement
+    return cfg;
+  }
+  // Fabrique un modèle vierge à partir d'un fichier existant (sans partylines, profils perso, beltpacks, NSA).
+  async function makeBlankTemplate(fileBytes, netName = 'NOUVEAU RESEAU') {
+    const cfg = await load(fileBytes);
+    cfg.network.name = netName;
+    cfg.partylines = { tomb: [], list: [] };
+    const def = cfg.profiles.list.find((p) => p.id === 0) || cfg.profiles.list[0];
+    def.name = 'Default Profile'; def.keys = emptyKeys(cfg.v11); def.audio = []; def.ts = 0;
+    cfg.profiles = { tomb: [], list: [def] };
+    cfg.beltpacks = { list: [], tomb: [] };
+    cfg.io = { list: [] }; cfg.audio = { tomb: [], list: [] }; cfg.triggers = { tomb: [], list: [] };
+    return save(cfg);
+  }
+
+  const api = {
+    crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, load, save, newFromTemplate, makeBlankTemplate,
+    KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
+    funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
+    propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
+    emptyKeys, nextFreeId, hex, fromHex, ipToStr, eq, nowTs,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.BolCore = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+'use strict';
+const C = window.BolCore;
+const TEMPLATE_B64 = 'yd8CAAACP3icpVAxS8NAGH13OWuawSiNU7VU6VAXBxcRgtDSjGpQ4qxIStSAVq04hk6OXUt/gEKhP6Kj9Fe4KcUgBIdAPbm0TY1LBx/cu++9D+579yGVvlx7/FKvsy1x7PZFwX5a3pt4UAA0FvYPrGOjZOUPjSOjZBGAf/u8XQGFAKEAY/NUw2wQQZvrhcVxTfyXVem+Bqnb6/ZEzwPdUhTomoKiCbBOLQiBOI+YKOGXsQSQDEDUil09rbt3efPmqnru2gAtm4mpM6/0VIkcXqToiANAVoMw9D48bxDiM4CS0zYyRZHmWdIfpFwitgfWue3357YbO2cyBeec43XISJM0gcG4oEwvm7sIh0S4U3D+r2r0hXhBGQAssQfB9I8WO3VcvMHMtpCKTKe+IscyesFx4Qvn/WTi/ACSA2ck';
+let cfg = null, fileName = '', dirty = false, tab = 'welcome';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const b64ToBytes = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = 'none'), ms); }
+function setDirty(v = true) { dirty = v; renderHeader(); }
+const s8 = (v) => (v > 127 ? v - 256 : v);
+const u8 = (v) => (v < 0 ? v + 256 : v) & 0xff;
+
+// ------------------------------------------------------------------ onglets
+const TABS = [
+  ['network', 'Network Space'], ['iodevices', 'IO Devices'], ['beltpacks', 'Beltpacks'], ['profiles', 'Profiles'],
+  ['partylines', 'Partylines'], ['audio', 'Audio Channels'], ['triggers', 'Triggers'], ['plan', "Plan d'appairage"], ['guide', 'Après import'],
+];
+function count(t) {
+  if (!cfg) return '';
+  return { iodevices: cfg.io?.list.length, beltpacks: cfg.beltpacks?.list.length, profiles: cfg.profiles?.list.length, partylines: cfg.partylines?.list.length, audio: cfg.audio?.list.length, triggers: cfg.triggers?.list.length, plan: loadPlan().length }[t] ?? '';
+}
+function renderNav() {
+  $('#nav').innerHTML = cfg ? TABS.map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}${count(k) !== '' ? `<span class="n">${count(k)}</span>` : ''}</button>`).join('') : '';
+}
+function renderHeader() {
+  $('#hdrNet').textContent = cfg ? cfg.network?.name || '' : '';
+  $('#hdrDirty').textContent = cfg && dirty ? '● modifié, non enregistré' : '';
+  $('#btnSave').disabled = !cfg;
+}
+function go(t) { tab = t; render(); }
+function render() { renderHeader(); renderNav(); (PAGES[tab] || PAGES.welcome)(); renderTuto(); }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
+
+// ------------------------------------------------------------------ fichiers
+$('#btnOpen').onclick = () => { if (confirmLose()) $('#fileInput').click(); };
+$('#fileInput').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    cfg = await C.load(new Uint8Array(await f.arrayBuffer()));
+    fileName = f.name; dirty = false; tab = 'network'; render();
+    toast('Fichier chargé : ' + f.name);
+  } catch (err) { alert('Impossible de lire ce fichier :\n' + err.message); }
+};
+$('#btnNew').onclick = () => { if (confirmLose()) newDialog(); };
+$('#btnSave').onclick = saveFile;
+function confirmLose() { return !dirty || confirm('Les modifications non enregistrées seront perdues. Continuer ?'); }
+window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+function newDialog() {
+  openDlg('Nouvelle configuration', `
+    <div class="grid">
+      <label>Nom du Network Space</label><input type="text" id="nNet" maxlength="32" value="NOUVEAU RESEAU">
+    </div>
+    <p class="muted">La configuration part d'un modèle vierge (format du firmware récent) : un "Default Profile", aucune Partyline, aucun beltpack, aucun NSA.</p>
+    <p class="muted">Astuce : pour garder tes beltpacks déjà appairés sur un réseau, ouvre plutôt un .bol de ce réseau et modifie-le (bouton <b>Ouvrir .bol</b>).</p>`,
+  [['Annuler'], ['Créer', async () => {
+    const name = $('#nNet').value.trim() || 'NOUVEAU RESEAU';
+    cfg = await C.newFromTemplate(b64ToBytes(TEMPLATE_B64), name);
+    fileName = ''; dirty = true; tab = 'network'; render(); return true;
+  }, 'primary']]);
+}
+
+function validate() {
+  const errs = [], warns = [];
+  if (!cfg.network?.name) errs.push('Le Network Space doit avoir un nom.');
+  const pls = cfg.partylines?.list || [];
+  if (pls.length > 12) errs.push('Maximum 12 Partylines.');
+  pls.forEach((p) => { if (!p.name.trim()) errs.push(`Partyline ${p.id} sans nom.`); });
+  const dup = (arr, key) => arr.map((x) => x[key]).filter((v, i, a) => v !== '' && a.indexOf(v) !== i);
+  dup(pls, 'name').forEach((n) => warns.push(`Deux Partylines s'appellent "${n}".`));
+  dup(cfg.profiles?.list || [], 'name').forEach((n) => warns.push(`Deux profils s'appellent "${n}".`));
+  const bps = cfg.beltpacks?.list || [];
+  const ids = bps.map((b) => b.uid).filter((u) => u > 0);
+  ids.filter((v, i, a) => a.indexOf(v) !== i).forEach((u) => errs.push(`User ID ${u} utilisé par plusieurs beltpacks.`));
+  bps.forEach((b) => { if (b.uid > 999) errs.push(`User ID ${b.uid} > 999 (${b.name}).`); });
+  (cfg.io?.list || []).forEach((n) => { if (!n.name.trim()) errs.push(`IO Device ${n.id} sans nom.`); });
+  const ips = (cfg.io?.list || []).map((n) => C.ipToStr(n.stream1));
+  ips.filter((v, i, a) => a.indexOf(v) !== i).forEach((ip) => errs.push(`Multicast IP ${ip} en double (doit être unique par NSA).`));
+  return { errs, warns };
+}
+async function saveFile() {
+  const { errs, warns } = validate();
+  if (errs.length) { alert('Impossible d\'enregistrer :\n- ' + errs.join('\n- ')); return; }
+  if (warns.length && !confirm('Attention :\n- ' + warns.join('\n- ') + '\n\nEnregistrer quand même ?')) return;
+  try {
+    const out = await C.save(cfg);
+    const check = await C.load(out); // relecture de contrôle
+    if (check.warnings.length) throw new Error('Relecture : ' + check.warnings.join(' / '));
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    const safe = (cfg.network.name || 'Bolero').replace(/[^\w\-]+/g, '_');
+    const name = `${safe}_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}_NetConfig.bol`;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], { type: 'application/octet-stream' })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    cfg = check; cfg.originalRaw = check.originalRaw; fileName = name; setDirty(false); render();
+    toast('Enregistré et vérifié : ' + name, 4000);
+  } catch (err) { alert('Erreur à l\'enregistrement :\n' + err.message); }
+}
+
+// ------------------------------------------------------------------ dialogue générique
+function openDlg(title, body, buttons, wide) {
+  const d = $('#dlg'); $('#dlgTitle').textContent = title; $('#dlgBody').innerHTML = body;
+  d.style.maxWidth = wide ? 'min(1100px,96vw)' : 'min(720px,96vw)';
+  const f = $('#dlgFoot'); f.innerHTML = '';
+  for (const [label, fn, cls] of buttons) {
+    const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls;
+    b.onclick = async () => { try { if (!fn || (await fn()) !== false) d.close(); } catch (err) { alert(err.message); } };
+    f.appendChild(b);
+  }
+  d.showModal();
+}
+$('#dlg').addEventListener('click', (e) => { if (e.target.matches('[data-close]')) $('#dlg').close(); });
+
+// ------------------------------------------------------------------ destinations & touches
+function destOptions() {
+  const o = [];
+  (cfg.partylines?.list || []).forEach((p) => o.push({ type: 2, id: p.id, label: p.name, group: 'Partylines' }));
+  (cfg.beltpacks?.list || []).forEach((b, i) => o.push({ type: 1, id: i, label: `${b.name} (ID ${b.uid})`, group: 'Beltpacks' }));
+  (cfg.audio?.list || []).forEach((c) => o.push({ type: c.type, id: (c.dev << 8) | c.ch, label: `${c.name} (${c.dev}/${c.ch + 1})`, group: 'Audio Channels — ' + C.DEST_LABEL[c.type] }));
+  return o;
+}
+function destAllowed(funcId, type) {
+  if (funcId === 'tal') return type === 2;
+  if (funcId === 'talk') return [1, 2, 3, 6].includes(type);
+  if (funcId === 'tl') return [1, 2, 3].includes(type);
+  if (funcId === 'listen' || funcId === 'monitor') return [1, 2, 3, 5].includes(type);
+  return true;
+}
+function destLabel(d) {
+  if (!d || !d.type) return '—';
+  const o = destOptions().find((x) => x.type === d.type && x.id === d.id);
+  return o ? o.label : `${C.DEST_LABEL[d.type] || 'Type ' + d.type} #${d.id} (introuvable)`;
+}
+function keysEditor(entity) {
+  const names = ['Key 1', 'Key 2', 'Key 3', 'Key 4', 'Key 5', 'Key 6', 'Reply'];
+  const opts = destOptions();
+  const rows = entity.keys.map((k, i) => {
+    const fi = C.funcInfo(cfg, k.func);
+    const funcSel = `<select data-k="${i}" data-f="func">${C.SAFE_FUNCS.map((f) => `<option value="${f.id}" ${f.id === fi.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}${fi.raw ? `<option value="${fi.id}" selected>${esc(fi.label)}</option>` : ''}</select>`;
+    const d0 = k.dests[0] || { type: 0, id: 0 };
+    let destSel = '<span class="muted">—</span>';
+    if (fi.dest) {
+      const groups = {};
+      opts.filter((o) => fi.raw || destAllowed(fi.id, o.type)).forEach((o) => (groups[o.group] = groups[o.group] || []).push(o));
+      const cur = d0.type ? `${d0.type}:${d0.id}` : '';
+      const known = opts.some((o) => `${o.type}:${o.id}` === cur);
+      destSel = `<select data-k="${i}" data-f="dest"><option value="">— choisir —</option>${!known && cur ? `<option value="${cur}" selected>${esc(destLabel(d0))}</option>` : ''}${Object.entries(groups).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map((o) => `<option value="${o.type}:${o.id}" ${`${o.type}:${o.id}` === cur ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</optgroup>`).join('')}</select>`;
+      if (k.dests.length > 1) destSel += `<div class="muted" style="font-size:11px">+ ${k.dests.length - 1} autre(s) destination(s) conservée(s) : ${k.dests.slice(1).map(destLabel).map(esc).join(', ')}</div>`;
+    }
+    const modeSel = fi.id === 'none' ? '' : `<select data-k="${i}" data-f="mode">${C.KEY_MODES.map((m, j) => `<option value="${j}" ${k.mode === j ? 'selected' : ''}>${m}</option>`).join('')}${k.mode > 2 ? `<option value="${k.mode}" selected>Mode ${k.mode}</option>` : ''}</select>`;
+    return `<tr><td class="keyname">${names[i]}</td><td>${funcSel}</td><td>${destSel}</td><td>${modeSel}</td></tr>`;
+  }).join('');
+  return `<table class="keys"><tr><th style="width:70px">Touche</th><th style="width:230px">Function</th><th>Destination / Source</th><th style="width:130px">Mode</th></tr>${rows}</table>`;
+}
+function bindKeysEditor(root, entity, rerender) {
+  root.querySelectorAll('select[data-k]').forEach((s) => s.onchange = () => {
+    const i = +s.dataset.k, f = s.dataset.f; const keys = JSON.parse(JSON.stringify(entity.keys)); const k = keys[i];
+    if (f === 'func') {
+      if (s.value.startsWith('raw')) return;
+      const info = C.SAFE_FUNCS.find((x) => x.id === s.value);
+      k.func = C.funcCode(cfg, s.value);
+      if (!info.dest) k.dests = [{ type: 0, id: 0 }];
+      else if (k.dests[0] && k.dests[0].type && !destAllowed(info.id, k.dests[0].type)) k.dests = [{ type: 0, id: 0 }];
+      if (s.value === 'none') { k.mode = 0; k.prio = 0; k.group = 0; }
+      else if (s.value === 'tal' && k.mode === 0) k.mode = 2;
+    } else if (f === 'dest') {
+      const [t, id] = s.value ? s.value.split(':').map(Number) : [0, 0];
+      k.dests = [t ? { type: t, id } : { type: 0, id: 0 }].concat(k.dests.slice(1));
+    } else if (f === 'mode') k.mode = +s.value;
+    C.setKeys(cfg, entity, keys);
+    rerender();
+  });
+}
+function keysSummary(e) {
+  if (!e.ok) return '<span class="muted">(contenu avancé conservé)</span>';
+  return e.keys.slice(0, 6).map((k, i) => {
+    const fi = C.funcInfo(cfg, k.func); if (fi.id === 'none') return '';
+    const d = k.dests[0];
+    return `<span class="pill" title="${esc(fi.label)}">${i + 1}: ${esc(fi.dest ? destLabel(d) : fi.label)}</span>`;
+  }).filter(Boolean).join(' ') || '<span class="muted">aucune</span>';
+}
+
+// ------------------------------------------------------------------ pages
+const PAGES = {};
+PAGES.welcome = () => {
+  $('#page').innerHTML = `<div class="welcome">
+    <h2>Préparer une config Bolero sans le matériel</h2>
+    <p class="sub">Crée ou modifie un fichier <span class="kbd">.bol</span> (Net Config) hors ligne, puis importe-le dans la page web Bolero avec <b>Settings ⚙ › Upload Net Config</b> une fois les antennes branchées.</p>
+    <div class="choices">
+      <div class="choice" id="wNew"><h3>➕ Nouvelle config</h3><p>Part d'un modèle vierge : tu crées Partylines, Profiles, NSA… Les beltpacks s'appairent après l'import.</p></div>
+      <div class="choice" id="wOpen"><h3>📂 Ouvrir un .bol</h3><p>Modifie une config sauvegardée (Save Net Config). Les beltpacks déjà enregistrés sur ce réseau restent appairés.</p></div>
+    </div>
+    <div class="card"><b>Mode Standalone uniquement</b> (AES67 ou Link) : en Integrated/Artist, les touches se configurent dans Director, pas dans le .bol.</div>
+    <div class="warnbox">Outil non officiel, basé sur l'analyse de fichiers .bol réels. Garde toujours une copie de ton fichier d'origine, et teste l'import sur un système hors exploitation la première fois.</div>
+  </div>`;
+  $('#wNew').onclick = () => newDialog();
+  $('#wOpen').onclick = () => $('#fileInput').click();
+};
+
+PAGES.network = () => {
+  const n = cfg.network;
+  const fw = cfg.v11 ? 'firmware récent (après 3.1)' : 'firmware 3.1 ou plus ancien';
+  $('#page').innerHTML = `
+    <h2>Network Space</h2><p class="sub">Réglages généraux du réseau Bolero (équivalent de la page <b>Antennas › Edit Network Space</b>).</p>
+    ${cfg.warnings.length ? `<div class="warnbox">${cfg.warnings.map(esc).join('<br>')}</div>` : ''}
+    <div class="card"><div class="grid">
+      <label>Name</label><input type="text" id="netName" maxlength="32" value="${esc(n.name)}">
+      <label>Fichier</label><span>${esc(fileName || '(nouveau, pas encore enregistré)')}</span>
+      <label>Format détecté</label><span>${fw}</span>
+      <label>Contenu</label><span>${cfg.partylines.list.length} Partylines · ${cfg.profiles.list.length} Profiles · ${cfg.beltpacks.list.length} Beltpacks · ${cfg.io.list.length} IO Devices</span>
+    </div></div>
+    <div class="card"><h3 style="margin:0 0 10px;font-size:14px">Network Management <span class="muted" style="font-weight:400">(laisser par défaut sauf réseau géré)</span></h3><div class="grid">
+      <label>DSCP for PTP</label><input type="number" min="0" max="63" data-net="dscpPtp" value="${n.dscpPtp}">
+      <label>DSCP for RTP</label><input type="number" min="0" max="63" data-net="dscpRtp" value="${n.dscpRtp}">
+      <label>DSCP for Control</label><input type="number" min="0" max="63" data-net="dscpControl" value="${n.dscpControl}">
+      <label>Multicast Time-To-Live (TTL)</label><input type="number" min="1" max="255" data-net="ttl" value="${n.ttl}">
+    </div><p class="muted" style="margin:8px 0 0">Valeurs Riedel par défaut : 46 / 34 / 36 / TTL 16.</p></div>
+    <div class="card muted">Les antennes, le mode système (AES67/Link), l'Admin PIN et la licence <b>ne sont pas</b> dans le fichier .bol : ils restent sur les antennes. L'import remplace seulement la configuration (Partylines, Profiles, Beltpacks, IO Devices…).</div>`;
+  $('#netName').oninput = (e) => { n.name = e.target.value; setDirty(); };
+  document.querySelectorAll('[data-net]').forEach((i) => i.onchange = () => {
+    const max = i.dataset.net === 'ttl' ? 255 : 63; const v = Math.max(i.dataset.net === 'ttl' ? 1 : 0, Math.min(max, parseInt(i.value) || 0));
+    i.value = v; n[i.dataset.net] = v; setDirty();
+  });
+};
+
+PAGES.partylines = () => {
+  const P = cfg.partylines;
+  $('#page').innerHTML = `
+    <h2>Partylines</h2><p class="sub">Jusqu'à 12 Partylines (canaux de conférence) dans le Network Space.</p>
+    <div class="bar"><button class="primary" id="addPl" ${P.list.length >= 12 ? 'disabled' : ''}>+ Create Partyline</button><span class="muted">${P.list.length}/12</span></div>
+    <table><tr><th style="width:60px">Id</th><th>Name</th><th style="width:90px">Enabled</th><th style="width:130px">Show on Reply</th><th style="width:150px">Utilisée par</th><th style="width:80px"></th></tr>
+    ${P.list.map((p) => `<tr><td class="num">${p.id}</td><td><input type="text" data-pl="${p.id}" data-f="name" value="${esc(p.name)}" maxlength="32"></td>
+      <td><label class="switch"><input type="checkbox" data-pl="${p.id}" data-f="enabled" ${p.enabled ? 'checked' : ''}><span></span></label></td>
+      <td><label class="switch"><input type="checkbox" data-pl="${p.id}" data-f="showOnReply" ${p.showOnReply ? 'checked' : ''}><span></span></label></td>
+      <td class="muted">${usage(2, p.id)}</td>
+      <td><button class="small danger" data-delpl="${p.id}">Supprimer</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Aucune Partyline. Clique sur « Create Partyline ».</td></tr>'}
+    </table>`;
+  $('#addPl').onclick = () => {
+    const id = C.nextFreeId(P.list, 'id', 1, 12);
+    openDlg('Create Partyline', `<div class="grid"><label>Id</label><span>${id}</span><label>Name</label><input type="text" id="plName" maxlength="32" placeholder="ex. SON, LUMIERE, PLATEAU"></div>`,
+      [['Annuler'], ['Créer', () => { const v = $('#plName').value.trim(); if (!v) { alert('Donne un nom'); return false; } C.addPartyline(cfg, v); setDirty(); render(); }, 'primary']]);
+    setTimeout(() => $('#plName').focus(), 50);
+  };
+  document.querySelectorAll('[data-pl]').forEach((i) => i[i.type === 'checkbox' ? 'onchange' : 'oninput'] = () => {
+    const p = P.list.find((x) => x.id === +i.dataset.pl);
+    if (i.dataset.f === 'name') p.name = i.value; else p[i.dataset.f] = i.checked ? 1 : 0;
+    setDirty();
+  });
+  document.querySelectorAll('[data-delpl]').forEach((b) => b.onclick = () => {
+    const id = +b.dataset.delpl, p = P.list.find((x) => x.id === id);
+    if (confirm(`Supprimer la Partyline "${p.name}" ?\nLes touches qui l'utilisent seront vidées.`)) { C.removePartyline(cfg, id); setDirty(); render(); }
+  });
+};
+function usage(type, id) {
+  const pr = cfg.profiles.list.filter((e) => e.ok && e.keys.some((k) => k.func && k.dests.some((d) => d.type === type && d.id === id))).length;
+  const bp = cfg.beltpacks.list.filter((e) => e.ok && e.keys.some((k) => k.func && k.dests.some((d) => d.type === type && d.id === id))).length;
+  return `${pr} profil(s), ${bp} BP`;
+}
+
+PAGES.profiles = () => {
+  const P = cfg.profiles;
+  $('#page').innerHTML = `
+    <h2>Profiles</h2><p class="sub">Un profil = une « fonction » (SON, LUMIERE, REAL…) : touches et réglages appliqués à tous les beltpacks qui l'utilisent.</p>
+    <div class="bar"><button class="primary" id="addPr">+ Create Beltpack Profile</button></div>
+    <table><tr><th style="width:50px">Id</th><th style="width:220px">Name</th><th>Touches (Key 1–6)</th><th style="width:50px">BP</th><th style="width:190px"></th></tr>
+    ${P.list.map((p) => `<tr><td class="num">${p.id}</td><td>${esc(p.name)}</td><td>${keysSummary(p)}</td>
+      <td class="num">${cfg.beltpacks.list.filter((b) => b.profile === p.id).length}</td>
+      <td><button class="small" data-edpr="${p.id}" ${p.ok ? '' : 'disabled'}>Edit</button> <button class="small" data-cppr="${p.id}" ${p.ok ? '' : 'disabled'}>Copier</button> ${p.id ? `<button class="small danger" data-delpr="${p.id}">Supprimer</button>` : ''}</td></tr>`).join('')}
+    </table>`;
+  $('#addPr').onclick = () => createProfileDlg(0);
+  document.querySelectorAll('[data-edpr]').forEach((b) => b.onclick = () => editProfile(+b.dataset.edpr));
+  document.querySelectorAll('[data-cppr]').forEach((b) => b.onclick = () => createProfileDlg(+b.dataset.cppr));
+  document.querySelectorAll('[data-delpr]').forEach((b) => b.onclick = () => {
+    const p = P.list.find((x) => x.id === +b.dataset.delpr);
+    if (confirm(`Supprimer le profil "${p.name}" ?\nSes beltpacks passeront sur le Default Profile.`)) { C.removeProfile(cfg, p.id); setDirty(); render(); }
+  });
+};
+function createProfileDlg(fromId) {
+  const src = cfg.profiles.list.find((p) => p.id === fromId);
+  openDlg(fromId ? `Copy Beltpack Profile (${src.name})` : 'Create Beltpack Profile', `<div class="grid"><label>Profil Name</label><input type="text" id="prName" maxlength="24" placeholder="ex. SON, LUMIERE, REAL"></div>
+    <p class="muted">${fromId ? 'Le nouveau profil reprend les touches et réglages de « ' + esc(src.name) + ' ».' : 'Le nouveau profil part du Default Profile (touches vides).'}</p>`,
+    [['Annuler'], ['Créer et éditer', () => {
+      const v = $('#prName').value.trim(); if (!v) { alert('Donne un nom'); return false; }
+      const p = C.addProfile(cfg, v, fromId); setDirty(); render(); setTimeout(() => editProfile(p.id), 30);
+    }, 'primary']]);
+  setTimeout(() => $('#prName').focus(), 50);
+}
+function editProfile(id) {
+  const p = cfg.profiles.list.find((x) => x.id === id);
+  const backup = JSON.stringify({ k: p.keys, a: p.audio, n: p.name, b: p.bpName });
+  const nb = () => cfg.beltpacks.list.filter((b) => b.profile === id).length;
+  const draw = () => {
+    $('#dlgBody').innerHTML = `<div class="grid" style="margin-bottom:12px">
+      <label>Profil Name</label><input type="text" id="epName" maxlength="24" value="${esc(p.name)}">
+      <label>Profil Id</label><span>${p.id}</span>
+      <label>Name (nom des beltpacks)</label><input type="text" id="epBp" maxlength="24" value="${esc(p.bpName)}">
+    </div><h4 style="margin:6px 0">Keys</h4>${keysEditor(p)}
+    <p class="muted" style="font-size:12px">Les autres réglages du profil (audio, luminosité, quick menu…) sont conservés tels quels.</p>
+    ${nb() ? `<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="epProp" checked> Appliquer aussi les touches aux ${nb()} beltpack(s) qui utilisent ce profil (comme la page web Riedel)</label>` : ''}`;
+    bindKeysEditor($('#dlgBody'), p, draw);
+    $('#epName').oninput = (e) => (p.name = e.target.value);
+    $('#epBp').oninput = (e) => (p.bpName = e.target.value);
+  };
+  openDlg('Edit Profile — ' + p.name, '', [['Annuler', () => { const b = JSON.parse(backup); p.keys = b.k; p.audio = b.a; p.name = b.n; p.bpName = b.b; render(); }],
+    ['Apply & Close', () => { if (!p.name.trim()) { alert('Nom vide'); return false; } p.ts = C.nowTs(); const prop = $('#epProp'); if (prop && prop.checked) C.propagateProfile(cfg, p); setDirty(); render(); }, 'primary']], true);
+  draw();
+}
+
+PAGES.beltpacks = () => {
+  const B = cfg.beltpacks;
+  const prOpts = (sel) => cfg.profiles.list.map((p) => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  $('#page').innerHTML = `
+    <h2>Beltpacks</h2><p class="sub">Beltpacks <b>déjà enregistrés</b> dans ce réseau (Direct Edit : nom, User ID, profil).</p>
+    <div class="okbox">Un nouveau beltpack ne peut pas être créé hors ligne : il reçoit sa clé d'appairage au moment de l'enregistrement (OTA ou NFC). Prépare-les dans l'onglet <a href="#" data-tab="plan" style="color:inherit"><b>Plan d'appairage</b></a> : après l'import, tu les enregistres puis tu leur donnes nom, ID et profil.</div>
+    ${B.list.length ? '' : '<p class="muted">Aucun beltpack dans cette configuration.</p>'}
+    ${B.list.length ? `<table><tr><th style="width:90px" title="Identifiant matériel lu dans le fichier">ID matériel</th><th style="width:240px">Name</th><th style="width:90px">User ID</th><th style="width:190px">Profile</th><th>Touches</th><th style="width:170px"></th></tr>
+    ${B.list.map((b, i) => `<tr><td class="mono muted">${C.hex(b.dev).slice(8, 14).toUpperCase()}</td>
+      <td><input type="text" data-bp="${i}" data-f="name" maxlength="24" value="${esc(b.name)}"></td>
+      <td><input type="number" min="0" max="999" data-bp="${i}" data-f="uid" value="${b.uid}" style="width:70px"></td>
+      <td><select data-bp="${i}" data-f="profile">${prOpts(b.profile)}</select></td>
+      <td>${keysSummary(b)}</td>
+      <td><button class="small" data-edbp="${i}" ${b.ok ? '' : 'disabled'}>Keys</button> <button class="small danger" data-delbp="${i}">Deregister</button></td></tr>`).join('')}</table>
+    <div class="bar" style="margin-top:10px"><button id="autoId">Auto-assign User IDs</button><button id="toPlan">Copier vers le Plan d'appairage</button></div>` : ''}`;
+  document.querySelectorAll('[data-bp]').forEach((el) => el.onchange = () => {
+    const b = B.list[+el.dataset.bp], f = el.dataset.f;
+    if (f === 'name') b.name = el.value;
+    else if (f === 'uid') b.uid = Math.max(0, Math.min(999, parseInt(el.value) || 0));
+    else if (f === 'profile') { C.applyProfileToBeltpack(cfg, b, +el.value); toast('Profil appliqué : touches copiées depuis « ' + cfg.profiles.list.find((p) => p.id === +el.value).name + ' »'); render(); }
+    setDirty();
+  });
+  document.querySelectorAll('[data-edbp]').forEach((btn) => btn.onclick = () => editBpKeys(+btn.dataset.edbp));
+  document.querySelectorAll('[data-delbp]').forEach((btn) => btn.onclick = () => {
+    const b = B.list[+btn.dataset.delbp];
+    if (confirm(`Deregister "${b.name}" ?\nIl faudra le ré-enregistrer (OTA/NFC) pour l'utiliser sur ce réseau.`)) { C.removeBeltpack(cfg, +btn.dataset.delbp); setDirty(); render(); }
+  });
+  const ai = $('#autoId'); if (ai) ai.onclick = () => { const used = new Set(B.list.map((b) => b.uid).filter(Boolean)); let n = 1; B.list.forEach((b) => { if (!b.uid) { while (used.has(n)) n++; b.uid = n; used.add(n); } }); setDirty(); render(); };
+  const tp = $('#toPlan'); if (tp) tp.onclick = () => { const plan = loadPlan(); B.list.forEach((b) => { if (!plan.some((x) => x.name === b.name && x.uid === b.uid)) plan.push({ name: b.name, uid: b.uid, profile: (cfg.profiles.list.find((p) => p.id === b.profile) || {}).name || '', serial: C.hex(b.dev).slice(8, 14).toUpperCase(), note: '' }); }); savePlan(plan); toast('Ajouté au plan'); render(); };
+};
+function editBpKeys(i) {
+  const b = cfg.beltpacks.list[i];
+  const backup = JSON.stringify({ k: b.keys, a: b.audio });
+  const draw = () => { $('#dlgBody').innerHTML = `<p class="muted">Profil : <b>${esc((cfg.profiles.list.find((p) => p.id === b.profile) || {}).name || '?')}</b>. Modifier ici ne change que ce beltpack.</p>${keysEditor(b)}`; bindKeysEditor($('#dlgBody'), b, draw); };
+  openDlg('Edit Beltpack — ' + b.name + ' (ID ' + b.uid + ')', '', [['Annuler', () => { const x = JSON.parse(backup); b.keys = x.k; b.audio = x.a; }], ['Apply & Close', () => { setDirty(); render(); }, 'primary']], true);
+  draw();
+}
+
+PAGES.iodevices = () => {
+  const I = cfg.io;
+  $('#page').innerHTML = `
+    <h2>IO Devices</h2><p class="sub">Configurations des NSA-002A (interfaces 4-wire / audio / GPIO). Une configuration se prépare hors ligne puis s'associe au boîtier physique après l'import (<b>Assign Hardware</b>).</p>
+    <div class="bar"><button class="primary" id="addIo">+ Create IO Device Configuration</button></div>
+    ${I.list.length ? `<table><tr><th style="width:50px">Id</th><th style="width:110px">Type</th><th>Name</th><th>Audio (In/Out/4-Wire)</th><th style="width:140px">Multicast IP</th><th style="width:140px">Hardware</th><th style="width:150px"></th></tr>
+    ${I.list.map((n) => { const ch = cfg.audio.list.filter((c) => c.dev === n.id); const c = (t) => ch.filter((x) => x.type === t).length;
+      return `<tr><td class="num">${n.id}</td><td>NSA-002A</td><td>${esc(n.name)}</td><td>${c(5)} / ${c(6)} / ${c(3)}</td><td class="mono">${C.ipToStr(n.stream1)}</td>
+      <td class="muted">${n.hw.some((x) => x) ? 'assigné (' + C.hex(n.hw).toUpperCase() + ')' : 'non assigné'}</td>
+      <td><button class="small" data-edio="${n.id}">Edit</button> <button class="small danger" data-delio="${n.id}">Supprimer</button></td></tr>`; }).join('')}</table>` : '<p class="muted">Aucune configuration NSA.</p>'}`;
+  $('#addIo').onclick = () => {
+    openDlg('Create IO Device Configuration', `<div class="grid"><label>Type</label><span>NSA-002A</span><label>Name</label><input type="text" id="ioName" maxlength="24" placeholder="ex. NSA REGIE"></div>`,
+      [['Annuler'], ['Créer et éditer', () => { const v = $('#ioName').value.trim(); if (!v) { alert('Donne un nom'); return false; } const n = C.addIoDevice(cfg, v); setDirty(); render(); setTimeout(() => editIo(n.id), 30); }, 'primary']]);
+    setTimeout(() => $('#ioName').focus(), 50);
+  };
+  document.querySelectorAll('[data-edio]').forEach((b) => b.onclick = () => editIo(+b.dataset.edio));
+  document.querySelectorAll('[data-delio]').forEach((b) => b.onclick = () => {
+    const n = I.list.find((x) => x.id === +b.dataset.delio);
+    if (confirm(`Supprimer la configuration "${n.name}" ?\nSes Audio Channels, Triggers et les touches qui les utilisent seront supprimés.`)) { C.removeIoDevice(cfg, n.id); setDirty(); render(); }
+  });
+};
+function editIo(id) {
+  const n = cfg.io.list.find((x) => x.id === id);
+  const chName = (idx) => { const c = cfg.audio.list.find((x) => x.dev === id && x.ch === idx); return c ? c.name : ''; };
+  const draw = () => {
+    $('#dlgBody').innerHTML = `<div class="grid" style="margin-bottom:14px">
+      <label>ID</label><span>${n.id}</span><label>Type</label><span>NSA-002A</span>
+      <label>Name</label><input type="text" id="ioN" maxlength="24" value="${esc(n.name)}">
+      <label>Multicast IP</label><input type="text" id="ioIp" value="${C.ipToStr(n.stream1)}" style="max-width:180px">
+    </div>
+    <h4 style="margin:4px 0">Audio Channels</h4>
+    <table><tr><th style="width:60px">Pair</th><th style="width:170px">Mode</th><th>Name</th><th>Canaux créés</th></tr>
+    ${n.pairs.map((p, i) => `<tr><td class="num">${i + 1}</td><td><select data-pair="${i}">${C.PAIR_MODES.map((m, j) => `<option value="${j}" ${p.mode === j ? 'selected' : ''}>${m}</option>`).join('')}</select></td>
+      <td>${p.mode ? `<input type="text" data-pname="${i}" maxlength="24" value="${esc(chName(i))}">` : '<span class="muted">—</span>'}</td>
+      <td>${cfg.audio.list.filter((c) => c.dev === id && c.ch === i).map((c) => pillType(c.type)).join(' ') || '<span class="muted">—</span>'}</td></tr>`).join('')}</table>
+    <h4 style="margin:14px 0 4px">Triggers (GPI/O)</h4>
+    <table><tr><th>Pin</th><th>Pin Mode</th></tr>
+    ${n.trigIn.map((m, i) => `<tr><td>Input Pin ${i + 1}</td><td><select data-tin="${i}">${C.PIN_MODES.map((x, j) => `<option value="${j}" ${m === j ? 'selected' : ''}>${x}</option>`).join('')}${m > 4 ? `<option selected value="${m}">valeur ${m}</option>` : ''}</select></td></tr>`).join('')}
+    ${n.trigOut.map((m, i) => `<tr><td>Output Pin ${i + 1}</td><td><select data-tout="${i}">${C.PIN_MODES.map((x, j) => `<option value="${j}" ${m === j ? 'selected' : ''}>${x}</option>`).join('')}${m > 4 ? `<option selected value="${m}">valeur ${m}</option>` : ''}</select></td></tr>`).join('')}</table>`;
+    $('#ioN').oninput = (e) => (n.name = e.target.value);
+    $('#ioIp').onchange = (e) => { try { C.setIoMulticast(cfg, id, e.target.value); } catch (err) { alert(err.message); e.target.value = C.ipToStr(n.stream1); } };
+    document.querySelectorAll('[data-pair]').forEach((s) => s.onchange = () => {
+      const i = +s.dataset.pair, mode = +s.value; const old = cfg.audio.list.filter((c) => c.dev === id && c.ch === i);
+      if (old.length && mode !== n.pairs[i].mode && !confirm('Changer le mode supprime/recrée les canaux de cette paire (et vide les touches qui pointaient dessus). Continuer ?')) { s.value = n.pairs[i].mode; return; }
+      C.setPairMode(cfg, id, i, mode, old[0] && old[0].name); draw();
+    });
+    document.querySelectorAll('[data-pname]').forEach((inp) => inp.oninput = () => cfg.audio.list.filter((c) => c.dev === id && c.ch === +inp.dataset.pname).forEach((c) => (c.name = inp.value)));
+    document.querySelectorAll('[data-tin]').forEach((s) => s.onchange = () => (n.trigIn[+s.dataset.tin] = +s.value));
+    document.querySelectorAll('[data-tout]').forEach((s) => s.onchange = () => (n.trigOut[+s.dataset.tout] = +s.value));
+  };
+  openDlg('Edit IO Device — ' + n.name, '', [['Fermer', () => { setDirty(); render(); }, 'primary']], true);
+  draw();
+}
+function pillType(t) { return `<span class="pill ${t === 3 ? 'fw' : t === 5 ? 'in' : 'out'}">${C.DEST_LABEL[t]}</span>`; }
+
+PAGES.audio = () => {
+  const A = cfg.audio;
+  $('#page').innerHTML = `
+    <h2>Audio Channels</h2><p class="sub">Canaux audio des NSA. Ils se créent dans <b>IO Devices</b> (mode de chaque paire), ici tu règles nom et niveaux.</p>
+    ${A.list.length ? `<table><tr><th style="width:90px">Type</th><th>Name</th><th style="width:150px">IO Device ID / Ch</th><th>IO Device</th><th style="width:130px">Input Gain (dB)</th><th style="width:130px">Priority Dim (dB)</th><th style="width:130px">Utilisé par</th></tr>
+    ${A.list.map((c, i) => { const n = cfg.io.list.find((x) => x.id === c.dev);
+      return `<tr><td>${pillType(c.type)}</td><td><input type="text" data-ac="${i}" data-f="name" maxlength="24" value="${esc(c.name)}"></td><td class="num">${c.dev} / ${c.ch + 1}</td><td>${esc(n ? n.name : '?')}</td>
+      <td>${c.type === 6 ? '<span class="muted">—</span>' : `<input type="number" min="-12" max="12" data-ac="${i}" data-f="gain" value="${s8(c.settings[1])}" style="width:70px">`}</td>
+      <td><input type="number" min="-72" max="0" data-ac="${i}" data-f="dim" value="${s8(c.settings[3])}" style="width:70px"></td>
+      <td class="muted">${usage(c.type, (c.dev << 8) | c.ch)}</td></tr>`; }).join('')}</table>` : '<p class="muted">Aucun canal. Crée d\'abord une configuration NSA dans <b>IO Devices</b>.</p>'}
+    <p class="muted" style="margin-top:10px">VOX, Output Gain, Always-On… sont conservés tels quels (valeurs par défaut pour les nouveaux canaux).</p>`;
+  document.querySelectorAll('[data-ac]').forEach((el) => el.onchange = () => {
+    const c = A.list[+el.dataset.ac], f = el.dataset.f;
+    if (f === 'name') c.name = el.value;
+    else if (f === 'gain') { const v = Math.max(-12, Math.min(12, parseInt(el.value) || 0)); el.value = v; c.settings[1] = u8(v); }
+    else if (f === 'dim') { const v = Math.max(-72, Math.min(0, parseInt(el.value) || 0)); el.value = v; c.settings[3] = u8(v); }
+    setDirty();
+  });
+};
+
+PAGES.triggers = () => {
+  const T = cfg.triggers;
+  $('#page').innerHTML = `
+    <h2>Triggers</h2><p class="sub">GPIO des NSA (TI = trigger input, TO = trigger output). Créés automatiquement avec chaque configuration NSA.</p>
+    ${T.list.length ? `<table><tr><th style="width:90px">Type</th><th>Name</th><th style="width:130px">IO Device ID / GPI</th><th>IO Device</th><th style="width:90px">Enabled</th><th style="width:150px">Mode</th></tr>
+    ${T.list.map((t, i) => { const n = cfg.io.list.find((x) => x.id === t.dev);
+      return `<tr><td><span class="pill ${t.type === 7 ? 'in' : 'out'}">${t.type === 7 ? 'input' : 'output'}</span></td><td><input type="text" data-tr="${i}" data-f="name" maxlength="24" value="${esc(t.name)}"></td><td class="num">${t.dev} / ${t.idx + 1}</td><td>${esc(n ? n.name : '?')}</td>
+      <td><label class="switch"><input type="checkbox" data-tr="${i}" data-f="enabled" ${t.enabled ? 'checked' : ''}><span></span></label></td>
+      <td><select data-tr="${i}" data-f="force">${C.TRIGGER_FORCE.map((m, j) => `<option value="${j}" ${t.force === j ? 'selected' : ''}>${m}</option>`).join('')}</select></td></tr>`; }).join('')}</table>` : '<p class="muted">Aucun trigger.</p>'}
+    <p class="muted" style="margin-top:10px">Les Virtual Triggers ne sont pas gérés par cet outil (à créer dans la page web après l'import).</p>`;
+  document.querySelectorAll('[data-tr]').forEach((el) => el.onchange = () => {
+    const t = T.list[+el.dataset.tr], f = el.dataset.f;
+    if (f === 'name') t.name = el.value; else if (f === 'enabled') t.enabled = el.checked ? 1 : 0; else t.force = +el.value;
+    setDirty();
+  });
+};
+
+// ------------------------------------------------------------------ plan d'appairage (stocké dans le navigateur)
+function planKey() { return 'bolplan:' + (cfg && cfg.network ? cfg.network.name : ''); }
+function loadPlan() { try { return JSON.parse(localStorage.getItem(planKey()) || '[]'); } catch (e) { return []; } }
+function savePlan(p) { try { localStorage.setItem(planKey(), JSON.stringify(p)); } catch (e) { /* stockage indisponible */ } }
+PAGES.plan = () => {
+  const plan = loadPlan();
+  const prNames = cfg.profiles.list.map((p) => p.name);
+  $('#page').innerHTML = `
+    <h2>Plan d'appairage</h2><p class="sub">Qui reçoit quel beltpack : nom, User ID et profil à appliquer après l'enregistrement. Imprime-le ou exporte-le pour le jour J.</p>
+    <div class="bar noprint"><button class="primary" id="plAdd">+ Ajouter une ligne</button><button id="plFill">Ajouter N lignes…</button><button id="plPrint">Imprimer la fiche</button><button id="plCsv">Exporter CSV</button><button id="plClear" class="danger">Vider</button></div>
+    <div class="card" style="display:none" id="printHead"><h2>${esc(cfg.network.name)} — plan d'appairage Bolero</h2><p>Profils : ${cfg.profiles.list.map((p) => esc(p.name)).join(' · ')}</p></div>
+    <table><tr><th style="width:40px">#</th><th>Name (personne / poste)</th><th style="width:90px">User ID</th><th style="width:200px">Profile</th><th style="width:120px">ID matériel</th><th>Note</th><th style="width:60px" class="noprint"></th><th style="width:50px">✓</th></tr>
+    ${plan.map((r, i) => `<tr><td class="num">${i + 1}</td><td><input type="text" data-pr="${i}" data-f="name" value="${esc(r.name)}" maxlength="24"></td>
+      <td><input type="number" data-pr="${i}" data-f="uid" value="${r.uid ?? ''}" min="0" max="999" style="width:70px"></td>
+      <td><select data-pr="${i}" data-f="profile"><option value=""></option>${prNames.map((n) => `<option ${n === r.profile ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td>
+      <td><input type="text" data-pr="${i}" data-f="serial" value="${esc(r.serial || '')}" maxlength="12"></td>
+      <td><input type="text" data-pr="${i}" data-f="note" value="${esc(r.note || '')}"></td>
+      <td class="noprint"><button class="small danger" data-prdel="${i}">✕</button></td><td>☐</td></tr>`).join('') || '<tr><td colspan="8" class="muted">Plan vide.</td></tr>'}
+    </table>
+    <p class="muted noprint" style="margin-top:10px">Le plan est gardé dans ce navigateur (pas dans le .bol). Exporte-le en CSV pour le partager.</p>`;
+  $('#plAdd').onclick = () => { const p = loadPlan(); const used = new Set(p.map((x) => +x.uid)); let n = 1; while (used.has(n)) n++; p.push({ name: '', uid: n, profile: '', serial: '', note: '' }); savePlan(p); render(); };
+  $('#plFill').onclick = () => { const k = parseInt(prompt('Combien de beltpacks ?', '10')); if (!k) return; const p = loadPlan(); let n = 1; const used = new Set(p.map((x) => +x.uid)); for (let i = 0; i < k; i++) { while (used.has(n)) n++; used.add(n); p.push({ name: 'BP ' + n, uid: n, profile: '', serial: '', note: '' }); } savePlan(p); render(); };
+  $('#plPrint').onclick = () => { $('#printHead').style.display = 'block'; window.print(); $('#printHead').style.display = 'none'; };
+  $('#plCsv').onclick = () => {
+    const rows = [['#', 'Name', 'User ID', 'Profile', 'Serial', 'Note']].concat(loadPlan().map((r, i) => [i + 1, r.name, r.uid, r.profile, r.serial, r.note]));
+    const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = (cfg.network.name || 'Bolero').replace(/[^\w\-]+/g, '_') + '_plan_appairage.csv'; a.click();
+  };
+  $('#plClear').onclick = () => { if (confirm('Vider le plan ?')) { savePlan([]); render(); } };
+  document.querySelectorAll('[data-pr]').forEach((el) => el.onchange = () => { const p = loadPlan(); const r = p[+el.dataset.pr]; r[el.dataset.f] = el.dataset.f === 'uid' ? (el.value === '' ? '' : +el.value) : el.value; savePlan(p); });
+  document.querySelectorAll('[data-prdel]').forEach((b) => b.onclick = () => { const p = loadPlan(); p.splice(+b.dataset.prdel, 1); savePlan(p); render(); });
+};
+
+PAGES.guide = () => {
+  const hasNsa = cfg.io.list.length > 0;
+  $('#page').innerHTML = `
+    <h2>Après l'import : mise en service</h2><p class="sub">Checklist du jour J, quand antennes, NSA et beltpacks sont branchés.</p>
+    <div class="card"><h3 style="margin-top:0">1. Préparer le réseau</h3><ol class="steps">
+      <li>Brancher les antennes (switch PoE+ pour AES67, ou en chaîne LINK-1 → LINK-2 pour Link). Une antenne doit avoir la <b>licence Standalone</b>.</li>
+      <li>Ouvrir l'IP d'une antenne dans le navigateur (affichée sur l'écran e-ink, ex. <span class="kbd">192.168.41.150</span>). Le PC doit être dans le même sous-réseau.</li>
+      <li>Si le réseau n'existe pas encore : sélectionner les antennes › <b>+</b> › <b>Create Network Space</b> (Name, System Mode Standalone/AES67 ou Standalone/Link, Admin PIN).</li>
+      <li>Se connecter avec l'Admin PIN (icône cadenas 🔒).</li></ol></div>
+    <div class="card"><h3 style="margin-top:0">2. Importer la config</h3><ol class="steps">
+      <li><b>Avant tout</b> : <b>Settings ⚙ › Save Net Config</b> pour sauvegarder la config actuelle (retour arrière possible).</li>
+      <li><b>Settings ⚙ › Upload Net Config</b> › choisir le fichier <span class="kbd">${esc(fileName || '…_NetConfig.bol')}</span>. La config est appliquée <b>sans confirmation</b>.</li>
+      <li>Vérifier les pages Partylines, Profiles, Beltpacks${hasNsa ? ', IO Devices' : ''}.</li></ol></div>
+    <div class="card"><h3 style="margin-top:0">3. Appairer les beltpacks (par ID)</h3>
+      <p class="muted">Les beltpacks déjà présents dans le fichier (même réseau) se reconnectent seuls. Pour les autres :</p><ol class="steps">
+      <li>Page <b>Antennas</b> › <b>+</b> › <b>Registration Mode</b> : activer <b>OTA</b> et/ou <b>NFC</b>, choisir le <b>Profile</b> donné aux nouveaux beltpacks (astuce : enregistre les beltpacks <b>profil par profil</b>, en changeant ce réglage entre chaque groupe).</li>
+      <li>Sur chaque beltpack : menu › <b>Registration</b> › <b>Antenna OTA</b> (saisir le PIN) ou poser le beltpack sur le logo NFC de l'antenne.</li>
+      <li>Page <b>Beltpacks</b> › activer <b>Direct Edit</b> › pour chaque beltpack, saisir <b>Name</b> et <b>ID</b> (0–999) d'après le <a href="#" data-tab="plan" style="color:var(--acc)">Plan d'appairage</a>. Le bouton <b>Locate</b> fait clignoter le beltpack pour le retrouver.</li>
+      <li>Si besoin : sélectionner des beltpacks › <b>+</b> › <b>Change Profile</b>.</li>
+      <li>Désactiver le Registration Mode à la fin.</li></ol></div>
+    ${hasNsa ? `<div class="card"><h3 style="margin-top:0">4. Associer les NSA-002A</h3><ol class="steps">
+      <li>Brancher le NSA sur le réseau (même réseau AES67, ou sur l'antenne en mode Link).</li>
+      <li>Page <b>IO Devices</b> : le boîtier apparaît dans <b>Unassigned / Unconnected IO Devices</b>.</li>
+      <li>Sélectionner la configuration (${cfg.io.list.map((n) => esc(n.name)).join(', ')}) › <b>+</b> › <b>Assign Hardware</b> › choisir le boîtier. Le point passe au vert.</li>
+      <li>S'il appartient à un autre réseau : <b>Clear Assigned Net</b> (demande l'Admin PIN de l'autre réseau).</li>
+      <li>Vérifier les niveaux dans <b>Audio Channels</b>.</li></ol></div>` : ''}
+    <div class="card"><h3 style="margin-top:0">${hasNsa ? 5 : 4}. Tests</h3><ol class="steps"><li>Tester chaque touche de chaque profil (Talk, Reply…).</li><li>Walk test (menu beltpack › Service) pour la couverture radio.</li></ol></div>`;
+};
+
+// ------------------------------------------------------------------ mode tuto
+const TUTO = {
+  welcome: `<h3>Bienvenue 👋</h3><p>Cet outil fabrique le fichier <b>.bol</b> que la page web Bolero sait importer (<b>Settings › Upload Net Config</b>).</p>
+    <h4>Comment ça marche</h4><ol><li><b>Nouvelle config</b> ou <b>ouvre</b> un .bol existant.</li><li>Remplis les onglets comme sur la page web Riedel : Partylines › Profiles › IO Devices.</li><li><b>Enregistrer .bol</b> (le fichier est relu et vérifié).</li><li>Le jour J : import, puis appairage (onglet <b>Après import</b>).</li></ol>
+    <h4>Ordre conseillé</h4><p>1. Partylines → 2. IO Devices (NSA) → 3. Profiles (touches) → 4. Plan d'appairage.</p>`,
+  network: `<h3>Network Space</h3><p>C'est « le réseau Bolero » : un groupe d'antennes qui travaillent ensemble.</p>
+    <h4>Dans le fichier</h4><ul><li><b>Name</b> : nom du réseau affiché dans la page web.</li><li><b>DSCP / TTL</b> : priorités réseau (QoS). Ne touche que si l'informaticien du site le demande.</li></ul>
+    <h4>Pas dans le fichier</h4><p>Liste des antennes, IP, mode Standalone/AES67 ou Link, Admin PIN, licences : tout ça se règle sur place.</p>`,
+  partylines: `<h3>Partylines</h3><p>Une Partyline = un canal de conférence où tout le monde s'entend (ex. <b>SON</b>, <b>LUMIERE</b>, <b>PLATEAU</b>). 12 maximum.</p>
+    <h4>Champs</h4><ul><li><b>Enabled</b> : une Partyline désactivée n'apparaît pas sur les beltpacks.</li><li><b>Show on Reply</b> : la touche Reply peut répondre dans cette Partyline (celle qui a parlé en dernier).</li></ul>
+    <h4>Supprimer</h4><p>Les touches qui pointaient dessus sont vidées automatiquement.</p>`,
+  profiles: `<h3>Profiles</h3><p>Un profil regroupe les réglages d'un poste : surtout les <b>touches</b>. Tous les beltpacks d'un profil ont les mêmes touches → idéal pour préparer en avance.</p>
+    <h4>Touches (Keys)</h4><ul><li><b>Talk - Always Listen</b> : on entend la Partyline en permanence et on parle en appuyant (le plus courant pour une Partyline).</li><li><b>Talk</b> : parle seulement (Partyline, beltpack, Output ou 4-Wire).</li><li><b>Talk &amp; Listen</b> : parle et écoute quand la touche est active.</li><li><b>Listen</b> : écoute seulement (ex. un retour programme sur une Input).</li><li><b>Monitor</b> : écoute la source seulement quand elle parle.</li><li><b>Reply</b> : répond au dernier appel reçu (touche Reply par défaut).</li></ul>
+    <h4>Mode</h4><ul><li><b>Momentary</b> : actif tant qu'on appuie.</li><li><b>Latching</b> : un appui = on, un appui = off.</li><li><b>Auto</b> : appui court = verrouillé, appui long = momentané.</li></ul>
+    <h4>Name</h4><p>Nom de base donné aux beltpacks du profil (ex. « BP » → « BP 1 », « BP 2 »…).</p>`,
+  beltpacks: `<h3>Beltpacks</h3><p>Ici apparaissent seulement les beltpacks <b>déjà enregistrés</b> dans le réseau du fichier (chacun a une clé d'appairage unique propre à ce réseau).</p>
+    <h4>Que peut-on faire hors ligne ?</h4><ul><li>Renommer, changer le <b>User ID</b> (0–999, unique).</li><li><b>Profile</b> : appliquer un profil copie ses touches dans le beltpack (comme « Change Profile »).</li><li><b>Keys</b> : touches spécifiques à un beltpack.</li><li><b>Deregister</b> : retirer un beltpack du réseau.</li></ul>
+    <h4>Nouveaux beltpacks</h4><p>Ils s'enregistrent sur place (OTA/NFC) : prépare la liste dans <b>Plan d'appairage</b>.</p>`,
+  iodevices: `<h3>IO Devices (NSA-002A)</h3><p>Le NSA-002A ajoute 6 paires audio + 3 GPI + 3 GPO au réseau Bolero (en mode Standalone).</p>
+    <h4>Pair 1…6 : Mode</h4><ul><li><b>Unused</b> : paire désactivée.</li><li><b>4-Wire</b> : entrée + sortie liées (ex. liaison vers une matrice, un autre intercom, mix-minus).</li><li><b>4-Wire split</b> : entrée et sortie routables séparément (crée une Input + une Output).</li><li><b>Input only</b> : ex. retour programme (PRGM) à écouter.</li><li><b>Output only</b> : ex. oreillette, ordre vers un HP.</li></ul>
+    <h4>Multicast IP</h4><p>Unique pour chaque NSA (le flux AES67).</p>
+    <h4>Hardware</h4><p>Une config créée ici est « non assignée » : tu l'associes au vrai boîtier après l'import (<b>Assign Hardware</b>).</p>
+    <p class="muted">⚠ La création de NSA hors ligne est la partie la moins testée : vérifie-la lors du premier import.</p>`,
+  audio: `<h3>Audio Channels</h3><p>Chaque paire active d'un NSA crée un ou deux canaux. Ils deviennent ensuite des destinations de touches : <b>Talk</b> vers une Output/4-Wire, <b>Listen</b> sur une Input/4-Wire.</p>
+    <h4>Réglages</h4><ul><li><b>Input Gain</b> : -12 à +12 dB.</li><li><b>Priority Dim</b> : atténuation quand un appel prioritaire arrive (défaut -20 dB).</li></ul>`,
+  triggers: `<h3>Triggers</h3><p>Les GPIO du NSA : <b>TI</b> = entrée (ex. bouton, contact), <b>TO</b> = sortie (ex. lampe d'appel, relais).</p><ul><li><b>Force On / Force Off</b> : forcer l'état du trigger.</li></ul>`,
+  plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>User ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name + ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
+  guide: `<h3>Après l'import</h3><p>Suis les étapes dans l'ordre. Pense à sauvegarder la config existante des antennes (<b>Save Net Config</b>) avant d'importer : l'import écrase la config sans confirmation.</p>`,
+};
+function renderTuto() { $('#tuto').innerHTML = TUTO[cfg ? tab : 'welcome'] || ''; }
+$('#tutoToggle').onchange = (e) => { document.body.classList.toggle('notuto', !e.target.checked); try { localStorage.setItem('boltuto', e.target.checked ? '1' : '0'); } catch (x) {} };
+try { if (localStorage.getItem('boltuto') === '0') { $('#tutoToggle').checked = false; document.body.classList.add('notuto'); } } catch (x) {}
+
+render();
+</script>
+</body>
+</html>

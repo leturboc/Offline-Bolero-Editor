@@ -1,0 +1,691 @@
+/*
+ * bol-core.js — lecture / écriture des fichiers de configuration Riedel Bolero (.bol, "Net Config").
+ *
+ * Format reconstitué par rétro-ingénierie (aucune documentation officielle) :
+ *
+ *   Fichier  = [u16 CRC16-XMODEM des octets 2..fin][u8 version=2][u32 taille décompressée][flux zlib]
+ *   Contenu  = [u16 format=6][u8 nb blocs=9][u32 ts][u32 dev][u32 dev][u32 ts][u32 ts]
+ *              puis 9 blocs : [u32 ts modif][u32 id appareil][u16 version bloc][u32 longueur][données]
+ *
+ *   Bloc 0 : Network Space (nom + réglages réseau)
+ *   Bloc 1 : Partylines
+ *   Bloc 2 : Profiles
+ *   Bloc 3 : Beltpacks (appareils enregistrés, avec leur clé d'appairage)
+ *   Bloc 4/5 : inconnus (conservés tels quels)
+ *   Bloc 6 : IO Devices (configurations NSA-002A)
+ *   Bloc 7 : Audio Channels (canaux des NSA)
+ *   Bloc 8 : Triggers (GPIO des NSA)
+ *
+ * Tout octet non compris est conservé tel quel ("raw") pour que la relecture/réécriture d'un fichier
+ * non modifié redonne exactement les mêmes octets.
+ *
+ * Fonctionne dans le navigateur (CompressionStream) et dans Node >= 18.
+ */
+(function (root) {
+  'use strict';
+
+  // ---------------------------------------------------------------- utilitaires octets
+  const te = new TextEncoder();
+  const td = new TextDecoder('utf-8', { fatal: true });
+
+  function crc16xmodem(bytes) {
+    let crc = 0;
+    for (let i = 0; i < bytes.length; i++) {
+      crc ^= bytes[i] << 8;
+      for (let k = 0; k < 8; k++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+    return crc;
+  }
+
+  class Reader {
+    constructor(bytes, pos = 0, end = bytes.length) { this.b = bytes; this.p = pos; this.end = end; }
+    need(n) { if (this.p + n > this.end) throw new Error('Fin de données inattendue @' + this.p); }
+    u8() { this.need(1); return this.b[this.p++]; }
+    u16() { this.need(2); const v = (this.b[this.p] << 8) | this.b[this.p + 1]; this.p += 2; return v; }
+    u32() { this.need(4); const v = ((this.b[this.p] << 24) >>> 0) + (this.b[this.p + 1] << 16) + (this.b[this.p + 2] << 8) + this.b[this.p + 3]; this.p += 4; return v; }
+    bytes(n) { this.need(n); const v = this.b.slice(this.p, this.p + n); this.p += n; return v; }
+    str8() { const n = this.u8(); return td.decode(this.bytes(n)); }
+    str16() { const n = this.u16(); return td.decode(this.bytes(n)); }
+    varint() { let v = 0, s = 0, x; do { x = this.u8(); v += (x & 0x7f) * Math.pow(2, s); s += 7; } while (x & 0x80); return v; }
+    get left() { return this.end - this.p; }
+  }
+
+  class Writer {
+    constructor() { this.parts = []; this.len = 0; }
+    push(arr) { this.parts.push(arr); this.len += arr.length; }
+    u8(v) { this.push(Uint8Array.of(v & 0xff)); }
+    u16(v) { this.push(Uint8Array.of((v >> 8) & 0xff, v & 0xff)); }
+    u32(v) { this.push(Uint8Array.of((v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff)); }
+    bytes(a) { this.push(a instanceof Uint8Array ? a : Uint8Array.from(a)); }
+    str8(s) { const e = te.encode(s); if (e.length > 255) throw new Error('Texte trop long : ' + s); this.u8(e.length); this.push(e); }
+    str16(s) { const e = te.encode(s); this.u16(e.length); this.push(e); }
+    varint(v) { do { let x = v % 128; v = Math.floor(v / 128); if (v > 0) x |= 0x80; this.u8(x); } while (v > 0); }
+    out() { const o = new Uint8Array(this.len); let p = 0; for (const a of this.parts) { o.set(a, p); p += a.length; } return o; }
+  }
+
+  const eq = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+  const hex = (a) => Array.from(a, (x) => x.toString(16).padStart(2, '0')).join('');
+  const fromHex = (h) => Uint8Array.from(h.match(/../g) || [], (x) => parseInt(x, 16));
+  const nowTs = () => Math.floor(Date.now() / 1000);
+  const isTs = (v) => v === 0 || (v >= 0x58000000 && v <= 0x80000000);
+
+  // ---------------------------------------------------------------- compression
+  async function streamAll(stream, input) {
+    const s = new Blob([input]).stream().pipeThrough(stream);
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  async function inflate(bytes) {
+    if (typeof DecompressionStream !== 'undefined') return streamAll(new DecompressionStream('deflate'), bytes);
+    return new Uint8Array(require('zlib').inflateSync(bytes));
+  }
+  async function deflate(bytes) {
+    if (typeof CompressionStream !== 'undefined') return streamAll(new CompressionStream('deflate'), bytes);
+    return new Uint8Array(require('zlib').deflateSync(bytes));
+  }
+
+  async function unpackContainer(file) {
+    if (file.length < 9) throw new Error('Fichier trop court');
+    const crc = (file[0] << 8) | file[1];
+    const calc = crc16xmodem(file.subarray(2));
+    if (crc !== calc) throw new Error("Checksum invalide : ce n'est pas un fichier .bol valide (ou il est corrompu)");
+    const ver = file[2];
+    const size = new Reader(file, 3).u32();
+    const raw = await inflate(file.subarray(7));
+    if (raw.length !== size) throw new Error('Taille décompressée incohérente');
+    return { containerVersion: ver, raw };
+  }
+
+  async function packContainer(raw, containerVersion = 2) {
+    const z = await deflate(raw);
+    const out = new Uint8Array(7 + z.length);
+    out[2] = containerVersion;
+    out[3] = (raw.length >>> 24) & 0xff; out[4] = (raw.length >>> 16) & 0xff; out[5] = (raw.length >>> 8) & 0xff; out[6] = raw.length & 0xff;
+    out.set(z, 7);
+    const crc = crc16xmodem(out.subarray(2));
+    out[0] = crc >> 8; out[1] = crc & 0xff;
+    return out;
+  }
+
+  // ---------------------------------------------------------------- énumérations (intitulés de la page web Riedel)
+  // Fonctions de touche. Format "ancien" (blocs v0x10, firmware 3.1) = liste exacte du manuel 3.1.
+  const KEY_FUNCS_V10 = ['None', 'Talk', 'Talk - Always Listen', 'Talk & Listen', 'Listen', 'Monitor', 'Monitor Select',
+    'Notification / Beep Select', 'Reply', 'Menu Shortcut', 'Toggle', 'Monitor Trigger', 'Set Trigger', 'Volume Increase', 'Volume Decrease'];
+  // Format "récent" (blocs v0x11) : une fonction a été ajoutée avant Reply (Reply passe de 8 à 9).
+  const KEY_FUNCS_V11 = ['None', 'Talk', 'Talk - Always Listen', 'Talk & Listen', 'Listen', 'Monitor', 'Monitor Select',
+    'Fonction n°7 (ajoutée après 3.1)', 'Notification / Beep Select', 'Reply', 'Menu Shortcut', 'Toggle', 'Monitor Trigger', 'Set Trigger', 'Volume Increase', 'Volume Decrease'];
+  // Fonctions éditables en toute sécurité dans l'éditeur (code -> v10, v11)
+  const SAFE_FUNCS = [
+    { id: 'none', label: 'None', v10: 0, v11: 0, dest: false },
+    { id: 'talk', label: 'Talk', v10: 1, v11: 1, dest: true },
+    { id: 'tal', label: 'Talk - Always Listen', v10: 2, v11: 2, dest: true },
+    { id: 'tl', label: 'Talk & Listen', v10: 3, v11: 3, dest: true },
+    { id: 'listen', label: 'Listen', v10: 4, v11: 4, dest: true },
+    { id: 'monitor', label: 'Monitor', v10: 5, v11: 5, dest: true },
+    { id: 'beep', label: 'Notification / Beep Select', v10: 7, v11: 8, dest: false },
+    { id: 'reply', label: 'Reply', v10: 8, v11: 9, dest: false },
+  ];
+  const KEY_MODES = ['Momentary', 'Latching', 'Auto'];
+  // Types de destination
+  const DEST = { NONE: 0, BELTPACK: 1, PARTYLINE: 2, FOURWIRE: 3, INPUT: 5, OUTPUT: 6, TRIG_IN: 7, TRIG_OUT: 8 };
+  const DEST_LABEL = { 1: 'Beltpack', 2: 'Partyline', 3: '4-Wire', 5: 'Input', 6: 'Output', 7: 'Trigger In', 8: 'Trigger Out' };
+  // Modes des paires audio NSA (page IO Devices > Audio Channels > Pair)
+  const PAIR_MODES = ['Unused', '4-Wire split', '4-Wire', 'Input only', 'Output only'];
+  const TRIGGER_FORCE = ['Normal', 'Force On', 'Force Off'];
+  const PIN_MODES = ['Off', 'Normal', 'Latching', 'Toggle', 'Auto'];
+
+  // ---------------------------------------------------------------- bloc 1 : Partylines
+  function parsePartylines(b) {
+    const r = new Reader(b);
+    const tomb = []; const nt = r.u16();
+    for (let i = 0; i < nt; i++) tomb.push({ id: r.u16(), ts: r.u32() });
+    const list = []; const n = r.u8();
+    for (let i = 0; i < n; i++) list.push({ id: r.u16(), name: r.str16(), enabled: r.u8(), ts: r.u32(), showOnReply: r.u8() });
+    if (r.left) throw new Error('Partylines : octets en trop');
+    return { tomb, list };
+  }
+  function writePartylines(d) {
+    const w = new Writer();
+    w.u16(d.tomb.length); for (const t of d.tomb) { w.u16(t.id); w.u32(t.ts); }
+    w.u8(d.list.length);
+    for (const p of d.list) { w.u16(p.id); w.str16(p.name); w.u8(p.enabled ? 1 : 0); w.u32(p.ts); w.u8(p.showOnReply ? 1 : 0); }
+    return w.out();
+  }
+
+  // ---------------------------------------------------------------- touches + liste "Audio Usage"
+  function readAudioUsage(r) {
+    const n = r.u16(); const list = [];
+    for (let i = 0; i < n; i++) list.push({ type: r.u8(), id: r.u16(), z: r.u16(), flags: r.varint(), last: r.u8() });
+    return list;
+  }
+  function writeAudioUsage(w, list) {
+    w.u16(list.length);
+    for (const e of list) { w.u8(e.type); w.u16(e.id); w.u16(e.z); w.varint(e.flags); w.u8(e.last); }
+  }
+  function readKeys(r, v11) {
+    const keys = [];
+    for (let k = 0; k < 7; k++) {
+      const key = { func: r.u8(), mode: r.u8(), prio: r.u8(), group: r.u8(), dests: [] };
+      const n = r.u8();
+      for (let i = 0; i < n; i++) {
+        const t = v11 ? r.u16() : r.u8();
+        key.dests.push(t ? { type: t, id: r.u16() } : { type: 0, id: 0 });
+      }
+      keys.push(key);
+    }
+    return keys;
+  }
+  function writeKeys(w, keys, v11) {
+    for (const k of keys) {
+      w.u8(k.func); w.u8(k.mode); w.u8(k.prio); w.u8(k.group); w.u8(k.dests.length);
+      for (const d of k.dests) { if (v11) w.u16(d.type); else w.u8(d.type); if (d.type) w.u16(d.id); }
+    }
+  }
+  // Recalcule la liste "Audio Usage" à partir des touches (comme le fait l'interface Riedel) :
+  //  bit 0 = utilisé par une touche, bit 7 = écoute permanente (Talk - Always Listen), autres bits conservés.
+  function rebuildAudioUsage(oldList, keys) {
+    const map = new Map();
+    for (const e of oldList) map.set(e.type + ':' + e.id, Object.assign({}, e, { flags: e.flags & ~0x81 }));
+    for (const k of keys) {
+      if (!k.func) continue;
+      for (const d of k.dests) {
+        if (!d.type) continue;
+        const key = d.type + ':' + d.id;
+        let e = map.get(key);
+        if (!e) { e = { type: d.type, id: d.id, z: 0, flags: 0, last: 1 }; map.set(key, e); }
+        e.flags |= 0x01;
+        if (k.func === 2 && d.type === DEST.PARTYLINE) e.flags |= 0x80;
+      }
+    }
+    return [...map.values()].filter((e) => e.flags !== 0)
+      .sort((a, b) => a.type - b.type || a.id - b.id);
+  }
+  function emptyKeys(v11) {
+    const keys = [];
+    for (let i = 0; i < 7; i++) keys.push({ func: i === 6 ? (v11 ? 9 : 8) : 0, mode: 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] });
+    return keys;
+  }
+
+  // ---------------------------------------------------------------- bloc 2 : Profiles
+  function looksLikeProfileStart(b, q, end) {
+    if (q >= end) return q === end;
+    try {
+      const r = new Reader(b, q, end);
+      const n = r.str8(); r.u16(); const bp = r.str8();
+      return n.length > 0 && !/[\x00-\x1f]/.test(n + bp);
+    } catch (e) { return false; }
+  }
+  function parseProfiles(b, v11) {
+    const r = new Reader(b);
+    const tomb = []; const nt = r.u16();
+    for (let i = 0; i < nt; i++) tomb.push({ id: r.u16(), ts: r.u32() });
+    const n = r.u8(); const list = [];
+    for (let i = 0; i < n; i++) {
+      const start = r.p;
+      // fin de l'entrée : "00 01 00" + horodatage, suivi de l'entrée suivante (ou fin du bloc)
+      let end = -1;
+      for (let q = start + 20; q + 7 <= b.length; q++) {
+        if (b[q] === 0 && b[q + 1] === 1 && b[q + 2] === 0) {
+          const ts = new Reader(b, q + 3).u32();
+          if (isTs(ts) && (i === n - 1 ? q + 7 === b.length : looksLikeProfileStart(b, q + 7, b.length))) { end = q + 7; break; }
+        }
+      }
+      if (end < 0) throw new Error('Profiles : impossible de délimiter le profil n°' + (i + 1));
+      const raw = b.slice(start, end);
+      const e = { raw };
+      try {
+        const er = new Reader(b, start, end - 7);
+        e.name = er.str8(); e.id = er.u16(); e.bpName = er.str8(); e.flagA = er.u8(); e.flagB = er.u8();
+        e.audio = readAudioUsage(er); e.keys = readKeys(er, v11);
+        e.rest = er.bytes(er.left);
+        e.tail = b.slice(end - 7, end);
+        e.ts = new Reader(e.tail, 3).u32();
+        if (!eq(writeProfileEntry(e, v11), raw)) throw new Error('relecture différente');
+        e.ok = true;
+      } catch (err) {
+        e.ok = false; e.err = String(err.message || err);
+        const er = new Reader(b, start, end); e.name = er.str8(); e.id = er.u16(); e.bpName = er.str8();
+      }
+      list.push(e);
+      r.p = end;
+    }
+    if (r.left) throw new Error('Profiles : octets en trop');
+    return { tomb, list };
+  }
+  function writeProfileEntry(e, v11) {
+    if (!e.ok && e.raw) return e.raw;
+    const w = new Writer();
+    w.str8(e.name); w.u16(e.id); w.str8(e.bpName); w.u8(e.flagA); w.u8(e.flagB);
+    writeAudioUsage(w, e.audio); writeKeys(w, e.keys, v11); w.bytes(e.rest);
+    const t = e.tail.slice(); t[3] = (e.ts >>> 24) & 0xff; t[4] = (e.ts >>> 16) & 0xff; t[5] = (e.ts >>> 8) & 0xff; t[6] = e.ts & 0xff;
+    w.bytes(t);
+    return w.out();
+  }
+  function writeProfiles(d, v11) {
+    const w = new Writer();
+    w.u16(d.tomb.length); for (const t of d.tomb) { w.u16(t.id); w.u32(t.ts); }
+    w.u8(d.list.length); for (const e of d.list) w.bytes(writeProfileEntry(e, v11));
+    return w.out();
+  }
+
+  // ---------------------------------------------------------------- bloc 3 : Beltpacks
+  // Un beltpack se termine par 17 octets : 00 + id antenne (4) + 3 horodatages.
+  function bpTailBefore(b, q) {
+    if (q < 17 || b[q - 17] !== 0) return false;
+    for (const o of [12, 8, 4]) { const v = ((b[q - o] << 24) >>> 0) + (b[q - o + 1] << 16) + (b[q - o + 2] << 8) + b[q - o + 3]; if (!isTs(v)) return false; }
+    return true;
+  }
+  function looksLikeBpStart(b, q, slot) {
+    if (!bpTailBefore(b, q)) return false;
+    try {
+      const r = new Reader(b, q);
+      if (r.u16() !== slot) return false;
+      r.bytes(8); r.bytes(32); r.u16(); const name = r.str8(); r.u16(); readAudioUsage(r);
+      return !/[\x00-\x1f]/.test(name);
+    } catch (e) { return false; }
+  }
+  function parseBeltpacks(b, v11) {
+    const r = new Reader(b);
+    const n = r.u16();
+    // liste finale de "tombstones" (u16 n + n × (u16 id, u32 ts)), cherchée depuis la fin
+    let tombStart = -1;
+    for (let k = 0; 2 + 6 * k <= b.length - 2; k++) {
+      const q = b.length - 2 - 6 * k;
+      if (((b[q] << 8) | b[q + 1]) !== k) continue;
+      let okTs = true;
+      for (let j = 0; j < k; j++) if (!isTs(new Reader(b, q + 2 + 6 * j + 2).u32())) { okTs = false; break; }
+      if (!okTs) continue;
+      if (n === 0 ? q === 2 : bpTailBefore(b, q)) { tombStart = q; break; }
+    }
+    if (tombStart < 0) throw new Error('Beltpacks : fin de bloc introuvable');
+    const tomb = []; { const tr = new Reader(b, tombStart); const k = tr.u16(); for (let j = 0; j < k; j++) tomb.push({ id: tr.u16(), ts: tr.u32() }); }
+    const list = [];
+    for (let i = 0; i < n; i++) {
+      const start = r.p;
+      let end = -1;
+      if (i === n - 1) end = tombStart;
+      else for (let q = start + 60; q < tombStart; q++) if (looksLikeBpStart(b, q, i + 1)) { end = q; break; }
+      if (end < 0) throw new Error('Beltpacks : impossible de délimiter le beltpack n°' + (i + 1));
+      const raw = b.slice(start, end);
+      const e = { raw };
+      const er = new Reader(b, start, end);
+      er.u16(); e.dev = er.bytes(8); e.key = er.bytes(32); e.profile = er.u16(); e.name = er.str8(); e.uid = er.u16();
+      try {
+        e.audio = readAudioUsage(er); e.keys = readKeys(er, v11); e.rest = er.bytes(er.left);
+        if (!eq(writeBpEntry(e, i, v11), raw)) throw new Error('relecture différente');
+        e.ok = true;
+      } catch (err) { e.ok = false; e.err = String(err.message || err); e.tailRaw = b.slice(start + 2 + 8 + 32 + 2 + 1 + te.encode(e.name).length + 2, end); }
+      list.push(e);
+      r.p = end;
+    }
+    return { list, tomb };
+  }
+  function writeBpEntry(e, slot, v11) {
+    const w = new Writer();
+    w.u16(slot); w.bytes(e.dev); w.bytes(e.key); w.u16(e.profile); w.str8(e.name); w.u16(e.uid);
+    if (e.ok === false) { w.bytes(e.tailRaw); return w.out(); }
+    writeAudioUsage(w, e.audio); writeKeys(w, e.keys, v11); w.bytes(e.rest);
+    return w.out();
+  }
+  function writeBeltpacks(d, v11) {
+    const w = new Writer();
+    w.u16(d.list.length);
+    d.list.forEach((e, i) => w.bytes(writeBpEntry(e, i, v11)));
+    w.u16(d.tomb.length); for (const t of d.tomb) { w.u16(t.id); w.u32(t.ts); }
+    return w.out();
+  }
+
+  // ---------------------------------------------------------------- bloc 6 : IO Devices (NSA-002A)
+  function parseIoDevices(b, v6) {
+    const r = new Reader(b); const n = r.u8(); const list = [];
+    for (let i = 0; i < n; i++) {
+      const e = { id: r.u8(), type: r.u8(), name: r.str8(), description: r.str8(), stream1: r.bytes(6), stream2: r.bytes(6), pairs: [] };
+      const np = r.u8();
+      for (let k = 0; k < np; k++) {
+        if (v6) { const idx = r.u8(), mode = r.u8(), inCh = r.u8(), outCh = r.u8(), x = r.bytes(4); e.pairs.push({ idx, mode, inCh, outCh, x }); }
+        else { const lead = r.u8(), mode = r.u8(), inCh = r.u8(), outCh = r.u8(); e.pairs.push({ lead, mode, inCh, outCh }); }
+      }
+      const ni = r.u8(); e.trigIn = Array.from(r.bytes(ni));
+      const no = r.u8(); e.trigOut = Array.from(r.bytes(no));
+      e.extra = r.bytes(2); e.hw = r.bytes(6); e.ts = r.u32();
+      list.push(e);
+    }
+    if (r.left) throw new Error('IO Devices : octets en trop');
+    return { list };
+  }
+  function writeIoDevices(d, v6) {
+    const w = new Writer(); w.u8(d.list.length);
+    for (const e of d.list) {
+      w.u8(e.id); w.u8(e.type); w.str8(e.name); w.str8(e.description || ''); w.bytes(e.stream1); w.bytes(e.stream2);
+      w.u8(e.pairs.length);
+      for (const p of e.pairs) {
+        if (v6) { w.u8(p.idx); w.u8(p.mode); w.u8(p.inCh); w.u8(p.outCh); w.bytes(p.x); }
+        else { w.u8(p.lead); w.u8(p.mode); w.u8(p.inCh); w.u8(p.outCh); }
+      }
+      w.u8(e.trigIn.length); w.bytes(e.trigIn); w.u8(e.trigOut.length); w.bytes(e.trigOut);
+      w.bytes(e.extra); w.bytes(e.hw); w.u32(e.ts);
+    }
+    return w.out();
+  }
+
+  // ---------------------------------------------------------------- bloc 7 : Audio Channels
+  function parseAudioChannels(b, v6) {
+    const r = new Reader(b); const tomb = []; const nt = r.u16();
+    for (let i = 0; i < nt; i++) tomb.push({ dev: r.u8(), ts: r.u32() });
+    const n = r.u16(); const list = [];
+    for (let i = 0; i < n; i++) {
+      const e = { type: r.u8(), dev: r.u8(), ch: r.u8(), ts: r.u32() };
+      e.link = r.bytes(v6 ? 8 : 5);
+      e.name = r.str8();
+      e.settings = r.bytes(20);
+      list.push(e);
+    }
+    if (r.left) throw new Error('Audio Channels : octets en trop');
+    return { tomb, list };
+  }
+  function writeAudioChannels(d) {
+    const w = new Writer(); w.u16(d.tomb.length); for (const t of d.tomb) { w.u8(t.dev); w.u32(t.ts); }
+    w.u16(d.list.length);
+    for (const e of d.list) { w.u8(e.type); w.u8(e.dev); w.u8(e.ch); w.u32(e.ts); w.bytes(e.link); w.str8(e.name); w.bytes(e.settings); }
+    return w.out();
+  }
+
+  // ---------------------------------------------------------------- bloc 8 : Triggers
+  function parseTriggers(b) {
+    const r = new Reader(b); const tomb = []; const nt = r.u16();
+    for (let i = 0; i < nt; i++) tomb.push({ dev: r.u8(), ts: r.u32() });
+    const n = r.u16(); const list = [];
+    for (let i = 0; i < n; i++) {
+      const e = { type: r.u8(), dev: r.u8(), idx: r.u8(), ts: r.u32(), dev2: r.u8(), idx2: r.u8(), enabled: r.u8(), name: r.str8(), force: r.u8() };
+      list.push(e);
+    }
+    if (r.left) throw new Error('Triggers : octets en trop');
+    return { tomb, list };
+  }
+  function writeTriggers(d) {
+    const w = new Writer(); w.u16(d.tomb.length); for (const t of d.tomb) { w.u8(t.dev); w.u32(t.ts); }
+    w.u16(d.list.length);
+    for (const e of d.list) { w.u8(e.type); w.u8(e.dev); w.u8(e.idx); w.u32(e.ts); w.u8(e.dev2); w.u8(e.idx2); w.u8(e.enabled ? 1 : 0); w.str8(e.name); w.u8(e.force); }
+    return w.out();
+  }
+
+  // ---------------------------------------------------------------- bloc 0 : Network Space
+  // Après le nom : octets bruts. Champs identifiés (décalages relatifs à la fin du nom) :
+  const NET_FIELDS = { dscpPtp: 65, dscpRtp: 66, dscpControl: 67, ttl: 68 };
+  function parseNetwork(b) {
+    const r = new Reader(b); const name = r.str8(); const rest = r.bytes(r.left);
+    const net = { name, rest };
+    for (const k in NET_FIELDS) net[k] = rest[NET_FIELDS[k]];
+    return net;
+  }
+  function writeNetwork(n) {
+    const w = new Writer(); w.str8(n.name);
+    const rest = n.rest.slice();
+    for (const k in NET_FIELDS) if (typeof n[k] === 'number') rest[NET_FIELDS[k]] = n[k];
+    w.bytes(rest); return w.out();
+  }
+
+  // ---------------------------------------------------------------- fichier complet
+  const BLOCK_NAMES = ['Network Space', 'Partylines', 'Profiles', 'Beltpacks', 'Bloc 4', 'Bloc 5', 'IO Devices', 'Audio Channels', 'Triggers'];
+
+  function parseRaw(raw) {
+    const r = new Reader(raw);
+    const cfg = { format: r.u16(), nblocks: r.u8(), header: r.bytes(20), blocks: [], warnings: [] };
+    if (cfg.format !== 6 || cfg.nblocks !== 9) cfg.warnings.push('Version de format inattendue (' + cfg.format + '/' + cfg.nblocks + ') : édition limitée.');
+    for (let i = 0; i < cfg.nblocks; i++) {
+      const ts = r.u32(), dev = r.u32(), ver = r.u16(), len = r.u32();
+      cfg.blocks.push({ ts, dev, ver, data: r.bytes(len), dirty: false });
+    }
+    if (r.left) throw new Error('Octets en trop en fin de fichier');
+    const B = cfg.blocks;
+    cfg.v11 = B[2] && B[2].ver >= 0x11; // touches : destination sur 2 octets, fonction "Reply" = 9
+    cfg.io6 = B[6] && B[6].ver >= 6;
+    const tryParse = (i, fn) => { try { return fn(); } catch (e) { cfg.warnings.push(BLOCK_NAMES[i] + ' : ' + e.message + ' (bloc conservé tel quel, non éditable)'); return null; } };
+    cfg.network = tryParse(0, () => parseNetwork(B[0].data));
+    cfg.partylines = tryParse(1, () => parsePartylines(B[1].data));
+    cfg.profiles = tryParse(2, () => parseProfiles(B[2].data, cfg.v11));
+    cfg.beltpacks = tryParse(3, () => parseBeltpacks(B[3].data, cfg.v11));
+    cfg.io = tryParse(6, () => parseIoDevices(B[6].data, cfg.io6));
+    cfg.audio = tryParse(7, () => parseAudioChannels(B[7].data, cfg.io6));
+    cfg.triggers = tryParse(8, () => parseTriggers(B[8].data));
+    for (const p of (cfg.profiles ? cfg.profiles.list : [])) if (!p.ok) cfg.warnings.push('Profil "' + p.name + '" : contenu avancé non reconnu (' + p.err + '), conservé tel quel.');
+    for (const p of (cfg.beltpacks ? cfg.beltpacks.list : [])) if (!p.ok) cfg.warnings.push('Beltpack "' + p.name + '" : contenu avancé non reconnu (' + p.err + '), touches non éditables.');
+    return cfg;
+  }
+
+  function serializeRaw(cfg) {
+    const B = cfg.blocks;
+    const gen = [
+      () => cfg.network && writeNetwork(cfg.network),
+      () => cfg.partylines && writePartylines(cfg.partylines),
+      () => cfg.profiles && writeProfiles(cfg.profiles, cfg.v11),
+      () => cfg.beltpacks && writeBeltpacks(cfg.beltpacks, cfg.v11),
+      () => null, () => null,
+      () => cfg.io && writeIoDevices(cfg.io, cfg.io6),
+      () => cfg.audio && writeAudioChannels(cfg.audio),
+      () => cfg.triggers && writeTriggers(cfg.triggers),
+    ];
+    const w = new Writer();
+    w.u16(cfg.format); w.u8(B.length); w.bytes(cfg.header);
+    B.forEach((blk, i) => {
+      const d = (gen[i] && gen[i]()) || blk.data;
+      if (!eq(d, blk.data)) blk.dirty = true;
+      blk.data = d;
+      w.u32(blk.ts); w.u32(blk.dev); w.u16(blk.ver); w.u32(d.length); w.bytes(d);
+    });
+    return w.out();
+  }
+
+  async function load(fileBytes) {
+    const { containerVersion, raw } = await unpackContainer(fileBytes instanceof Uint8Array ? fileBytes : new Uint8Array(fileBytes));
+    const cfg = parseRaw(raw);
+    cfg.containerVersion = containerVersion;
+    cfg.originalRaw = raw;
+    return cfg;
+  }
+
+  // Sauvegarde : met à jour les horodatages des blocs modifiés et de l'en-tête.
+  async function save(cfg, { touchTimestamps = true } = {}) {
+    let raw = serializeRaw(cfg);
+    if (touchTimestamps && !eq(raw, cfg.originalRaw)) {
+      const ts = nowTs();
+      cfg.blocks.forEach((blk) => { if (blk.dirty) blk.ts = Math.max(ts, blk.ts + 1); });
+      cfg.header[0] = (ts >>> 24) & 0xff; cfg.header[1] = (ts >>> 16) & 0xff; cfg.header[2] = (ts >>> 8) & 0xff; cfg.header[3] = ts & 0xff;
+      raw = serializeRaw(cfg);
+    }
+    return packContainer(raw, cfg.containerVersion || 2);
+  }
+
+  // ---------------------------------------------------------------- opérations de haut niveau
+  function funcCode(cfg, id) { const f = SAFE_FUNCS.find((x) => x.id === id); return f ? (cfg.v11 ? f.v11 : f.v10) : 0; }
+  function funcInfo(cfg, code) {
+    const f = SAFE_FUNCS.find((x) => (cfg.v11 ? x.v11 : x.v10) === code);
+    if (f) return f;
+    const names = cfg.v11 ? KEY_FUNCS_V11 : KEY_FUNCS_V10;
+    return { id: 'raw' + code, label: (names[code] || 'Fonction ' + code) + ' (conservée)', raw: true, dest: true };
+  }
+
+  function nextFreeId(list, key = 'id', start = 1, max = 0xffff) {
+    const used = new Set(list.map((x) => x[key]));
+    for (let i = start; i <= max; i++) if (!used.has(i)) return i;
+    throw new Error('Plus d\'identifiant libre');
+  }
+
+  function addPartyline(cfg, name) {
+    const pl = cfg.partylines;
+    if (pl.list.length >= 12) throw new Error('Maximum 12 Partylines (limite Riedel)');
+    const id = nextFreeId(pl.list, 'id', 1, 12);
+    pl.tomb = pl.tomb.filter((t) => t.id !== id);
+    const p = { id, name, enabled: 1, ts: 0, showOnReply: 1 };
+    pl.list.push(p); pl.list.sort((a, b) => a.id - b.id);
+    return p;
+  }
+  function removeRefs(cfg, pred) {
+    const scrub = (e) => {
+      if (!e.ok) return;
+      for (const k of e.keys) if (k.dests.some((d) => d.type && pred(d))) { k.func = 0; k.mode = 0; k.prio = 0; k.group = 0; k.dests = [{ type: 0, id: 0 }]; }
+      e.audio = e.audio.filter((a) => !pred(a));
+    };
+    if (cfg.profiles) cfg.profiles.list.forEach(scrub);
+    if (cfg.beltpacks) cfg.beltpacks.list.forEach(scrub);
+  }
+  function removePartyline(cfg, id) {
+    const pl = cfg.partylines;
+    pl.list = pl.list.filter((p) => p.id !== id);
+    pl.tomb = pl.tomb.filter((t) => t.id !== id); pl.tomb.push({ id, ts: nowTs() }); pl.tomb.sort((a, b) => a.id - b.id);
+    removeRefs(cfg, (d) => d.type === DEST.PARTYLINE && d.id === id);
+  }
+
+  function setKeys(cfg, entry, keys) {
+    entry.keys = keys;
+    entry.audio = rebuildAudioUsage(entry.audio, keys);
+  }
+
+  function addProfile(cfg, name, copyFromId) {
+    const P = cfg.profiles;
+    const src = P.list.find((p) => p.id === copyFromId && p.ok) || P.list.find((p) => p.id === 0 && p.ok) || P.list.find((p) => p.ok) || (cfg.template && cfg.template.profile);
+    if (!src) throw new Error('Aucun profil modèle disponible');
+    const id = nextFreeId(P.list, 'id', 1, 255);
+    const p = {
+      ok: true, name, id, bpName: src.bpName, flagA: src.flagA, flagB: src.flagB,
+      audio: src.audio.map((a) => Object.assign({}, a)), keys: JSON.parse(JSON.stringify(src.keys)),
+      rest: src.rest.slice(), tail: src.tail.slice(), ts: nowTs(),
+    };
+    P.tomb = P.tomb.filter((t) => t.id !== id);
+    P.list.push(p);
+    return p;
+  }
+  function removeProfile(cfg, id) {
+    if (id === 0) throw new Error('Le "Default Profile" ne peut pas être supprimé');
+    const P = cfg.profiles;
+    P.list = P.list.filter((p) => p.id !== id);
+    P.tomb = P.tomb.filter((t) => t.id !== id); P.tomb.push({ id, ts: nowTs() }); P.tomb.sort((a, b) => a.id - b.id);
+    if (cfg.beltpacks) cfg.beltpacks.list.forEach((b) => { if (b.profile === id) b.profile = 0; });
+  }
+  // "Change Profile" : comme dans la page web, applique les touches du profil au beltpack
+  function applyProfileToBeltpack(cfg, bp, profileId) {
+    bp.profile = profileId;
+    const p = cfg.profiles && cfg.profiles.list.find((x) => x.id === profileId);
+    if (p && p.ok && bp.ok) { bp.keys = JSON.parse(JSON.stringify(p.keys)); bp.audio = rebuildAudioUsage(bp.audio, bp.keys); }
+  }
+  function propagateProfile(cfg, profile) {
+    if (!cfg.beltpacks) return 0; let n = 0;
+    for (const bp of cfg.beltpacks.list) if (bp.profile === profile.id && bp.ok) { applyProfileToBeltpack(cfg, bp, profile.id); n++; }
+    return n;
+  }
+  // "Deregister" : retire le beltpack ; les références de touches vers les beltpacks (par position) sont décalées.
+  function removeBeltpack(cfg, index) {
+    const B = cfg.beltpacks; const bp = B.list[index];
+    B.list.splice(index, 1);
+    removeRefs(cfg, (d) => d.type === DEST.BELTPACK && d.id === index);
+    const shift = (e) => {
+      if (!e.ok) return;
+      for (const k of e.keys) for (const d of k.dests) if (d.type === DEST.BELTPACK && d.id > index) d.id--;
+      for (const a of e.audio) if (a.type === DEST.BELTPACK && a.id > index) a.id--;
+    };
+    cfg.profiles.list.forEach(shift); B.list.forEach(shift);
+    return bp;
+  }
+  function setIoMulticast(cfg, dev, ipStr) {
+    const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ipStr.trim());
+    if (!m || m.slice(1).some((x) => +x > 255) || +m[1] < 224 || +m[1] > 239) throw new Error('Adresse multicast invalide (224.0.0.0 – 239.255.255.255)');
+    const e = cfg.io.list.find((x) => x.id === dev);
+    for (let i = 0; i < 4; i++) { e.stream1[i] = +m[i + 1]; e.stream2[i] = +m[i + 1]; }
+  }
+
+  // ----- NSA
+  function channelTypeForMode(mode) { return mode === 2 ? [DEST.FOURWIRE] : mode === 1 ? [DEST.INPUT, DEST.OUTPUT] : mode === 3 ? [DEST.INPUT] : mode === 4 ? [DEST.OUTPUT] : []; }
+  const DEFAULT_CH_SETTINGS = {
+    3: '070000ec000000000000' + '01e8fd0401900190' + '0001',
+    5: '030000ec000000000000' + '01e8fd0401900190' + '0001',
+    6: '050000ec000000000000' + '00fafd0101900000' + '0001',
+  };
+  function makeLink(cfg, dev, ch, mode, type) {
+    const inCh = type === DEST.OUTPUT ? 0xff : ch, outCh = type === DEST.INPUT ? 0xff : ch;
+    if (cfg.io6) return Uint8Array.of(dev, ch, inCh, outCh, inCh === 0xff ? 0 : 1, inCh, outCh === 0xff ? 0 : 1, outCh);
+    return Uint8Array.of(1, dev, ch, inCh, outCh);
+  }
+  function makePair(cfg, idx, mode) {
+    const inCh = mode === 0 || mode === 4 ? 0xff : idx, outCh = mode === 0 || mode === 3 ? 0xff : idx;
+    if (cfg.io6) return { idx, mode, inCh, outCh, x: Uint8Array.of(inCh === 0xff ? 0 : 1, inCh, outCh === 0xff ? 0 : 1, outCh) };
+    return { lead: 1, mode, inCh, outCh };
+  }
+  function addIoDevice(cfg, name) {
+    const io = cfg.io;
+    const id = nextFreeId(io.list, 'id', 1, 250);
+    const ip = Uint8Array.of(239, 124, 239, (100 + id) & 0xff);
+    const e = {
+      id, type: 1, name, description: '',
+      stream1: Uint8Array.of(...ip, 0xa0, 0x2d), stream2: Uint8Array.of(...ip, 0x9c, 0x45),
+      pairs: [], trigIn: [1, 1, 1], trigOut: [1, 1, 1], extra: Uint8Array.of(0, 0), hw: new Uint8Array(6), ts: nowTs(),
+    };
+    for (let i = 0; i < 6; i++) e.pairs.push(makePair(cfg, i, 0));
+    io.list.push(e);
+    // triggers par défaut "TI x/1..3" / "TO x/1..3"
+    for (const [type, pre] of [[7, 'TI'], [8, 'TO']]) for (let k = 0; k < 3; k++)
+      cfg.triggers.list.push({ type, dev: id, idx: k, ts: nowTs(), dev2: id, idx2: k, enabled: 1, name: pre + ' ' + id + '/' + (k + 1), force: 0 });
+    cfg.triggers.list.sort((a, b) => a.type - b.type || a.dev - b.dev || a.idx - b.idx);
+    return e;
+  }
+  function setPairMode(cfg, dev, idx, mode, name) {
+    const e = cfg.io.list.find((x) => x.id === dev);
+    const old = e.pairs[idx];
+    e.pairs[idx] = Object.assign(makePair(cfg, idx, mode), cfg.io6 ? { idx: old.idx } : {});
+    const want = channelTypeForMode(mode);
+    const A = cfg.audio.list;
+    const existing = A.filter((c) => c.dev === dev && c.ch === idx);
+    // supprime les canaux qui ne correspondent plus
+    for (const c of existing) if (!want.includes(c.type)) {
+      A.splice(A.indexOf(c), 1);
+      removeRefs(cfg, (d) => d.type === c.type && d.id === ((dev << 8) | idx));
+    }
+    for (const t of want) {
+      let c = A.find((x) => x.dev === dev && x.ch === idx && x.type === t);
+      const base = name || ((t === DEST.FOURWIRE ? '4-Wire' : t === DEST.INPUT ? 'Input' : 'Output') + ' Cfg ' + dev + '/Ch ' + (idx + 1));
+      if (!c) {
+        c = { type: t, dev, ch: idx, ts: nowTs(), name: base, settings: fromHex(DEFAULT_CH_SETTINGS[t]) };
+        A.push(c);
+      }
+      c.link = makeLink(cfg, dev, idx, mode, t);
+    }
+    A.sort((a, b) => a.dev - b.dev || a.ch - b.ch || a.type - b.type);
+  }
+  function removeIoDevice(cfg, dev) {
+    cfg.io.list = cfg.io.list.filter((e) => e.id !== dev);
+    cfg.audio.list = cfg.audio.list.filter((c) => c.dev !== dev);
+    cfg.triggers.list = cfg.triggers.list.filter((t) => t.dev !== dev);
+    cfg.audio.tomb = cfg.audio.tomb.filter((t) => t.dev !== dev); cfg.audio.tomb.push({ dev, ts: nowTs() });
+    cfg.triggers.tomb = cfg.triggers.tomb.filter((t) => t.dev !== dev); cfg.triggers.tomb.push({ dev, ts: nowTs() });
+    removeRefs(cfg, (d) => d.type >= 3 && d.type <= 8 && (d.id >> 8) === dev);
+  }
+  function ipToStr(b) { return b[0] + '.' + b[1] + '.' + b[2] + '.' + b[3]; }
+
+  // ---------------------------------------------------------------- nouveau fichier depuis un modèle
+  async function newFromTemplate(templateBytes, netName) {
+    const cfg = await load(templateBytes);
+    cfg.network.name = netName;
+    cfg.originalRaw = new Uint8Array(0); // force la mise à jour des horodatages à l'enregistrement
+    return cfg;
+  }
+  // Fabrique un modèle vierge à partir d'un fichier existant (sans partylines, profils perso, beltpacks, NSA).
+  async function makeBlankTemplate(fileBytes, netName = 'NOUVEAU RESEAU') {
+    const cfg = await load(fileBytes);
+    cfg.network.name = netName;
+    cfg.partylines = { tomb: [], list: [] };
+    const def = cfg.profiles.list.find((p) => p.id === 0) || cfg.profiles.list[0];
+    def.name = 'Default Profile'; def.keys = emptyKeys(cfg.v11); def.audio = []; def.ts = 0;
+    cfg.profiles = { tomb: [], list: [def] };
+    cfg.beltpacks = { list: [], tomb: [] };
+    cfg.io = { list: [] }; cfg.audio = { tomb: [], list: [] }; cfg.triggers = { tomb: [], list: [] };
+    return save(cfg);
+  }
+
+  const api = {
+    crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, load, save, newFromTemplate, makeBlankTemplate,
+    KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
+    funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
+    propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
+    emptyKeys, nextFreeId, hex, fromHex, ipToStr, eq, nowTs,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.BolCore = api;
+})(typeof window !== 'undefined' ? window : globalThis);
