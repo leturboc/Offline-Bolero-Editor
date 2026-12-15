@@ -5,155 +5,192 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bolero Offline Editor</title>
 <style>
-/* Mise en page calquée sur l'interface web Bolero (manuel 3.1, chap. 2.3) */
-:root{--hdr:#2c2e31;--bg:#35373a;--panel:#3d4043;--pbord:#6b6e72;--row:#45484b;--sel:#5d6670;--text:#e9e9e9;--mute:#a9adb2;
-  --dlg:#d2d2d2;--grp:#c3c3c3;--gbord:#8c8c8c;--field:#e2e2e2;--dtext:#222;--ok:#43b04a;--warn:#e7a33a;--err:#d9534f;--strip:#1c1d1f;--tuto:#26292c}
+/* Mise en page calquée sur l'interface web Bolero (manuel 3.1, chap. 2.3), finition épurée */
+:root{
+  --bg:#2b2e33;--hdr:#1f2226;--strip:#17191c;--panel:#33373d;--panel2:#3a3f46;--line:#454b53;--line2:#565d66;
+  --text:#eceef1;--mute:#9aa3ad;--acc:#3d8bfd;--acc2:#2f74db;--ok:#3fb950;--warn:#d9a23a;--err:#e5534b;
+  --d-bg:#f4f5f7;--d-card:#fff;--d-line:#dde1e6;--d-text:#1f2328;--d-mute:#5b6470;--d-field:#fff;--d-fline:#cdd3da;
+  --r:8px;--tuto:#24272c;
+}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{font:13px/1.4 Roboto,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--text)}
+body{font:13px/1.45 Inter,Roboto,"Segoe UI",system-ui,-apple-system,Arial,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
 button,select,input,textarea{font:inherit;color:inherit}
 a{color:inherit}
-/* --- bandeau outil hors ligne (pas dans la page Riedel) --- */
-#strip{display:flex;align-items:center;gap:6px;padding:4px 14px;background:var(--strip);font-size:12px;color:var(--mute);flex-wrap:wrap}
-#strip b{color:var(--text);font-weight:500}
+svg{display:block}
+/* boutons génériques */
+.btn,#strip button,.dft button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);cursor:pointer;font-weight:500;font-size:12.5px;white-space:nowrap;transition:background .12s,border-color .12s}
+.btn:hover,#strip button:hover{background:#454b53;border-color:#6b737d}
+.btn svg,#strip button svg{width:15px;height:15px;fill:currentColor;opacity:.9}
+.btn.primary,#strip button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.primary:hover,#strip button.primary:hover{background:var(--acc2);border-color:var(--acc2)}
+.btn.ghost,#strip button.ghost{background:transparent;border-color:transparent;color:var(--mute)}
+.btn.ghost:hover,#strip button.ghost:hover{background:var(--panel2);color:var(--text)}
+#strip button.hi{background:#454b53;border-color:#6b737d;color:#fff}
+.btn:disabled,#strip button:disabled{opacity:.38;cursor:default;pointer-events:none}
+/* --- barre outil hors ligne --- */
+#strip{display:flex;align-items:center;gap:8px;padding:8px 20px;background:var(--strip);border-bottom:1px solid #000;flex-wrap:wrap}
+#strip .brand{font-weight:600;font-size:13px;letter-spacing:.01em}
+#strip .tag{font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+#strip .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
 #strip .sp{flex:1}
-#strip .dirty{color:var(--warn)}
-#sFile{max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#strip button{background:#2f3134;border:1px solid #4a4d51;border-radius:3px;padding:2px 10px;color:var(--text);cursor:pointer}
-#strip button:hover{border-color:#9a9ea3}
-#strip button.hi{background:#4a4f55}
-#strip button:disabled{opacity:.4;cursor:default}
+#sFile{max-width:24vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:12px}
+#sDirty:empty{display:none}
+#sDirty{font-size:11px;font-weight:600;color:#1b1400;background:var(--warn);border-radius:999px;padding:1px 9px}
 /* --- en-tête Riedel --- */
-header{display:flex;align-items:flex-start;background:var(--hdr);padding:10px 22px 8px;gap:28px;position:relative}
-.logo{display:flex;flex-direction:column;align-items:center;min-width:118px;user-select:none}
-.logo .l1{font-weight:700;font-size:20px;letter-spacing:.06em;color:#fff;line-height:22px}
-.logo .l2{border-top:1px solid #cfcfcf;margin-top:3px;padding-top:2px;font-size:11px;letter-spacing:.18em;color:#dcdcdc;width:100%;text-align:center}
-#menu{display:flex;gap:26px;flex-wrap:wrap;padding-top:4px}
-#menu a{color:#e3e3e3;text-decoration:none;font-size:13px;cursor:pointer;padding-bottom:2px}
-#menu a.on{text-decoration:underline;text-underline-offset:4px}
-#menu a.off{color:#77797c;cursor:default}
-#gear{margin-left:auto;background:none;border:none;color:#e9e9e9;cursor:pointer;padding:2px;width:26px;height:26px}
-#gear svg{width:20px;height:20px;fill:currentColor}
+header{display:flex;align-items:center;background:var(--hdr);padding:0 24px;gap:34px;height:60px;border-bottom:1px solid #000}
+.logo{display:flex;flex-direction:column;align-items:center;user-select:none}
+.logo .l1{font-weight:700;font-size:18px;letter-spacing:.14em;color:#fff;line-height:20px}
+.logo .l2{border-top:1px solid #8a9099;margin-top:3px;padding-top:2px;font-size:9.5px;letter-spacing:.32em;color:#b9c0c8;width:100%;text-align:center}
+#menu{display:flex;gap:4px;height:100%;align-items:stretch;flex-wrap:wrap}
+#menu a{display:flex;align-items:center;padding:0 12px;color:#c3c9d0;text-decoration:none;font-size:13px;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .12s}
+#menu a:hover{color:#fff}
+#menu a.on{color:#fff;border-bottom-color:var(--acc)}
+#menu a.off{color:#5f666e;cursor:default}
+#gear{margin-left:auto;background:none;border:none;color:#c3c9d0;cursor:pointer;width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+#gear:hover{background:var(--panel2);color:#fff}
+#gear svg{width:19px;height:19px;fill:currentColor}
 /* --- menus déroulants (roue et bouton +) --- */
-.pop{position:absolute;z-index:40;background:#e6e6e6;color:#222;border:1px solid #9a9a9a;border-radius:3px;box-shadow:0 4px 14px rgba(0,0,0,.45);padding:4px 0;min-width:240px;font-size:12.5px}
-.pop div{padding:5px 14px;cursor:pointer;white-space:nowrap}
-.pop div:hover{background:#cfd6dd}
-.pop div.dis{color:#9a9a9a;cursor:default;background:none}
-.pop hr{border:none;border-top:1px solid #b9b9b9;margin:4px 0}
+.pop{position:absolute;z-index:40;background:#fff;color:var(--d-text);border:1px solid var(--d-line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.35);padding:6px;min-width:260px;font-size:13px}
+.pop div{padding:7px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.pop div:hover{background:#eef3fb}
+.pop div.dis{color:#9aa1a9;cursor:default;background:none}
+.pop div.dis:after{content:"sur place";font-size:10.5px;color:#9aa1a9;border:1px solid #dfe3e8;border-radius:999px;padding:0 7px}
+.pop hr{border:none;border-top:1px solid var(--d-line);margin:5px 4px}
 /* --- contenu --- */
 main{display:flex;align-items:flex-start}
-#page{flex:1;min-width:0;padding:22px 26px 30px}
-.panel{position:relative;background:var(--panel);border:2px solid var(--pbord);border-radius:4px;padding:10px 14px 8px;margin:0 0 26px}
-.panel .ptop{display:flex;align-items:center;gap:16px;min-height:24px;margin:0 46px 6px 0;flex-wrap:wrap}
-.panel .ptop .title{font-size:12.5px}
+#page{flex:1;min-width:0;padding:26px 30px 40px;max-width:1500px}
+.panel{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 18px 10px;margin:0 0 26px;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.panel .ptop{display:flex;align-items:center;gap:18px;min-height:30px;margin:0 30px 10px 0;flex-wrap:wrap}
+.panel .ptop .title{font-size:13.5px;font-weight:600}
 .panel .ptop .sp{flex:1}
-.ptop .lab{display:flex;align-items:center;gap:6px;font-size:12px}
-.panel .sub2{font-size:12.5px;margin:-2px 0 6px}
-.plus{position:absolute;top:-14px;right:-14px;width:30px;height:30px;border-radius:50%;background:#e9e9e9;color:#333;border:2px solid #5c5f63;font-size:20px;line-height:24px;text-align:center;cursor:pointer;padding:0;box-shadow:0 1px 4px rgba(0,0,0,.5)}
-.plus:hover{background:#fff}
-.selall{background:none;border:none;color:var(--text);cursor:pointer;font-size:12px;padding:0}
-.qm{display:inline-flex;width:16px;height:16px;border-radius:50%;background:#e9e9e9;color:#333;font-weight:700;font-size:11px;align-items:center;justify-content:center;cursor:pointer;border:none;padding:0}
-.search{display:flex;align-items:center;gap:6px;border:1px solid #8b8e92;border-radius:3px;padding:3px 8px;margin:2px 0 8px;background:#3a3d40}
-.search input{background:none;border:none;outline:none;flex:1;color:var(--text);font-weight:500}
-.search svg{width:13px;height:13px;fill:#ddd}
+.ptop .lab{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}
+.panel .sub2{font-size:12.5px;color:var(--mute);margin:-4px 0 10px}
+.plus{position:absolute;top:-15px;right:-15px;width:32px;height:32px;border-radius:50%;background:var(--acc);color:#fff;border:3px solid var(--bg);font-size:0;cursor:pointer;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;transition:background .12s,transform .12s}
+.plus:before{content:"";width:12px;height:12px;background:linear-gradient(#fff,#fff) center/12px 2px no-repeat,linear-gradient(#fff,#fff) center/2px 12px no-repeat}
+.plus:hover{background:var(--acc2);transform:scale(1.06)}
+.selall{background:none;border:1px solid var(--line2);border-radius:6px;color:var(--text);cursor:pointer;font-size:12px;height:26px;padding:0 10px}
+.selall:hover{background:var(--panel2)}
+.qm{display:inline-flex;width:20px;height:20px;border-radius:50%;background:transparent;color:var(--mute);font-weight:700;font-size:11px;align-items:center;justify-content:center;cursor:pointer;border:1px solid var(--line2);padding:0}
+.qm:hover{color:#fff;border-color:#8a929b}
+.search{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:6px;padding:0 10px;height:34px;margin:0 0 10px;background:#2c3035}
+.search:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px rgba(61,139,253,.2)}
+.search input{background:none;border:none;outline:none;flex:1;color:var(--text)}
+.search input::placeholder{color:#7d868f}
+.search svg{width:15px;height:15px;fill:#8a929b}
 table.rt{width:100%;border-collapse:collapse}
-table.rt th{font-weight:700;font-size:12px;color:#f0f0f0;padding:7px 8px;text-align:center;white-space:nowrap}
-table.rt td{padding:7px 8px;text-align:center;font-size:12.5px;border-top:1px solid #4b4e52}
+table.rt th{font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding:8px 10px;text-align:center;white-space:nowrap;border-bottom:1px solid var(--line)}
+table.rt td{padding:0 10px;height:42px;text-align:center;font-size:13px;border-bottom:1px solid #3d4248}
+table.rt tbody tr:last-child td{border-bottom:none}
 table.rt tbody tr{cursor:pointer}
-table.rt tbody tr:hover td{background:var(--row)}
-table.rt tbody tr.sel td{background:var(--sel)}
+table.rt tbody tr:hover td{background:#3a3f45}
+table.rt tbody tr.sel td{background:rgba(61,139,253,.16)}
+table.rt tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 table.rt td.l,table.rt th.l{text-align:left}
-table.rt td.empty{color:var(--mute);font-style:italic;cursor:default;text-align:center;padding:14px}
-table.rt input[type=text],table.rt input[type=number],table.rt select{background:#2f3235;border:1px solid #6b6e72;color:var(--text);border-radius:2px;padding:2px 5px;max-width:100%}
-.ib{background:none;border:none;cursor:pointer;padding:2px;color:#f2f2f2;vertical-align:middle}
-.ib svg{width:15px;height:15px;fill:currentColor}
-.ib:disabled{opacity:.3;cursor:default}
-.foot{text-align:right;font-size:11.5px;color:#dcdcdc;padding:6px 2px 0;line-height:1.5}
-.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#8a8d91;vertical-align:middle}
+table.rt td.empty{color:var(--mute);cursor:default;text-align:center;padding:26px 10px;height:auto;font-size:12.5px}
+table.rt input[type=text],table.rt input[type=number],table.rt select{background:#2a2e33;border:1px solid var(--line2);color:var(--text);border-radius:6px;height:28px;padding:0 8px;max-width:100%;outline:none}
+table.rt input:focus,table.rt select:focus{border-color:var(--acc)}
+.ib{background:none;border:none;cursor:pointer;width:30px;height:30px;border-radius:6px;color:#b9c0c8;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+.ib:hover{background:#4a5058;color:#fff}
+.ib svg{width:16px;height:16px;fill:currentColor}
+.ib:disabled{opacity:.25;cursor:default;background:none}
+.foot{text-align:right;font-size:11.5px;color:var(--mute);padding:8px 2px 2px;line-height:1.6}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#6b737c;vertical-align:middle;box-shadow:0 0 0 3px rgba(107,115,124,.18)}
 .dot.g{background:var(--ok)}
-.ck{color:#f2f2f2;font-size:15px}
-/* interrupteur style Riedel */
-.sw{display:inline-flex;width:38px;height:15px;border:1px solid #1a1a1a;cursor:pointer;vertical-align:middle;flex:none}
+.ck{font-size:14px}
+.ck.y{color:var(--ok)}.ck.n{color:#7d868f}
+/* interrupteur */
+.sw{position:relative;display:inline-block;width:34px;height:18px;cursor:pointer;vertical-align:middle;flex:none}
 .sw input{display:none}
-.sw i{flex:1;background:#3a3a3a}
-.sw b{flex:1;background:#111}
-.sw input:checked~i{background:#f0f0f0}
-.sw input:checked~i:after{content:"ON";display:block;font:700 8px/13px Arial;color:#333;text-align:center;font-style:normal}
-.sw input:disabled~i,.sw input:disabled~b{opacity:.45}
-.notice{background:#4b4430;border:1px solid #87764a;color:#f2e2b6;border-radius:3px;padding:7px 12px;margin:0 0 18px;font-size:12.5px}
-.notice.inf{background:#33424d;border-color:#5d7b8f;color:#d5e7f3}
-.notice button{margin-left:8px;background:#f2e2b6;color:#333;border:none;border-radius:2px;padding:1px 8px;cursor:pointer;font-size:12px}
-/* --- dialogues d'édition (fond gris clair, cadres, Cancel / Apply / Apply & Close) --- */
-dialog{background:var(--dlg);color:var(--dtext);border:1px solid #7a7a7a;border-radius:2px;padding:0;width:min(1000px,96vw);max-height:94vh}
-dialog::backdrop{background:rgba(0,0,0,.55)}
-.dhd{position:relative;padding:14px 16px 4px;text-align:center}
-.dhd .t{font-weight:700;font-size:15px}
-.dhd .t2{font-size:13px;margin-top:2px}
-.dhd select{margin-left:14px;min-width:250px;background:var(--field);border:none;border-bottom:1px solid #aaa;padding:4px 8px;font-size:13.5px}
-.dhd .qm{position:absolute;right:14px;top:14px;background:#222;color:#fff}
-.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px 6px;padding:10px 16px 6px;text-align:center;font-size:12.5px}
-.tabs a{cursor:pointer;color:#222;text-decoration:none}
-.tabs a.on{text-decoration:underline;text-underline-offset:4px}
-.tabs a.ro{color:#666}
-.dbody{padding:6px 14px 6px;overflow:auto;max-height:calc(94vh - 190px)}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
-.grp{background:var(--grp);border:2px solid var(--gbord);border-radius:4px;padding:6px 10px 10px;margin:0 0 10px}
-.grp h5{margin:0 0 6px;font-size:13px;font-weight:700;color:#111}
-.fr{display:grid;grid-template-columns:44% 1fr;gap:6px 10px;align-items:center;margin:4px 0;font-size:12.5px}
-.fr>label{text-align:right;color:#222}
-.fr input[type=text],.fr input[type=number],.fr select,.fr textarea{background:var(--field);border:none;border-bottom:1px solid #a9a9a9;padding:3px 7px;color:#222;width:100%;max-width:240px}
-.fr textarea{max-width:none;min-height:60px}
-.fr .ro{color:#555}
-.fr .hint{color:#666;font-size:11.5px}
-.dbody p.note{font-size:12px;color:#444;margin:4px 2px 10px}
-.dbody .keep{padding:26px 18px;text-align:center;color:#444;font-size:13px}
-.addset{cursor:pointer;user-select:none;font-size:12.5px;margin:4px 0 0}
+.sw b{position:absolute;inset:0;border-radius:9px;background:#555c65;transition:background .15s}
+.sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;z-index:1;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw input:checked~b{background:var(--acc)}
+.sw input:checked~i{transform:translateX(16px)}
+.sw input:disabled~b,.sw input:disabled~i{opacity:.4;cursor:default}
+dialog .sw b{background:#c4cad1}
+.notice{display:flex;gap:12px;align-items:flex-start;background:rgba(217,162,58,.12);border:1px solid rgba(217,162,58,.45);color:#f0d9a6;border-radius:var(--r);padding:10px 14px;margin:0 0 20px;font-size:12.5px}
+.notice.inf{background:rgba(61,139,253,.1);border-color:rgba(61,139,253,.4);color:#c9ddfb}
+.notice button{margin-top:6px;background:transparent;color:inherit;border:1px solid currentColor;border-radius:6px;height:26px;padding:0 10px;cursor:pointer;font-size:12px}
+/* --- fenêtres d'édition --- */
+dialog{background:var(--d-bg);color:var(--d-text);border:none;border-radius:12px;padding:0;width:min(1020px,96vw);max-height:94vh;box-shadow:0 24px 60px rgba(0,0,0,.5);overflow:hidden}
+dialog::backdrop{background:rgba(10,12,15,.6);backdrop-filter:blur(2px)}
+.dhd{position:relative;padding:18px 56px 6px;text-align:center;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.dhd .t{font-weight:600;font-size:16px}
+.dhd select{min-width:260px;background:var(--d-field);border:1px solid var(--d-fline);border-radius:6px;height:34px;padding:0 10px;font-size:13.5px;color:var(--d-text)}
+.dhd .qm{position:absolute;right:18px;top:20px;color:var(--d-mute);border-color:var(--d-fline)}
+.dhd .qm:hover{color:var(--d-text);border-color:#9aa3ad}
+.tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 4px;padding:10px 20px 0;border-bottom:1px solid var(--d-line)}
+.tabs a{cursor:pointer;color:var(--d-mute);text-decoration:none;padding:7px 10px;font-size:12.5px;font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a:hover{color:var(--d-text)}
+.tabs a.on{color:var(--acc2);border-bottom-color:var(--acc)}
+.tabs a.ro{color:#a2a9b1}
+.tabs a.ro.on{color:#6b737c;border-bottom-color:#a2a9b1}
+.dbody{padding:16px 20px 8px;overflow:auto;max-height:calc(94vh - 200px)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.grp{background:var(--d-card);border:1px solid var(--d-line);border-radius:10px;padding:12px 16px 12px;margin:0 0 14px}
+.grp h5{margin:0 0 8px;font-size:11px;font-weight:700;color:var(--d-mute);text-transform:uppercase;letter-spacing:.07em}
+.grp b{font-weight:600}
+.fr{display:grid;grid-template-columns:40% 1fr;gap:6px 14px;align-items:center;margin:6px 0;font-size:13px}
+.fr>label{text-align:right;color:var(--d-mute)}
+.fr input[type=text],.fr input[type=number],.fr select,.fr textarea{background:var(--d-field);border:1px solid var(--d-fline);border-radius:6px;height:32px;padding:0 10px;color:var(--d-text);width:100%;max-width:280px;outline:none;transition:border-color .12s,box-shadow .12s}
+.fr textarea{max-width:none;min-height:70px;height:auto;padding:8px 10px;resize:vertical}
+.fr input:focus,.fr select:focus,.fr textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(61,139,253,.18)}
+.fr .ro{color:#7b848e}
+.dbody p.note{font-size:12px;color:var(--d-mute);margin:2px 2px 12px;line-height:1.5}
+.dbody .keep{margin:20px auto;max-width:520px;padding:26px 22px;text-align:center;color:var(--d-mute);font-size:13px;background:var(--d-card);border:1px dashed var(--d-fline);border-radius:10px}
+.addset{display:inline-block;cursor:pointer;user-select:none;font-size:12px;font-weight:500;color:var(--acc2);margin:6px 0 0}
 .addset:after{content:" ▸"}
 .addset.open:after{content:" ▾"}
-.dft{display:flex;justify-content:center;gap:8px;padding:10px 16px 14px}
-.dft button{border:none;border-radius:2px;padding:5px 14px;cursor:pointer;font-size:12.5px}
-.dft .cancel{background:#3b3b3b;color:#fff}
-.dft .apply{background:#8f9396;color:#fff}
-.dft .apply:not(:disabled){background:#5d6166}
-.dft button:disabled{opacity:.55;cursor:default}
-table.dt{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--grp)}
-table.dt th,table.dt td{padding:5px 8px;border-bottom:1px solid #a9a9a9;text-align:left}
-table.dt th{font-weight:700}
+.dft{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--d-line);background:#eceef1}
+.dft button{background:#fff;color:var(--d-text);border-color:var(--d-fline)}
+.dft button:hover{background:#f3f5f8;border-color:#aeb6bf}
+.dft .ap2,.dft .ok{background:var(--acc);border-color:var(--acc);color:#fff}
+.dft .ap2:hover,.dft .ok:hover{background:var(--acc2);border-color:var(--acc2)}
+.dft button:disabled{opacity:.45;cursor:default}
+table.dt{width:100%;border-collapse:collapse;font-size:12.5px}
+table.dt th,table.dt td{padding:7px 8px;border-bottom:1px solid var(--d-line);text-align:left}
+table.dt th{font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--d-mute)}
 /* --- tuto --- */
-#tuto{width:340px;flex:none;background:var(--tuto);border-left:1px solid #4a4d51;padding:14px 16px;overflow:auto;position:sticky;top:0;max-height:100vh;font-size:13px}
-#tuto h3{margin:0 0 8px;font-size:15px;color:#fff}
-#tuto h4{margin:14px 0 4px;font-size:13px;color:#8fd0ff}
-#tuto p,#tuto li{color:#d6dade}
-#tuto ol,#tuto ul{padding-left:18px}
-#tuto .x{float:right;background:none;border:none;color:#aaa;cursor:pointer;font-size:15px}
+#tuto{width:340px;flex:none;background:var(--tuto);border-left:1px solid #000;padding:20px 22px;overflow:auto;position:sticky;top:0;max-height:100vh;font-size:13px;line-height:1.55}
+#tuto h3{margin:0 0 10px;font-size:15px;color:#fff;font-weight:600}
+#tuto h4{margin:18px 0 6px;font-size:11px;color:#7fb0ff;text-transform:uppercase;letter-spacing:.07em}
+#tuto p,#tuto li{color:#c7cdd4}
+#tuto li{margin:0 0 4px}
+#tuto ol,#tuto ul{padding-left:18px;margin:6px 0}
+#tuto .x{float:right;background:none;border:none;color:#7d868f;cursor:pointer;font-size:15px;width:26px;height:26px;border-radius:6px}
+#tuto .x:hover{background:#353a40;color:#fff}
 body.notuto #tuto{display:none}
 /* --- pages propres à l'outil --- */
-.card{background:var(--panel);border:2px solid var(--pbord);border-radius:4px;padding:12px 16px;margin:0 0 18px}
-.card h3{margin:0 0 8px;font-size:14px}
-.steps li{margin:0 0 7px}
-.kbd{font-family:ui-monospace,monospace;background:#26282b;border:1px solid #5a5d61;border-radius:3px;padding:0 5px;font-size:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 20px;margin:0 0 18px}
+.card h3{margin:0 0 10px;font-size:14px;font-weight:600}
+.steps li{margin:0 0 8px;color:#d3d8de}
+.kbd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#24272b;border:1px solid var(--line2);border-radius:5px;padding:1px 6px;font-size:12px}
 .muted{color:var(--mute)}
-.welcome{max-width:760px;margin:20px auto}
-.welcome .choices{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
-.welcome .choice{background:var(--panel);border:2px solid var(--pbord);border-radius:4px;padding:16px;cursor:pointer}
-.welcome .choice:hover{border-color:#b9bdc2}
-.welcome .choice h3{margin:0 0 6px;font-size:15px}
-.welcome .choice p{margin:0;color:var(--mute)}
-#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#e6e6e6;color:#222;border-radius:3px;padding:8px 16px;display:none;z-index:60;box-shadow:0 3px 12px rgba(0,0,0,.5)}
-.mono{font-family:ui-monospace,monospace;font-size:12px}
-@media print{#strip,header,#tuto,.noprint,.plus{display:none!important}body{background:#fff;color:#000}.panel,.card{background:#fff;border-color:#999}table.rt th,table.rt td{color:#000;border-color:#bbb}table.rt input,table.rt select{color:#000;background:#fff;border:none}}
+.welcome{max-width:780px;margin:28px auto}
+.welcome .choices{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}
+.welcome .choice{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;cursor:pointer;transition:border-color .12s,transform .12s,background .12s}
+.welcome .choice:hover{border-color:var(--acc);background:#363b42;transform:translateY(-1px)}
+.welcome .choice h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.welcome .choice p{margin:0;color:var(--mute);line-height:1.55}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#fff;color:var(--d-text);border-radius:8px;padding:10px 18px;display:none;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.45);font-weight:500}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;letter-spacing:.02em}
+@media (max-width:1500px){#strip .tag{display:none}}
+@media (max-width:1250px){#strip button.ghost{font-size:0;gap:0;padding:0 8px}}
+@media print{#strip,header,#tuto,.noprint,.plus{display:none!important}body{background:#fff;color:#000}.panel,.card{background:#fff;border-color:#999;box-shadow:none}table.rt th,table.rt td{color:#000;border-color:#bbb}table.rt input,table.rt select{color:#000;background:#fff;border:none}}
 </style>
 </head>
 <body>
 <div id="strip">
-  <b>Bolero Offline Editor</b><span>· outil non officiel, hors ligne ·</span><span id="sFile"></span><span id="sDirty" class="dirty"></span>
+  <span class="brand">Bolero Offline Editor</span><span class="tag">non officiel · hors ligne</span><span class="sep"></span><span id="sFile"></span><span id="sDirty"></span>
   <span class="sp"></span>
-  <button id="btnNew">Nouveau</button>
-  <button id="btnOpen">Ouvrir .bol</button>
-  <button id="btnSave" disabled>Enregistrer .bol</button>
-  <button id="btnPlan" disabled>Plan d'appairage</button>
-  <button id="btnGuide" disabled>Après import</button>
-  <button id="btnTuto">Tuto</button>
+  <button id="btnNew" class="ghost" title="Nouveau Network Space"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 9h-2v3H8v2h3v3h2v-3h3v-2h-3v-3zm0-7.5L18.5 9H13V3.5z"/></svg>Nouveau</button>
+  <button id="btnOpen" class="ghost" title="Ouvrir un .bol"><svg viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 12H4V8h16v10z"/></svg>Ouvrir</button>
+  <button id="btnSave" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z"/></svg>Enregistrer .bol</button>
+  <span class="sep"></span>
+  <button id="btnPlan" class="ghost" disabled title="Plan d'appairage"><svg viewBox="0 0 24 24"><path d="M19 3h-4.18A3 3 0 0 0 12 1a3 3 0 0 0-2.82 2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm-2 14l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>Plan d'appairage</button>
+  <button id="btnGuide" class="ghost" disabled title="Après import"><svg viewBox="0 0 24 24"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z"/></svg>Après import</button>
+  <button id="btnTuto" class="ghost" title="Mode tuto"><svg viewBox="0 0 24 24"><path d="M11 18h2v-2h-2v2zm1-16a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm0-14a4 4 0 0 0-4 4h2a2 2 0 1 1 4 0c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4z"/></svg>Tuto</button>
   <input type="file" id="fileInput" accept=".bol" hidden>
 </div>
 <header>
@@ -902,7 +939,7 @@ function renderMenu() {
 }
 function renderStrip() {
   $('#sFile').textContent = cfg ? (fileName || 'nouvelle config, pas encore enregistrée') + ' — ' + (cfg.network?.name || '') : '';
-  $('#sDirty').textContent = cfg && dirty ? '● modifié, non enregistré' : '';
+  $('#sDirty').textContent = cfg && dirty ? 'Non enregistré' : '';
   $('#btnSave').disabled = $('#btnPlan').disabled = $('#btnGuide').disabled = !cfg;
   $('#btnPlan').classList.toggle('hi', tab === 'plan'); $('#btnGuide').classList.toggle('hi', tab === 'guide');
   $('#btnTuto').classList.toggle('hi', !document.body.classList.contains('notuto'));
@@ -977,7 +1014,7 @@ function copyDiag() {
 }
 function warnBanner() {
   if (!cfg || !cfg.warnings.length) return '';
-  return `<div class="notice">⚠ Une partie du fichier n'a pas pu être lue (probablement un firmware plus récent). Ces parties sont <b>réenregistrées telles quelles</b> et ne sont pas modifiables ici.<br><span style="font-size:11.5px">${cfg.warnings.map(esc).join('<br>')}</span><br><button id="diagBtn">Copier le diagnostic</button></div>`;
+  return `<div class="notice"><div>⚠ Une partie du fichier n'a pas pu être lue (probablement un firmware plus récent). Ces parties sont <b>réenregistrées telles quelles</b> et ne sont pas modifiables ici.<br><span style="font-size:11.5px">${cfg.warnings.map(esc).join('<br>')}</span><br><button id="diagBtn">Copier le diagnostic</button></div></div>`;
 }
 function unreadable(what) { return `<div class="panel"><div class="ptop"><span class="title">${what}</span></div><p style="margin:6px 0 10px">Cette partie du fichier n'a pas pu être lue : elle est conservée telle quelle à l'enregistrement, mais n'est pas modifiable dans l'outil.</p></div>`; }
 function bindBanner() { const b = $('#diagBtn'); if (b) b.onclick = copyDiag; }
@@ -1499,7 +1536,7 @@ PAGES.partylines = () => {
     <div class="panel" id="pPl"><button class="plus" title="Actions">+</button>
       ${topbar('')}
       <table class="rt"><thead><tr><th>Id</th><th>Name</th><th>Enabled</th><th>Edit</th></tr></thead><tbody>
-      ${P.map((p) => `<tr data-row="${p.id}"><td>${p.id}</td><td>${esc(p.name)}</td><td class="ck">${p.enabled ? '✓' : '✕'}</td><td><button class="ib" data-ed="${p.id}">${ICON.edit}</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Aucune Partyline. Clique sur + › Create Partyline.</td></tr>'}
+      ${P.map((p) => `<tr data-row="${p.id}"><td>${p.id}</td><td>${esc(p.name)}</td><td class="ck ${p.enabled ? 'y' : 'n'}">${p.enabled ? '✓' : '✕'}</td><td><button class="ib" data-ed="${p.id}">${ICON.edit}</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Aucune Partyline. Clique sur + › Create Partyline.</td></tr>'}
       </tbody></table>
       <div class="foot">Configured Partylines: ${P.length}</div></div>`;
   bindBanner(); bindRows('pl', $('#pPl'));
@@ -1637,7 +1674,7 @@ PAGES.plan = () => {
   $('#page').innerHTML = `
     <div class="panel"><div class="ptop"><span class="title"><b>Plan d'appairage</b> — ${esc(netName)}</span><span class="sp"></span><button class="qm" data-help>?</button></div>
       <p class="sub2 noprint">Qui reçoit quel beltpack : Name, ID et Profile à appliquer après l'enregistrement. Imprime-le pour le jour J. (Page propre à l'outil, pas dans la page web Riedel.)</p>
-      <div class="noprint" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px" id="plBar"><button id="plAdd">+ Ajouter une ligne</button><button id="plFill">Ajouter N lignes…</button><button id="plPrint">Imprimer</button><button id="plCsv">Exporter CSV</button><button id="plClear">Vider</button></div>
+      <div class="noprint toolbar" id="plBar"><button class="btn primary" id="plAdd">+ Ajouter une ligne</button><button class="btn" id="plFill">Ajouter N lignes…</button><span class="sp" style="flex:1"></span><button class="btn" id="plPrint">Imprimer</button><button class="btn" id="plCsv">Exporter CSV</button><button class="btn ghost" id="plClear">Vider</button></div>
       <table class="rt"><thead><tr><th>#</th><th class="l">Name (personne / poste)</th><th>ID</th><th>Profile</th><th>Serial</th><th class="l">Note</th><th class="noprint"></th><th>✓</th></tr></thead><tbody>
       ${plan.map((r, i) => `<tr><td>${i + 1}</td><td class="l"><input type="text" data-pr="${i}" data-f="name" value="${esc(r.name)}" maxlength="24" style="width:220px"></td>
         <td><input type="number" data-pr="${i}" data-f="uid" value="${r.uid ?? ''}" min="0" max="999" style="width:64px"></td>
@@ -1647,7 +1684,6 @@ PAGES.plan = () => {
         <td class="noprint"><button class="ib" data-prdel="${i}" title="Supprimer">✕</button></td><td>☐</td></tr>`).join('') || '<tr><td colspan="8" class="empty">Plan vide.</td></tr>'}
       </tbody></table>
       <p class="sub2 noprint" style="margin-top:8px">Le plan est gardé dans ce navigateur (pas dans le .bol). Exporte-le en CSV pour le partager.</p></div>`;
-  $$('#plBar button').forEach((b) => Object.assign(b.style, { background: '#e6e6e6', color: '#222', border: 'none', borderRadius: '2px', padding: '3px 10px', cursor: 'pointer' }));
   $('#plAdd').onclick = () => { const p = loadPlan(); const used = new Set(p.map((x) => +x.uid)); let n = 1; while (used.has(n)) n++; p.push({ name: '', uid: n, profile: '', serial: '', note: '' }); savePlan(p); render(); };
   $('#plFill').onclick = () => { const k = parseInt(prompt('Combien de beltpacks ?', '10')); if (!k) return; const p = loadPlan(); let n = 1; const used = new Set(p.map((x) => +x.uid)); for (let i = 0; i < k; i++) { while (used.has(n)) n++; used.add(n); p.push({ name: 'BP ' + n, uid: n, profile: '', serial: '', note: '' }); } savePlan(p); render(); };
   $('#plPrint').onclick = () => window.print();
