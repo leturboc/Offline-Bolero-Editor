@@ -444,11 +444,13 @@ body.notuto #tuto{display:none}
     for (const o of [12, 8, 4]) { const v = ((b[q - o] << 24) >>> 0) + (b[q - o + 1] << 16) + (b[q - o + 2] << 8) + b[q - o + 3]; if (!isTs(v)) return false; }
     return true;
   }
-  function looksLikeBpStart(b, q, slot, lenient) {
+  // L'en-tête d'un beltpack commence par son identifiant interne (u16) : croissant, mais pas forcément
+  // continu (0,1,2… dans un réseau neuf ; 6,7,8,10… après des suppressions). Les touches "Beltpack" y font référence.
+  function looksLikeBpStart(b, q, prevSlot, lenient) {
     if (!lenient && !bpTailBefore(b, q)) return false;
     try {
       const r = new Reader(b, q);
-      if (r.u16() !== slot) return false;
+      const slot = r.u16(); if (slot <= prevSlot || slot > prevSlot + 1000) return false;
       r.bytes(8); r.bytes(32); r.u16(); const name = r.str8(); r.u16(); readAudioUsage(r);
       return !/[\x00-\x1f]/.test(name) && (!lenient || name.length > 0);
     } catch (e) { return false; }
@@ -477,17 +479,18 @@ body.notuto #tuto{display:none}
     const list = [];
     for (let i = 0; i < n; i++) {
       const start = r.p;
+      const slot = (b[start] << 8) | b[start + 1];
       let end = -1;
       if (i === n - 1) end = tombStart;
-      else for (let q = start + 60; q < tombStart; q++) if (looksLikeBpStart(b, q, i + 1, lenient)) { end = q; break; }
+      else for (let q = start + 60; q < tombStart; q++) if (looksLikeBpStart(b, q, slot, lenient)) { end = q; break; }
       if (end < 0) throw new Error('Beltpacks : impossible de délimiter le beltpack n°' + (i + 1));
       const raw = b.slice(start, end);
-      const e = { raw };
+      const e = { raw, slot };
       const er = new Reader(b, start, end);
       er.u16(); e.dev = er.bytes(8); e.key = er.bytes(32); e.profile = er.u16(); e.name = er.str8(); e.uid = er.u16();
       try {
         e.audio = readAudioUsage(er); e.keys = readKeys(er, v11); e.rest = er.bytes(er.left);
-        if (!eq(writeBpEntry(e, i, v11), raw)) throw new Error('relecture différente');
+        if (!eq(writeBpEntry(e, v11), raw)) throw new Error('relecture différente');
         e.ok = true;
       } catch (err) { e.ok = false; e.err = String(err.message || err); e.tailRaw = b.slice(start + 2 + 8 + 32 + 2 + 1 + te.encode(e.name).length + 2, end); }
       list.push(e);
@@ -495,9 +498,9 @@ body.notuto #tuto{display:none}
     }
     return { list, tomb };
   }
-  function writeBpEntry(e, slot, v11) {
+  function writeBpEntry(e, v11) {
     const w = new Writer();
-    w.u16(slot); w.bytes(e.dev); w.bytes(e.key); w.u16(e.profile); w.str8(e.name); w.u16(e.uid);
+    w.u16(e.slot); w.bytes(e.dev); w.bytes(e.key); w.u16(e.profile); w.str8(e.name); w.u16(e.uid);
     if (e.ok === false) { w.bytes(e.tailRaw); return w.out(); }
     writeAudioUsage(w, e.audio); writeKeys(w, e.keys, v11); w.bytes(e.rest);
     return w.out();
@@ -505,7 +508,7 @@ body.notuto #tuto{display:none}
   function writeBeltpacks(d, v11) {
     const w = new Writer();
     w.u16(d.list.length);
-    d.list.forEach((e, i) => w.bytes(writeBpEntry(e, i, v11)));
+    d.list.forEach((e) => w.bytes(writeBpEntry(e, v11)));
     w.u16(d.tomb.length); for (const t of d.tomb) { w.u16(t.id); w.u32(t.ts); }
     return w.out();
   }
@@ -755,17 +758,12 @@ body.notuto #tuto{display:none}
     for (const bp of cfg.beltpacks.list) if (bp.profile === profile.id && bp.ok) { applyProfileToBeltpack(cfg, bp, profile.id); n++; }
     return n;
   }
-  // "Deregister" : retire le beltpack ; les références de touches vers les beltpacks (par position) sont décalées.
+  // "Deregister" : retire le beltpack ; les touches qui l'appelaient (par son identifiant interne) sont vidées.
   function removeBeltpack(cfg, index) {
     const B = cfg.beltpacks; const bp = B.list[index];
     B.list.splice(index, 1);
-    removeRefs(cfg, (d) => d.type === DEST.BELTPACK && d.id === index);
-    const shift = (e) => {
-      if (!e.ok) return;
-      for (const k of e.keys) for (const d of k.dests) if (d.type === DEST.BELTPACK && d.id > index) d.id--;
-      for (const a of e.audio) if (a.type === DEST.BELTPACK && a.id > index) a.id--;
-    };
-    cfg.profiles.list.forEach(shift); B.list.forEach(shift);
+    removeRefs(cfg, (d) => d.type === DEST.BELTPACK && d.id === bp.slot);
+    B.tomb = B.tomb.filter((t) => t.id !== bp.slot); B.tomb.push({ id: bp.slot, ts: nowTs() }); B.tomb.sort((a, b) => a.id - b.id);
     return bp;
   }
   function setIoMulticast(cfg, dev, ipStr) {
@@ -1110,7 +1108,7 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-help]'))
 function destOptions() {
   const o = [];
   L('partylines').forEach((p) => o.push({ type: 2, id: p.id, label: p.name, group: 'Partylines' }));
-  L('beltpacks').forEach((b, i) => o.push({ type: 1, id: i, label: `${b.name} (ID ${b.uid})`, group: 'Beltpacks' }));
+  L('beltpacks').forEach((b) => o.push({ type: 1, id: b.slot, label: `${b.name} (ID ${b.uid})`, group: 'Beltpacks' }));
   L('audio').forEach((c) => o.push({ type: c.type, id: (c.dev << 8) | c.ch, label: `${c.name}`, group: 'Audio Channels (' + C.DEST_LABEL[c.type] + ')' }));
   return o;
 }

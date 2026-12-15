@@ -405,7 +405,7 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-help]'))
 function destOptions() {
   const o = [];
   L('partylines').forEach((p) => o.push({ type: 2, id: p.id, label: p.name, group: 'Partylines' }));
-  L('beltpacks').forEach((b, i) => o.push({ type: 1, id: i, label: `${b.name} (ID ${b.uid})`, group: 'Beltpacks' }));
+  L('beltpacks').forEach((b) => o.push({ type: 1, id: b.slot, label: `${b.name} (ID ${b.uid})`, group: 'Beltpacks' }));
   L('audio').forEach((c) => o.push({ type: c.type, id: (c.dev << 8) | c.ch, label: `${c.name}`, group: 'Audio Channels (' + C.DEST_LABEL[c.type] + ')' }));
   return o;
 }

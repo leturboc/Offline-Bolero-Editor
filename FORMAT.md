@@ -31,7 +31,9 @@ Entiers en big-endian. Chaînes en UTF-8 précédées de leur longueur (`str8` =
 `str8 nom, u16 id, str8 nom des BP, u8, u8`, liste Audio Usage, 7 touches, réglages (bruts), `00 01 00 u32 ts`.
 
 ### Beltpack
-`u16 position, 8 octets id matériel, 32 octets clé d'appairage (propre au réseau), u16 profil, str8 nom, u16 User ID`, liste Audio Usage, 7 touches, réglages (bruts), puis `00 + u32 id antenne + 3 × u32 ts`.
+`u16 identifiant interne, 8 octets id matériel, 32 octets clé d'appairage (propre au réseau), u16 profil, str8 nom, u16 User ID`, liste Audio Usage, 7 touches, réglages (bruts), puis `00 + u32 id antenne + 3 × u32 ts`.
+
+L'identifiant interne est croissant mais pas forcément continu : 0, 1, 2… dans un réseau neuf, 6, 7, 8, 10… après des suppressions. Les identifiants supprimés (ou libres) figurent dans la liste de suppressions en fin de bloc. Les touches de type Beltpack et la liste Audio Usage y font référence.
 
 ### Liste Audio Usage
 `u16 n` × (`u8 type, u16 id, u16 0, varint flags, u8 1`), triée par type puis id. Bit 0 : utilisé par une touche ; bit 7 : écoute permanente (Talk - Always Listen) ; bit 2 : appel reçu d'un autre beltpack.
@@ -39,7 +41,7 @@ Entiers en big-endian. Chaînes en UTF-8 précédées de leur longueur (`str8` =
 ### Touche (Key 1–6, Reply)
 `u8 fonction, u8 mode (0 Momentary, 1 Latching, 2 Auto), u8, u8, u8 n` + n destinations.
 Une destination fait `u8 type` (format 3.1) ou `u16 type` (format récent), suivi de `u16 id` si le type ≠ 0.
-Types : 1 Beltpack (position), 2 Partyline, 3 4-Wire, 5 Input, 6 Output, 7 Trigger In, 8 Trigger Out. Pour l'audio et les triggers, `id = config NSA << 8 | canal`.
+Types : 1 Beltpack (identifiant interne), 2 Partyline, 3 4-Wire, 5 Input, 6 Output, 7 Trigger In, 8 Trigger Out. Pour l'audio et les triggers, `id = config NSA << 8 | canal`.
 Fonctions (3.1) : 0 None, 1 Talk, 2 Talk - Always Listen, 3 Talk & Listen, 4 Listen, 5 Monitor, 6 Monitor Select, 7 Notification/Beep Select, 8 Reply… Dans le format récent, une fonction est insérée avant Notification/Beep (qui passe à 8, et Reply à 9).
 
 ### IO Device (bloc 6)
