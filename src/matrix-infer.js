@@ -106,7 +106,9 @@
         if (lst.length && !Object.keys(force).length) return { kind: 'list', sheet: sh.name, h, hdr, body, lcol, meta, cols: lst, force };
         let marks = 0, other = 0;
         for (const b of body) for (const c of markCols) { const m = parseMark(b.row[c]); if (m === '?') other++; else if (m) marks++; }
-        if (markCols.length >= 1 && marks >= 2 && (marks >= (marks + other) * 0.6 || Object.keys(force).length)) return { kind: 'matrix', sheet: sh.name, h, hdr, body, lcol, meta, cols: markCols, force };
+        const rowSet = new Set(body.map((b) => K(parseName(b.row[lcol]).name)));
+        const square = markCols.filter((c) => rowSet.has(K(parseName(hdr[c]).name))).length >= 2;
+        if (markCols.length >= 1 && (marks >= 2 || (marks >= 1 && square)) && (marks >= (marks + other) * 0.6 || Object.keys(force).length)) return { kind: 'matrix', sheet: sh.name, h, hdr, body, lcol, meta, cols: markCols, force };
       }
       return null;
     };
@@ -188,7 +190,7 @@
       else e.role = 'ext';
     }
     // « X » : dans les deux sens si le tableau n'est rempli qu'à moitié (triangle), sinon de la ligne vers la colonne
-    const pp = cells.filter((x) => x.c && x.r.role === 'person' && x.c.role === 'person' && x.r !== x.c);
+    const pp = cells.filter((x) => x.c && x.mark === 'x' && x.r.role === 'person' && x.c.role === 'person' && x.r !== x.c);
     const seen = new Set(pp.map((x) => x.r.key + '>' + x.c.key));
     const full = pp.some((x) => seen.has(x.c.key + '>' + x.r.key));
     const xMode = opts.xMode === 'mutual' || opts.xMode === 'dir' ? opts.xMode : full ? 'dir' : 'mutual';
@@ -237,7 +239,7 @@
 
   // ---------------------------------------------------------------- regroupement des postes identiques (POURSUITE 1, 2, 3 -> POURSUITE x3)
   function mergePersons(G) {
-    const base = (n) => n.replace(/[\s\-_#.]*(\d+|[a-z])$/i, '').trim() || n;
+    const base = (n) => n.replace(/(?:[\s\-_#.]+(?:\d+|[a-z])|\d+)$/i, '').trim() || n; // « CAM 2 », « CAM2 », « SON B » -> famille ; « LX » reste « LX »
     const sig = (p, family) => {
       const f = (k) => (family.has(k) ? '@' : k);
       const out = [...G.talk.get(p.key)].map(f).sort().join(',');

@@ -221,7 +221,7 @@
     // fusion des morceaux d'un même mot / d'une même cellule
     const its = []; let cut = false;
     for (const it of items) { if (it.gap) { cut = true; continue; } const p = its[its.length - 1]; const h = Math.max(it.h, 1);
-      if (p && !cut && Math.abs(p.y - it.y) < h * 0.35 && it.x - p.x1 < h * 0.45 && it.x - p.x1 > -h * 0.5) { p.text += (it.x - p.x1 > h * 0.12 && !/\s$/.test(p.text) && !it.blank ? ' ' : '') + it.text; p.x1 = Math.max(p.x1, it.x1); }
+      if (p && !cut && Math.abs(p.y - it.y) < h * 0.35 && it.x - p.x1 < h * 0.08 && it.x - p.x1 > -h * 0.5) { p.text += (it.x - p.x1 > h * 0.12 && !/\s$/.test(p.text) && !it.blank ? ' ' : '') + it.text; p.x1 = Math.max(p.x1, it.x1); }
       else its.push(Object.assign({}, it)); cut = false; }
     const words = its.filter((i) => i.text.trim()).map((i) => Object.assign(i, { text: i.text.replace(/\s+/g, ' ').trim() }));
     if (!words.length) return [];
@@ -234,6 +234,18 @@
     const bands = [];
     for (const [a, b] of iv) { const l = bands[bands.length - 1]; if (l && a <= l[1] + 0.5) l[1] = Math.max(l[1], b); else bands.push([a, b]); }
     if (!bands.length) return lines.map((l) => [l.items.map((w) => w.text).join(' ')]);
+    // deux bandes voisines jamais occupées sur la même ligne = une seule colonne (en-tête centré, chiffres alignés à droite…)
+    const hAvg = words.reduce((x, w) => x + w.h, 0) / words.length;
+    const bandOf = (w, B) => { const c = (w.x + w.x1) / 2; let best = 0, bd = Infinity; B.forEach(([a, b], i) => { const d = c < a ? a - c : c > b ? c - b : 0; if (d < bd) { bd = d; best = i; } }); return best; };
+    for (let changed = true; changed;) {
+      changed = false;
+      const occ = lines.map((l) => new Set(l.items.map((w) => bandOf(w, bands))));
+      for (let i = 0; i + 1 < bands.length; i++) {
+        if (bands[i + 1][0] - bands[i][1] > hAvg * 1.5) continue;
+        if (occ.some((o) => o.has(i) && o.has(i + 1))) continue;
+        bands.splice(i, 2, [bands[i][0], bands[i + 1][1]]); changed = true; break;
+      }
+    }
     const col = (w) => { const c = (w.x + w.x1) / 2; let best = 0, bd = Infinity; bands.forEach(([a, b], i) => { const d = c < a ? a - c : c > b ? c - b : 0; if (d < bd) { bd = d; best = i; } }); return best; };
     const rows = []; let prevY = null, prevH = 0;
     for (const l of lines) {
@@ -246,6 +258,8 @@
   }
 
   async function read(u8) {
+    if (/\/Encrypt\s/.test(latin1(u8, Math.max(0, u8.length - 65536))) || /\/Encrypt\s+\d+\s+\d+\s+R/.test(latin1(u8, 0, Math.min(u8.length, 4096))))
+      throw new Error('PDF protégé (chiffré) : son texte n\'est pas lisible ici. Ouvre-le et « imprime-le en PDF », ou demande le fichier tableur d\'origine.');
     const objs = await loadObjects(u8);
     // pages dans l'ordre de l'arbre
     const pages = [];
@@ -269,6 +283,16 @@
       await runContent(objs, data, res, [1, 0, 0, 1, 0, 0], items);
       const rows = toRows(items);
       if (rows.length) sheets.push({ name: 'PDF p' + (i + 1), rows });
+    }
+    // tableau trop large imprimé sur plusieurs pages : la page suivante porte la suite des colonnes, mêmes lignes
+    const full = (rows) => rows.filter((r) => r.some(Boolean));
+    const looksLikeLabels = (rows) => rows.slice(1).filter((r) => /[a-z]{3}/i.test(r[0] || '') && !/^(tal|tl|listen|talk|mon|x|oui)$/i.test((r[0] || '').trim())).length >= (rows.length - 1) * 0.6;
+    for (let i = sheets.length - 1; i > 0; i--) {
+      const A = full(sheets[i - 1].rows), B = full(sheets[i].rows);
+      if (A.length >= 2 && A.length === B.length && !looksLikeLabels(B) && looksLikeLabels(A)) {
+        sheets[i - 1] = { name: sheets[i - 1].name + '+' + (i + 1), rows: A.map((r, k) => r.concat(B[k])) };
+        sheets.splice(i, 1);
+      }
     }
     if (!sheets.length) throw new Error('Aucun texte dans ce PDF (document scanné ?). Demande le fichier tableur d\'origine, ou recopie la matrice dans le modèle.');
     return sheets;

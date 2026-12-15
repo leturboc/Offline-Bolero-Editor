@@ -1646,7 +1646,9 @@ table.rt.keys td{font-size:12px}
         if (lst.length && !Object.keys(force).length) return { kind: 'list', sheet: sh.name, h, hdr, body, lcol, meta, cols: lst, force };
         let marks = 0, other = 0;
         for (const b of body) for (const c of markCols) { const m = parseMark(b.row[c]); if (m === '?') other++; else if (m) marks++; }
-        if (markCols.length >= 1 && marks >= 2 && (marks >= (marks + other) * 0.6 || Object.keys(force).length)) return { kind: 'matrix', sheet: sh.name, h, hdr, body, lcol, meta, cols: markCols, force };
+        const rowSet = new Set(body.map((b) => K(parseName(b.row[lcol]).name)));
+        const square = markCols.filter((c) => rowSet.has(K(parseName(hdr[c]).name))).length >= 2;
+        if (markCols.length >= 1 && (marks >= 2 || (marks >= 1 && square)) && (marks >= (marks + other) * 0.6 || Object.keys(force).length)) return { kind: 'matrix', sheet: sh.name, h, hdr, body, lcol, meta, cols: markCols, force };
       }
       return null;
     };
@@ -1728,7 +1730,7 @@ table.rt.keys td{font-size:12px}
       else e.role = 'ext';
     }
     // « X » : dans les deux sens si le tableau n'est rempli qu'à moitié (triangle), sinon de la ligne vers la colonne
-    const pp = cells.filter((x) => x.c && x.r.role === 'person' && x.c.role === 'person' && x.r !== x.c);
+    const pp = cells.filter((x) => x.c && x.mark === 'x' && x.r.role === 'person' && x.c.role === 'person' && x.r !== x.c);
     const seen = new Set(pp.map((x) => x.r.key + '>' + x.c.key));
     const full = pp.some((x) => seen.has(x.c.key + '>' + x.r.key));
     const xMode = opts.xMode === 'mutual' || opts.xMode === 'dir' ? opts.xMode : full ? 'dir' : 'mutual';
@@ -1777,7 +1779,7 @@ table.rt.keys td{font-size:12px}
 
   // ---------------------------------------------------------------- regroupement des postes identiques (POURSUITE 1, 2, 3 -> POURSUITE x3)
   function mergePersons(G) {
-    const base = (n) => n.replace(/[\s\-_#.]*(\d+|[a-z])$/i, '').trim() || n;
+    const base = (n) => n.replace(/(?:[\s\-_#.]+(?:\d+|[a-z])|\d+)$/i, '').trim() || n; // « CAM 2 », « CAM2 », « SON B » -> famille ; « LX » reste « LX »
     const sig = (p, family) => {
       const f = (k) => (family.has(k) ? '@' : k);
       const out = [...G.talk.get(p.key)].map(f).sort().join(',');
@@ -2275,7 +2277,7 @@ table.rt.keys td{font-size:12px}
     // fusion des morceaux d'un même mot / d'une même cellule
     const its = []; let cut = false;
     for (const it of items) { if (it.gap) { cut = true; continue; } const p = its[its.length - 1]; const h = Math.max(it.h, 1);
-      if (p && !cut && Math.abs(p.y - it.y) < h * 0.35 && it.x - p.x1 < h * 0.45 && it.x - p.x1 > -h * 0.5) { p.text += (it.x - p.x1 > h * 0.12 && !/\s$/.test(p.text) && !it.blank ? ' ' : '') + it.text; p.x1 = Math.max(p.x1, it.x1); }
+      if (p && !cut && Math.abs(p.y - it.y) < h * 0.35 && it.x - p.x1 < h * 0.08 && it.x - p.x1 > -h * 0.5) { p.text += (it.x - p.x1 > h * 0.12 && !/\s$/.test(p.text) && !it.blank ? ' ' : '') + it.text; p.x1 = Math.max(p.x1, it.x1); }
       else its.push(Object.assign({}, it)); cut = false; }
     const words = its.filter((i) => i.text.trim()).map((i) => Object.assign(i, { text: i.text.replace(/\s+/g, ' ').trim() }));
     if (!words.length) return [];
@@ -2288,6 +2290,18 @@ table.rt.keys td{font-size:12px}
     const bands = [];
     for (const [a, b] of iv) { const l = bands[bands.length - 1]; if (l && a <= l[1] + 0.5) l[1] = Math.max(l[1], b); else bands.push([a, b]); }
     if (!bands.length) return lines.map((l) => [l.items.map((w) => w.text).join(' ')]);
+    // deux bandes voisines jamais occupées sur la même ligne = une seule colonne (en-tête centré, chiffres alignés à droite…)
+    const hAvg = words.reduce((x, w) => x + w.h, 0) / words.length;
+    const bandOf = (w, B) => { const c = (w.x + w.x1) / 2; let best = 0, bd = Infinity; B.forEach(([a, b], i) => { const d = c < a ? a - c : c > b ? c - b : 0; if (d < bd) { bd = d; best = i; } }); return best; };
+    for (let changed = true; changed;) {
+      changed = false;
+      const occ = lines.map((l) => new Set(l.items.map((w) => bandOf(w, bands))));
+      for (let i = 0; i + 1 < bands.length; i++) {
+        if (bands[i + 1][0] - bands[i][1] > hAvg * 1.5) continue;
+        if (occ.some((o) => o.has(i) && o.has(i + 1))) continue;
+        bands.splice(i, 2, [bands[i][0], bands[i + 1][1]]); changed = true; break;
+      }
+    }
     const col = (w) => { const c = (w.x + w.x1) / 2; let best = 0, bd = Infinity; bands.forEach(([a, b], i) => { const d = c < a ? a - c : c > b ? c - b : 0; if (d < bd) { bd = d; best = i; } }); return best; };
     const rows = []; let prevY = null, prevH = 0;
     for (const l of lines) {
@@ -2300,6 +2314,8 @@ table.rt.keys td{font-size:12px}
   }
 
   async function read(u8) {
+    if (/\/Encrypt\s/.test(latin1(u8, Math.max(0, u8.length - 65536))) || /\/Encrypt\s+\d+\s+\d+\s+R/.test(latin1(u8, 0, Math.min(u8.length, 4096))))
+      throw new Error('PDF protégé (chiffré) : son texte n\'est pas lisible ici. Ouvre-le et « imprime-le en PDF », ou demande le fichier tableur d\'origine.');
     const objs = await loadObjects(u8);
     // pages dans l'ordre de l'arbre
     const pages = [];
@@ -2323,6 +2339,16 @@ table.rt.keys td{font-size:12px}
       await runContent(objs, data, res, [1, 0, 0, 1, 0, 0], items);
       const rows = toRows(items);
       if (rows.length) sheets.push({ name: 'PDF p' + (i + 1), rows });
+    }
+    // tableau trop large imprimé sur plusieurs pages : la page suivante porte la suite des colonnes, mêmes lignes
+    const full = (rows) => rows.filter((r) => r.some(Boolean));
+    const looksLikeLabels = (rows) => rows.slice(1).filter((r) => /[a-z]{3}/i.test(r[0] || '') && !/^(tal|tl|listen|talk|mon|x|oui)$/i.test((r[0] || '').trim())).length >= (rows.length - 1) * 0.6;
+    for (let i = sheets.length - 1; i > 0; i--) {
+      const A = full(sheets[i - 1].rows), B = full(sheets[i].rows);
+      if (A.length >= 2 && A.length === B.length && !looksLikeLabels(B) && looksLikeLabels(A)) {
+        sheets[i - 1] = { name: sheets[i - 1].name + '+' + (i + 1), rows: A.map((r, k) => r.concat(B[k])) };
+        sheets.splice(i, 1);
+      }
     }
     if (!sheets.length) throw new Error('Aucun texte dans ce PDF (document scanné ?). Demande le fichier tableur d\'origine, ou recopie la matrice dans le modèle.');
     return sheets;
@@ -2404,7 +2430,7 @@ $('#gear').onclick = (e) => {
     '-',
     ['Firmware Manager'], ['License Manager'], ['Logout'],
     '-',
-    ['Importer un tableur (Excel, LibreOffice, Google Sheets, CSV)…', sheetImport],
+    ['Importer une demande (Excel, LibreOffice, Google Sheets, CSV, PDF)…', sheetImport],
     ['Exporter en tableur (.xlsx)', cfg ? sheetExport : null, 'Ouvre d\'abord une configuration'],
     ['Importer depuis un autre .bol…', cfg ? importDlg : null, 'Ouvre d\'abord une configuration'],
     ['Comparer avec un autre .bol…', cfg ? compareDlg : null, 'Ouvre d\'abord une configuration'],
@@ -2433,7 +2459,7 @@ $('#btnPlan').onclick = () => go('plan');
 $('#btnGuide').onclick = () => go('guide');
 $('#btnMatrix').onclick = () => go('matrix');
 $('#btnSheetIO').onclick = (e) => { e.stopPropagation(); openPop($('#btnSheetIO'), [
-  ['Importer une demande (xlsx, ods, csv)…', sheetImport],
+  ['Importer une demande (xlsx, ods, csv, pdf)…', sheetImport],
   ['Exporter la config en tableur (.xlsx)', cfg ? sheetExport : null, 'Ouvre d\'abord une configuration'],
   '-',
   ['Modèle « qui parle à qui » (matrice simple, .xlsx)', matrixTemplate],
@@ -2680,7 +2706,7 @@ PAGES.welcome = () => {
     <div class="choices">
       <div class="choice" id="wNew"><h3>Nouveau Network Space</h3><p>Part d'une config vierge. Tu crées Partylines, Profiles, IO Devices (NSA)… Les beltpacks s'appairent après l'import.</p></div>
       <div class="choice" id="wOpen"><h3>Upload Net Config (.bol)</h3><p>Modifie une config sauvegardée (Save Net Config). Les beltpacks déjà enregistrés sur ce réseau restent appairés.</p></div>
-      <div class="choice wide" id="wSheet"><h3>Depuis une demande intercom (tableur)</h3><p>Importe un fichier Excel, LibreOffice ou Google Sheets. Une simple matrice « qui parle à qui » suffit : les partylines, les profils et leurs touches, les NSA et le plan d'appairage sont déduits automatiquement. <a href="#" id="wMx">Modèle matrice</a> · <a href="#" id="wTpl">Modèle détaillé</a></p></div>
+      <div class="choice wide" id="wSheet"><h3>Depuis une demande intercom (tableur)</h3><p>Importe un fichier Excel, LibreOffice, Google Sheets, CSV ou même PDF. Tableau utilisateurs × partylines, simple matrice « qui parle à qui » suffit : les partylines, les profils et leurs touches, les NSA et le plan d'appairage sont déduits automatiquement. <a href="#" id="wMx">Modèle matrice</a> · <a href="#" id="wTpl">Modèle détaillé</a></p></div>
     </div>
     <div class="notice inf">Mode <b>Standalone</b> (AES67 ou Link) uniquement : en Integrated/Artist, les touches se configurent dans Director.</div>
     <div class="notice">Outil non officiel, basé sur l'analyse de fichiers .bol réels. Garde toujours une copie de ton fichier d'origine.</div>
@@ -3462,7 +3488,7 @@ const TUTO = {
     <p>L'écran reprend la page web des antennes : même menu en haut, mêmes tableaux, même bouton rond <b>+</b> pour les actions, même icône crayon pour éditer, mêmes fenêtres <b>Cancel / Apply / Apply &amp; Close</b>.</p>
     <h4>Comment ça marche</h4><ol><li><b>Nouveau</b> ou <b>Ouvrir .bol</b> (bandeau du haut, ou roue ⚙).</li><li>Remplis les pages comme sur la page web Riedel.</li><li><b>Enregistrer .bol</b> : le fichier est relu et vérifié.</li><li>Le jour J : import, puis appairage (<b>Après import</b>).</li></ol>
     <h4>Ordre conseillé</h4><p>1. Partylines → 2. IO Devices (NSA) → 3. Profiles (touches) → 4. Plan d'appairage.</p>
-    <h4>Depuis une demande intercom</h4><p>Le plus simple : une matrice « qui parle à qui » (postes en lignes et en colonnes, X dans les cases, « LUMIERE x3 » pour 3 beltpacks, colonnes PRGM, ORDRE HP… pour les NSA). <b>Tableur › Importer</b> déduit les partylines, les profils et leurs touches, les NSA et le plan d'appairage, et montre tout avant d'appliquer. Pour tout préciser à la main : <b>Modèle détaillé</b>. <b>Exporter</b> sort la config au format détaillé.</p>
+    <h4>Depuis une demande intercom</h4><p>Excel, LibreOffice, Google Sheets, CSV ou PDF. Utilisateurs × partylines avec TaL / TL / Listen dans les cases, liste « parle avec », tableau à l'envers… : l'outil reconnaît la mise en page, et le panneau <b>Lecture du tableau</b> de l'aperçu permet de corriger chaque colonne. Si une config est ouverte, l'aperçu montre aussi <b>ce qui change</b>. Autre possibilité : une matrice « qui parle à qui » (postes en lignes et en colonnes, X dans les cases, « LUMIERE x3 » pour 3 beltpacks, colonnes PRGM, ORDRE HP… pour les NSA). <b>Tableur › Importer</b> déduit les partylines, les profils et leurs touches, les NSA et le plan d'appairage, et montre tout avant d'appliquer. Pour tout préciser à la main : <b>Modèle détaillé</b>. <b>Exporter</b> sort la config au format détaillé.</p>
     <h4>Ce qui n'est pas dans le .bol</h4><p>Les antennes, leurs IP, le mode Standalone/AES67 ou Link, l'Admin PIN et les licences restent sur les antennes.</p>`,
   antennas: `<h3>Antennas</h3><p>Sur la vraie page, on voit ici les antennes du réseau. Elles ne sont <b>pas</b> dans le fichier .bol : la liste reste donc vide hors ligne.</p>
     <h4>Ce que tu peux faire ici</h4><ul><li><b>+ › Edit Network Space</b> (ou roue ⚙) : nom du réseau, DSCP / TTL.</li></ul>

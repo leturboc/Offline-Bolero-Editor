@@ -18,14 +18,21 @@ Le bandeau du haut (propre à l'outil) contient Nouveau / Ouvrir / Enregistrer, 
 
 Si une partie d'un fichier n'est pas reconnue (firmware plus récent par exemple), elle est signalée par un bandeau jaune, conservée telle quelle et réécrite à l'identique ; le reste reste modifiable. *⚙ › Copier le diagnostic* donne un résumé technique sans noms ni clés.
 
-## Depuis une demande client (tableur)
+## Depuis une demande client (tableur ou PDF)
 
-**Tableur › Importer** lit un fichier Excel (.xlsx), LibreOffice (.ods), Google Sheets (téléchargé en .xlsx ou .ods) ou CSV.
+**Tableur › Importer** lit Excel (.xlsx), LibreOffice (.ods), Google Sheets (téléchargé en .xlsx ou .ods), CSV et **PDF** (tableur exporté en PDF, même si le tableau est coupé sur deux pages ; un PDF scanné ou protégé par mot de passe n'est pas lisible).
 
-- **Matrice « qui parle à qui »** (le plus courant) : postes en lignes, mêmes postes en colonnes, des X dans les cases. `LUMIERE x3` = 3 beltpacks avec le même profil ; une colonne `GENERAL` (ou `PL …`) = partyline imposée ; les autres colonnes (`PRGM`, `ORDRE HP`, `MATRICE (4 fils)`…) deviennent des canaux NSA. L'outil **déduit** les partylines (le moins possible, sans que personne n'entende quelqu'un qu'il ne doit pas entendre), les profils et leurs touches (6 max, dépassements signalés), les NSA et le plan d'appairage. Une forme liste (`Poste | Parle avec | Écoute`) marche aussi.
-- **Modèle détaillé** : un onglet par partie (Partylines, NSA, Profiles, Beltpacks), pour tout préciser à la main. **Exporter** sort la config à ce format.
+Les clients n'envoient jamais la même chose, donc l'import reconnaît plusieurs mises en page :
 
-Tout est montré avant d'appliquer ; un import crée ou met à jour, il ne supprime rien.
+- **Utilisateurs × partylines** (le plus courant) : une ligne par personne, une colonne par partyline, la fonction de la touche dans la case (`TaL`, `TL`, `Listen`, `Talk`, `Mon`, `X`, `TaL (auto latch)`…). Les touches suivent l'ordre des colonnes ; une colonne `ID` donne le User ID ; les personnes qui ont les mêmes touches et un nom commun (`SON1 (Mika)`, `SON1 (Paul)`) partagent un profil.
+- **Matrice « qui parle à qui »** : postes en lignes et en colonnes, des X dans les cases. `LUMIERE x3` = 3 beltpacks ; une colonne `GENERAL` (ou `PL …`) = partyline imposée ; `PRGM`, `ORDRE HP`, `MATRICE (4 fils)`… = canaux NSA. L'outil **déduit** les partylines (le moins possible, sans que personne n'entende quelqu'un qu'il ne doit pas entendre), les profils et leurs touches (6 max, dépassements signalés).
+- **Liste** : `Poste | Parle avec | Écoute`, noms séparés par des virgules.
+- **Tableau à l'envers** (partylines en lignes, personnes en colonnes).
+- **Modèle détaillé** : un onglet par partie (Partylines, NSA, Profiles, Beltpacks). Les colonnes `Key 1…6` / `Touche A…D` acceptent un simple nom de partyline ; une partyline citée mais non déclarée est créée.
+
+L'aperçu montre tout avant d'appliquer. Le panneau **Lecture du tableau** affiche ce que l'outil a compris de chaque colonne (poste, partyline, source NSA, User ID, quantité, nom, ignorer) : on corrige d'un clic et tout est recalculé.
+
+**Demande modifiée** : si une config est ouverte, l'aperçu liste chaque changement (avant / après) et propose de retirer ce qui n'est plus demandé.
 
 ## Ce qui est géré
 
@@ -52,11 +59,16 @@ Tous les réglages non gérés (audio des beltpacks, luminosité, quick menu, VO
 ## Développement
 
 - `src/bol-core.js` : lecture/écriture du format (navigateur + Node).
+- `src/sheet-io.js` : lecture xlsx / ods / csv, écriture xlsx, modèle détaillé.
+- `src/matrix-infer.js` : déduction de la config depuis une matrice ou un tableau utilisateurs × partylines.
+- `src/pdf-table.js` : lecture des tableaux d'un PDF.
 - `src/app.html` : interface.
 - `src/template-blank.bol` : modèle vierge (sans aucune donnée personnelle).
 - `node build.mjs` : génère `Bolero-Offline-Editor.html` (fichier unique).
 - Tests sur tes propres fichiers (jamais commités) :
   - `node test/roundtrip.mjs dossier/` : relecture/réécriture à l'identique.
   - `node test/consistency.mjs dossier/` : recalculs + modifications + relecture.
+  - `node test/fuzz-core.cjs 1 fichiers.bol` : milliers de modifications au hasard, enregistrées et relues.
+- `node test/fuzz-infer.cjs 1` : matrices au hasard ; vérifie que personne n'entend qui il ne doit pas et que tout est couvert ou signalé.
 
 Le format est décrit dans [FORMAT.md](FORMAT.md).
