@@ -2434,6 +2434,7 @@ $('#gear').onclick = (e) => {
     ['Exporter en tableur (.xlsx)', cfg ? sheetExport : null, 'Ouvre d\'abord une configuration'],
     ['Importer depuis un autre .bol…', cfg ? importDlg : null, 'Ouvre d\'abord une configuration'],
     ['Comparer avec un autre .bol…', cfg ? compareDlg : null, 'Ouvre d\'abord une configuration'],
+    ['Appliquer le plan d\'appairage aux beltpacks enregistrés…', cfg ? planApplyDlg : null, 'Ouvre d\'abord une configuration'],
     '-',
     ['Matrice de routage', cfg ? () => go('matrix') : null, 'Ouvre d\'abord une configuration'],
     ['Fiche de config (PDF)', cfg ? () => go('sheet') : null, 'Ouvre d\'abord une configuration'],
@@ -3430,7 +3431,7 @@ PAGES.plan = () => {
   $('#page').innerHTML = `
     <div class="panel"><div class="ptop"><span class="title"><b>Plan d'appairage</b> — ${esc(netName)}</span><span class="sp"></span><button class="qm" data-help>?</button></div>
       <p class="sub2 noprint">Qui reçoit quel beltpack : Name, ID et Profile à appliquer après l'enregistrement. Imprime-le pour le jour J. (Page propre à l'outil, pas dans la page web Riedel.)</p>
-      <div class="noprint toolbar" id="plBar"><button class="btn primary" id="plAdd">+ Ajouter une ligne</button><button class="btn" id="plFill">Ajouter N lignes…</button><span class="sp" style="flex:1"></span><button class="btn" id="plPrint">Imprimer</button><button class="btn" id="plCsv">Exporter CSV</button><button class="btn ghost" id="plClear">Vider</button></div>
+      <div class="noprint toolbar" id="plBar"><button class="btn primary" id="plAdd">+ Ajouter une ligne</button><button class="btn" id="plFill">Ajouter N lignes…</button><button class="btn" id="plApply" title="Sur place, après l'enregistrement des beltpacks et un Save Net Config">Appliquer aux beltpacks enregistrés…</button><span class="sp" style="flex:1"></span><button class="btn" id="plPrint">Imprimer</button><button class="btn" id="plCsv">Exporter CSV</button><button class="btn ghost" id="plClear">Vider</button></div>
       <table class="rt"><thead><tr><th>#</th><th class="l">Name (personne / poste)</th><th>ID</th><th>Profile</th><th>Serial</th><th class="l">Note</th><th class="noprint"></th><th>✓</th></tr></thead><tbody>
       ${plan.map((r, i) => `<tr><td>${i + 1}</td><td class="l"><input type="text" data-pr="${i}" data-f="name" value="${esc(r.name)}" maxlength="24" style="width:220px"></td>
         <td><input type="number" data-pr="${i}" data-f="uid" value="${r.uid ?? ''}" min="0" max="999" style="width:64px"></td>
@@ -3443,6 +3444,7 @@ PAGES.plan = () => {
   $('#plAdd').onclick = () => { const p = loadPlan(); const used = new Set(p.map((x) => +x.uid)); let n = 1; while (used.has(n)) n++; p.push({ name: '', uid: n, profile: '', serial: '', note: '' }); savePlan(p); render(); };
   $('#plFill').onclick = () => { const k = parseInt(prompt('Combien de beltpacks ?', '10')); if (!k) return; const p = loadPlan(); let n = 1; const used = new Set(p.map((x) => +x.uid)); for (let i = 0; i < k; i++) { while (used.has(n)) n++; used.add(n); p.push({ name: 'BP ' + n, uid: n, profile: '', serial: '', note: '' }); } savePlan(p); render(); };
   $('#plPrint').onclick = () => window.print();
+  $('#plApply').onclick = planApplyDlg;
   $('#plCsv').onclick = () => {
     const rows = [['#', 'Name', 'ID', 'Profile', 'Serial', 'Note']].concat(loadPlan().map((r, i) => [i + 1, r.name, r.uid, r.profile, r.serial, r.note]));
     const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
@@ -3452,6 +3454,67 @@ PAGES.plan = () => {
   $$('[data-pr]').forEach((el) => el.onchange = () => { const p = loadPlan(); const r = p[+el.dataset.pr]; r[el.dataset.f] = el.dataset.f === 'uid' ? (el.value === '' ? '' : +el.value) : el.value; savePlan(p); });
   $$('[data-prdel]').forEach((b) => b.onclick = () => { const p = loadPlan(); p.splice(+b.dataset.prdel, 1); savePlan(p); render(); });
 };
+
+// ------------------------------------------------------------------ appliquer le plan aux beltpacks enregistrés sur place
+// Un beltpack ne se crée pas hors ligne : il reçoit sa clé d'appairage (propre au réseau) à l'enregistrement OTA/NFC.
+// Sur place : enregistrer les beltpacks (dans l'ordre du plan si possible) › Save Net Config › ouvrir ici › appliquer › Upload Net Config.
+const bpSerial = (b) => C.hex(b.dev).slice(8, 14).toUpperCase();
+function planMatch(plan, bps, useOrder) {
+  const K = (x) => String(x || '').trim().toUpperCase();
+  const m = new Map(); const usedRows = new Set(); const why = new Map();
+  const take = (b, i, w) => { m.set(b, i); usedRows.add(i); why.set(b, w); };
+  // 1. numéro de série noté dans le plan
+  for (const b of bps) { const i = plan.findIndex((r, k) => !usedRows.has(k) && r.serial && K(r.serial).replace(/[^0-9A-F]/g, '') === bpSerial(b)); if (i >= 0) take(b, i, 'n° de série'); }
+  // 2. même nom (déjà renommé sur place)
+  for (const b of bps) if (!m.has(b)) { const i = plan.findIndex((r, k) => !usedRows.has(k) && r.name && K(r.name) === K(b.name)); if (i >= 0) take(b, i, 'même nom'); }
+  // 3. même User ID (réglé sur place)
+  for (const b of bps) if (!m.has(b) && b.uid) { const i = plan.findIndex((r, k) => !usedRows.has(k) && r.uid !== '' && +r.uid === b.uid); if (i >= 0) take(b, i, 'même ID'); }
+  // 4. ordre d'enregistrement (identifiant interne croissant) = ordre du plan
+  if (useOrder) { const rest = bps.filter((b) => !m.has(b)).sort((a, b) => a.slot - b.slot); const rows = plan.map((r, k) => k).filter((k) => !usedRows.has(k)); rest.forEach((b, j) => { if (j < rows.length) take(b, rows[j], 'ordre d\'enregistrement'); }); }
+  return { m, why };
+}
+function planApplyDlg() {
+  const plan = loadPlan(); const bps = L('beltpacks').filter((b) => b.ok);
+  if (!cfg || !cfg.beltpacks) { alert('Ouvre d\'abord le .bol sauvegardé sur place (Save Net Config) après l\'enregistrement des beltpacks.'); return; }
+  if (!plan.length) { alert('Le plan d\'appairage est vide. Remplis-le (ou importe la demande client) avant.'); return; }
+  if (!bps.length) { alert('Aucun beltpack enregistré dans ce fichier.\nSur place : enregistre les beltpacks (Registration Mode, OTA ou NFC), fais Settings › Save Net Config, puis ouvre ce fichier ici.'); return; }
+  let useOrder = true; let manual = new Map();
+  const draw = () => {
+    const { m, why } = planMatch(plan, bps, useOrder);
+    for (const [b, i] of manual) { if (i === -1) { m.delete(b); } else { for (const [b2, i2] of m) if (i2 === i && b2 !== b) m.delete(b2); m.set(b, i); why.set(b, 'choisi'); } }
+    const ordered = bps.slice().sort((a, b) => a.slot - b.slot);
+    const used = new Set(m.values());
+    const left = plan.map((r, i) => i).filter((i) => !used.has(i));
+    $('#dlg .dbody').innerHTML = `
+      <div class="infbox" style="margin-top:0">Un beltpack ne peut pas être créé hors ligne : sa clé d'appairage est donnée par l'antenne à l'enregistrement (OTA ou NFC). Ici on applique le plan aux beltpacks <b>déjà enregistrés</b> : Name, ID, Profile (et ses touches). Ensuite : <b>Enregistrer</b> puis <b>Settings › Upload Net Config</b>.</div>
+      <p style="margin:10px 0 4px"><label class="lab" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="paOrder" ${useOrder ? 'checked' : ''}> Associer les autres dans l'ordre d'enregistrement (1er beltpack enregistré = 1re ligne libre du plan)</label></p>
+      <div style="max-height:52vh;overflow:auto"><table class="inf"><tr><th>#</th><th>Beltpack enregistré</th><th>Serial</th><th>→ Ligne du plan</th><th>Name</th><th>ID</th><th>Profile</th><th>Associé par</th></tr>
+      ${ordered.map((b, k) => { const i = m.get(b); const r = i != null ? plan[i] : null; return `<tr><td>${k + 1}</td><td>${esc(b.name)} <span class="note">(ID ${b.uid})</span></td><td class="k">${bpSerial(b)}</td>
+        <td><select data-pa="${b.slot}"><option value="-1">— ne pas toucher —</option>${plan.map((x, j) => `<option value="${j}" ${j === i ? 'selected' : ''}>${j + 1}. ${esc(x.name || '(sans nom)')}</option>`).join('')}</select></td>
+        <td>${r ? esc(r.name) : ''}</td><td>${r ? esc(String(r.uid ?? '')) : ''}</td><td>${r ? esc(r.profile || '') : ''}</td><td class="note">${r ? esc(why.get(b) || '') : ''}</td></tr>`; }).join('')}
+      </table></div>
+      ${left.length ? `<p class="note">Lignes du plan sans beltpack (${left.length}) : ${left.map((i) => esc(plan[i].name || '#' + (i + 1))).join(', ')}</p>` : ''}`;
+    $('#paOrder').onchange = (e) => { useOrder = e.target.checked; draw(); };
+    $$('#dlg [data-pa]').forEach((sl) => sl.onchange = () => { const b = bps.find((x) => x.slot === +sl.dataset.pa); manual.set(b, +sl.value); draw(); });
+    draw.m = m;
+  };
+  dlgSimple('Appliquer le plan d\'appairage', '', () => {
+    const m = draw.m; let n = 0; const missing = [];
+    const ids = new Map();
+    for (const [b, i] of m) { const r = plan[i]; const id = r.uid === '' || r.uid == null ? b.uid : +r.uid; if (ids.has(id)) { alert(`ID ${id} attribué deux fois (${ids.get(id)} et ${r.name}). Corrige le plan.`); return false; } ids.set(id, r.name); }
+    for (const [b, i] of m) {
+      const r = plan[i];
+      if (r.name) b.name = r.name.slice(0, 24);
+      if (r.uid !== '' && r.uid != null && !isNaN(+r.uid)) b.uid = +r.uid;
+      if (r.profile) { const p = L('profiles').find((x) => x.name === r.profile); if (p) C.applyProfileToBeltpack(cfg, b, p.id); else missing.push(r.profile); }
+      r.serial = r.serial || bpSerial(b); n++;
+    }
+    savePlan(plan); setDirty(); render();
+    toast(`${n} beltpack(s) mis à jour${missing.length ? ' · profils introuvables : ' + [...new Set(missing)].join(', ') : ''}. Enregistre puis Upload Net Config.`, 5000);
+  }, 'Appliquer');
+  $('#dlg').style.width = 'min(1100px,96vw)';
+  draw();
+}
 
 PAGES.guide = () => {
   const hasNsa = L('io').length > 0;
@@ -3470,7 +3533,8 @@ PAGES.guide = () => {
       <p class="muted">Les beltpacks déjà présents dans le fichier (même réseau) se reconnectent seuls. Pour les autres :</p><ol class="steps">
       <li>Page <b>Antennas</b> › <b>+</b> › <b>Registration Mode</b> : activer <b>OTA</b> et/ou <b>NFC</b>, choisir le <b>Profile</b> donné aux nouveaux beltpacks (astuce : enregistre les beltpacks <b>profil par profil</b>, en changeant ce réglage entre chaque groupe).</li>
       <li>Sur chaque beltpack : menu › <b>Registration</b> › <b>Antenna OTA</b> (saisir le PIN), ou poser le beltpack sur le logo NFC de l'antenne.</li>
-      <li>Page <b>Beltpacks</b> › activer <b>Direct Edit</b> › saisir <b>Name</b> et <b>ID</b> (0–999) d'après le <a href="#" data-tab="plan">Plan d'appairage</a>. <b>+ › Locate</b> fait clignoter le beltpack pour le retrouver.</li>
+      <li><b>Le plus rapide (beaucoup de beltpacks)</b> : enregistrer tous les beltpacks à la chaîne, dans l'ordre du <a href="#" data-tab="plan">Plan d'appairage</a> (ou noter leur n° de série dans le plan) › <b>⚙ Settings › Save Net Config</b> › ouvrir ce fichier ici › <b>Plan › Appliquer aux beltpacks enregistrés</b> (Name, ID, Profile et touches en un clic) › <b>Enregistrer .bol</b> › <b>Upload Net Config</b>.</li>
+      <li>Sinon, un par un : page <b>Beltpacks</b> › activer <b>Direct Edit</b> › saisir <b>Name</b> et <b>ID</b> (0–999) d'après le plan. <b>+ › Locate</b> fait clignoter le beltpack pour le retrouver.</li>
       <li>Si besoin : sélectionner des beltpacks › <b>+</b> › <b>Change Profile</b>.</li>
       <li>Désactiver le Registration Mode à la fin.</li></ol></div>
     ${hasNsa ? `<div class="card"><h3>4. Associer les NSA-002A</h3><ol class="steps">
@@ -3513,7 +3577,7 @@ const TUTO = {
     <h4>Audio Usage</h4><p>Montre quels profils et beltpacks utilisent ce canal.</p>`,
   triggers: `<h3>Triggers</h3><p>Les GPIO du NSA : <b>input</b> = entrée (bouton, contact), <b>output</b> = sortie (lampe d'appel, relais).</p><ul><li><b>Mode Force On / Force Off</b> : forcer l'état du trigger.</li><li>Le <b>Pin Mode</b> (Off, Normal, Latching, Toggle, Auto) se règle dans IO Devices › Edit.</li><li>Les Virtual Triggers se créent dans la page web après l'import.</li></ul>`,
   logs: `<h3>System Logs</h3><p>Le journal vient des antennes en fonctionnement : rien à voir hors ligne.</p>`,
-  plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name et ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
+  plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name et ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><h4>Beaucoup de beltpacks ?</h4><p>Enregistre-les tous dans l'ordre du plan, fais <b>Save Net Config</b>, ouvre ce fichier ici puis <b>Appliquer aux beltpacks enregistrés</b> : chacun reçoit son Name, son ID et son Profile (association par n° de série, nom, ID, sinon ordre d'enregistrement ; modifiable ligne par ligne). Ensuite Enregistrer et <b>Upload Net Config</b>.</p><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
   sheetio: '',
   matrix: `<h3>Matrice de routage</h3><p>Vue d'ensemble : une ligne par profil (et par beltpack si tu l'actives), une colonne par Partyline et par canal NSA.</p>
     <h4>Utilisation</h4><ul><li>Clic sur une case : choisis la fonction (Talk - Always Listen, Talk, Talk &amp; Listen, Listen, Monitor). La première touche libre (Key 1 → 6) est utilisée.</li><li>Clic sur une case remplie : changer la fonction, ou <b>Retirer</b>.</li><li>« 2·TAL » = Key 2 en Talk - Always Listen.</li></ul>

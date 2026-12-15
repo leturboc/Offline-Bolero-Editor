@@ -1,5 +1,10 @@
 # Notes de version
 
+## Prochaine version
+
+- **Plan d'appairage › Appliquer aux beltpacks enregistrés** : sur place, on enregistre tous les beltpacks à la chaîne, on fait Save Net Config, on ouvre le fichier dans l'outil et un clic donne à chacun son Name, son ID, son Profile et ses touches. Association par n° de série noté dans le plan, même nom, même ID, sinon ordre d'enregistrement ; chaque ligne reste modifiable. Puis Enregistrer et Upload Net Config.
+- Rappel : un beltpack ne se crée pas hors ligne, sa clé d'appairage est donnée par l'antenne à l'enregistrement (OTA/NFC).
+
 ## 0.1.2
 
 #### Nouveautés
