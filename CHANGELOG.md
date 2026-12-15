@@ -2,7 +2,6 @@
 
 ## 0.1.2
 
-
 #### Nouveautés
 
 **Import de la demande client (Tableur › Importer)**
