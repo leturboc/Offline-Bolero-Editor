@@ -5,100 +5,167 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bolero Offline Editor</title>
 <style>
-:root{--bg:#16181c;--panel:#1f2228;--panel2:#272b33;--line:#353a44;--text:#e6e8eb;--mute:#9aa1ad;--acc:#3fb6a8;--acc2:#2a7f76;--warn:#e0a63a;--err:#e5615a;--ok:#5cc27a;--tuto:#24313a}
+/* Mise en page calquée sur l'interface web Bolero (manuel 3.1, chap. 2.3) */
+:root{--hdr:#2c2e31;--bg:#35373a;--panel:#3d4043;--pbord:#6b6e72;--row:#45484b;--sel:#5d6670;--text:#e9e9e9;--mute:#a9adb2;
+  --dlg:#d2d2d2;--grp:#c3c3c3;--gbord:#8c8c8c;--field:#e2e2e2;--dtext:#222;--ok:#43b04a;--warn:#e7a33a;--err:#d9534f;--strip:#1c1d1f;--tuto:#26292c}
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
-button,select,input{font:inherit;color:inherit}
-button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
-button:hover{border-color:var(--acc)}
-button.primary{background:var(--acc2);border-color:var(--acc)}
-button.danger:hover{border-color:var(--err);color:var(--err)}
-button.small{padding:2px 8px;font-size:12px}
-button:disabled{opacity:.4;cursor:default}
-input[type=text],input[type=number],select{background:#13151a;border:1px solid var(--line);border-radius:5px;padding:5px 8px;min-width:0}
-input:focus,select:focus{outline:1px solid var(--acc)}
-header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
-header h1{font-size:16px;margin:0 12px 0 0;white-space:nowrap}
-header h1 small{color:var(--mute);font-weight:400;font-size:11px;margin-left:6px}
-header .net{color:var(--acc);font-weight:600}
-header .spacer{flex:1}
-.dirty{color:var(--warn);font-size:12px}
-nav{display:flex;gap:2px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
-nav button{border:none;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 12px;color:var(--mute);white-space:nowrap}
-nav button.on{color:var(--text);border-bottom-color:var(--acc)}
-nav button .n{font-size:11px;color:var(--mute);margin-left:4px}
-main{display:flex;min-height:calc(100vh - 100px)}
-#page{flex:1;padding:16px 20px;min-width:0}
-#tuto{width:360px;flex:none;background:var(--tuto);border-left:1px solid var(--line);padding:14px 16px;overflow:auto;max-height:calc(100vh - 100px);position:sticky;top:0}
-#tuto h3{margin:0 0 8px;font-size:15px}
-#tuto h4{margin:14px 0 4px;font-size:13px;color:var(--acc)}
-#tuto p,#tuto li{color:#cfd6dc;font-size:13px}
+html,body{margin:0}
+body{font:13px/1.4 Roboto,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--text)}
+button,select,input,textarea{font:inherit;color:inherit}
+a{color:inherit}
+/* --- bandeau outil hors ligne (pas dans la page Riedel) --- */
+#strip{display:flex;align-items:center;gap:6px;padding:4px 14px;background:var(--strip);font-size:12px;color:var(--mute);flex-wrap:wrap}
+#strip b{color:var(--text);font-weight:500}
+#strip .sp{flex:1}
+#strip .dirty{color:var(--warn)}
+#sFile{max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#strip button{background:#2f3134;border:1px solid #4a4d51;border-radius:3px;padding:2px 10px;color:var(--text);cursor:pointer}
+#strip button:hover{border-color:#9a9ea3}
+#strip button.hi{background:#4a4f55}
+#strip button:disabled{opacity:.4;cursor:default}
+/* --- en-tête Riedel --- */
+header{display:flex;align-items:flex-start;background:var(--hdr);padding:10px 22px 8px;gap:28px;position:relative}
+.logo{display:flex;flex-direction:column;align-items:center;min-width:118px;user-select:none}
+.logo .l1{font-weight:700;font-size:20px;letter-spacing:.06em;color:#fff;line-height:22px}
+.logo .l2{border-top:1px solid #cfcfcf;margin-top:3px;padding-top:2px;font-size:11px;letter-spacing:.18em;color:#dcdcdc;width:100%;text-align:center}
+#menu{display:flex;gap:26px;flex-wrap:wrap;padding-top:4px}
+#menu a{color:#e3e3e3;text-decoration:none;font-size:13px;cursor:pointer;padding-bottom:2px}
+#menu a.on{text-decoration:underline;text-underline-offset:4px}
+#menu a.off{color:#77797c;cursor:default}
+#gear{margin-left:auto;background:none;border:none;color:#e9e9e9;cursor:pointer;padding:2px;width:26px;height:26px}
+#gear svg{width:20px;height:20px;fill:currentColor}
+/* --- menus déroulants (roue et bouton +) --- */
+.pop{position:absolute;z-index:40;background:#e6e6e6;color:#222;border:1px solid #9a9a9a;border-radius:3px;box-shadow:0 4px 14px rgba(0,0,0,.45);padding:4px 0;min-width:240px;font-size:12.5px}
+.pop div{padding:5px 14px;cursor:pointer;white-space:nowrap}
+.pop div:hover{background:#cfd6dd}
+.pop div.dis{color:#9a9a9a;cursor:default;background:none}
+.pop hr{border:none;border-top:1px solid #b9b9b9;margin:4px 0}
+/* --- contenu --- */
+main{display:flex;align-items:flex-start}
+#page{flex:1;min-width:0;padding:22px 26px 30px}
+.panel{position:relative;background:var(--panel);border:2px solid var(--pbord);border-radius:4px;padding:10px 14px 8px;margin:0 0 26px}
+.panel .ptop{display:flex;align-items:center;gap:16px;min-height:24px;margin:0 46px 6px 0;flex-wrap:wrap}
+.panel .ptop .title{font-size:12.5px}
+.panel .ptop .sp{flex:1}
+.ptop .lab{display:flex;align-items:center;gap:6px;font-size:12px}
+.panel .sub2{font-size:12.5px;margin:-2px 0 6px}
+.plus{position:absolute;top:-14px;right:-14px;width:30px;height:30px;border-radius:50%;background:#e9e9e9;color:#333;border:2px solid #5c5f63;font-size:20px;line-height:24px;text-align:center;cursor:pointer;padding:0;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.plus:hover{background:#fff}
+.selall{background:none;border:none;color:var(--text);cursor:pointer;font-size:12px;padding:0}
+.qm{display:inline-flex;width:16px;height:16px;border-radius:50%;background:#e9e9e9;color:#333;font-weight:700;font-size:11px;align-items:center;justify-content:center;cursor:pointer;border:none;padding:0}
+.search{display:flex;align-items:center;gap:6px;border:1px solid #8b8e92;border-radius:3px;padding:3px 8px;margin:2px 0 8px;background:#3a3d40}
+.search input{background:none;border:none;outline:none;flex:1;color:var(--text);font-weight:500}
+.search svg{width:13px;height:13px;fill:#ddd}
+table.rt{width:100%;border-collapse:collapse}
+table.rt th{font-weight:700;font-size:12px;color:#f0f0f0;padding:7px 8px;text-align:center;white-space:nowrap}
+table.rt td{padding:7px 8px;text-align:center;font-size:12.5px;border-top:1px solid #4b4e52}
+table.rt tbody tr{cursor:pointer}
+table.rt tbody tr:hover td{background:var(--row)}
+table.rt tbody tr.sel td{background:var(--sel)}
+table.rt td.l,table.rt th.l{text-align:left}
+table.rt td.empty{color:var(--mute);font-style:italic;cursor:default;text-align:center;padding:14px}
+table.rt input[type=text],table.rt input[type=number],table.rt select{background:#2f3235;border:1px solid #6b6e72;color:var(--text);border-radius:2px;padding:2px 5px;max-width:100%}
+.ib{background:none;border:none;cursor:pointer;padding:2px;color:#f2f2f2;vertical-align:middle}
+.ib svg{width:15px;height:15px;fill:currentColor}
+.ib:disabled{opacity:.3;cursor:default}
+.foot{text-align:right;font-size:11.5px;color:#dcdcdc;padding:6px 2px 0;line-height:1.5}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#8a8d91;vertical-align:middle}
+.dot.g{background:var(--ok)}
+.ck{color:#f2f2f2;font-size:15px}
+/* interrupteur style Riedel */
+.sw{display:inline-flex;width:38px;height:15px;border:1px solid #1a1a1a;cursor:pointer;vertical-align:middle;flex:none}
+.sw input{display:none}
+.sw i{flex:1;background:#3a3a3a}
+.sw b{flex:1;background:#111}
+.sw input:checked~i{background:#f0f0f0}
+.sw input:checked~i:after{content:"ON";display:block;font:700 8px/13px Arial;color:#333;text-align:center;font-style:normal}
+.sw input:disabled~i,.sw input:disabled~b{opacity:.45}
+.notice{background:#4b4430;border:1px solid #87764a;color:#f2e2b6;border-radius:3px;padding:7px 12px;margin:0 0 18px;font-size:12.5px}
+.notice.inf{background:#33424d;border-color:#5d7b8f;color:#d5e7f3}
+.notice button{margin-left:8px;background:#f2e2b6;color:#333;border:none;border-radius:2px;padding:1px 8px;cursor:pointer;font-size:12px}
+/* --- dialogues d'édition (fond gris clair, cadres, Cancel / Apply / Apply & Close) --- */
+dialog{background:var(--dlg);color:var(--dtext);border:1px solid #7a7a7a;border-radius:2px;padding:0;width:min(1000px,96vw);max-height:94vh}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.dhd{position:relative;padding:14px 16px 4px;text-align:center}
+.dhd .t{font-weight:700;font-size:15px}
+.dhd .t2{font-size:13px;margin-top:2px}
+.dhd select{margin-left:14px;min-width:250px;background:var(--field);border:none;border-bottom:1px solid #aaa;padding:4px 8px;font-size:13.5px}
+.dhd .qm{position:absolute;right:14px;top:14px;background:#222;color:#fff}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px 6px;padding:10px 16px 6px;text-align:center;font-size:12.5px}
+.tabs a{cursor:pointer;color:#222;text-decoration:none}
+.tabs a.on{text-decoration:underline;text-underline-offset:4px}
+.tabs a.ro{color:#666}
+.dbody{padding:6px 14px 6px;overflow:auto;max-height:calc(94vh - 190px)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.grp{background:var(--grp);border:2px solid var(--gbord);border-radius:4px;padding:6px 10px 10px;margin:0 0 10px}
+.grp h5{margin:0 0 6px;font-size:13px;font-weight:700;color:#111}
+.fr{display:grid;grid-template-columns:44% 1fr;gap:6px 10px;align-items:center;margin:4px 0;font-size:12.5px}
+.fr>label{text-align:right;color:#222}
+.fr input[type=text],.fr input[type=number],.fr select,.fr textarea{background:var(--field);border:none;border-bottom:1px solid #a9a9a9;padding:3px 7px;color:#222;width:100%;max-width:240px}
+.fr textarea{max-width:none;min-height:60px}
+.fr .ro{color:#555}
+.fr .hint{color:#666;font-size:11.5px}
+.dbody p.note{font-size:12px;color:#444;margin:4px 2px 10px}
+.dbody .keep{padding:26px 18px;text-align:center;color:#444;font-size:13px}
+.addset{cursor:pointer;user-select:none;font-size:12.5px;margin:4px 0 0}
+.addset:after{content:" ▸"}
+.addset.open:after{content:" ▾"}
+.dft{display:flex;justify-content:center;gap:8px;padding:10px 16px 14px}
+.dft button{border:none;border-radius:2px;padding:5px 14px;cursor:pointer;font-size:12.5px}
+.dft .cancel{background:#3b3b3b;color:#fff}
+.dft .apply{background:#8f9396;color:#fff}
+.dft .apply:not(:disabled){background:#5d6166}
+.dft button:disabled{opacity:.55;cursor:default}
+table.dt{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--grp)}
+table.dt th,table.dt td{padding:5px 8px;border-bottom:1px solid #a9a9a9;text-align:left}
+table.dt th{font-weight:700}
+/* --- tuto --- */
+#tuto{width:340px;flex:none;background:var(--tuto);border-left:1px solid #4a4d51;padding:14px 16px;overflow:auto;position:sticky;top:0;max-height:100vh;font-size:13px}
+#tuto h3{margin:0 0 8px;font-size:15px;color:#fff}
+#tuto h4{margin:14px 0 4px;font-size:13px;color:#8fd0ff}
+#tuto p,#tuto li{color:#d6dade}
 #tuto ol,#tuto ul{padding-left:18px}
+#tuto .x{float:right;background:none;border:none;color:#aaa;cursor:pointer;font-size:15px}
 body.notuto #tuto{display:none}
-h2{font-size:18px;margin:0 0 4px}
-.sub{color:var(--mute);margin:0 0 14px}
-.bar{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
-table{border-collapse:collapse;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
-th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
-th{background:var(--panel2);font-weight:600;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
-tr:last-child td{border-bottom:none}
-td.num{font-variant-numeric:tabular-nums;color:var(--mute)}
-td input[type=text]{width:100%}
-.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;background:var(--panel2);border:1px solid var(--line);color:var(--mute)}
-.pill.pl{color:#8fd3ff}.pill.in{color:#9be59b}.pill.out{color:#ffc27a}.pill.fw{color:#d8a8ff}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:0 0 14px}
-.grid{display:grid;grid-template-columns:200px 1fr;gap:8px 14px;align-items:center}
-.grid label{color:var(--mute)}
+/* --- pages propres à l'outil --- */
+.card{background:var(--panel);border:2px solid var(--pbord);border-radius:4px;padding:12px 16px;margin:0 0 18px}
+.card h3{margin:0 0 8px;font-size:14px}
+.steps li{margin:0 0 7px}
+.kbd{font-family:ui-monospace,monospace;background:#26282b;border:1px solid #5a5d61;border-radius:3px;padding:0 5px;font-size:12px}
 .muted{color:var(--mute)}
-.warnbox{background:#3a2e17;border:1px solid #6b5426;color:#f3d79a;border-radius:6px;padding:8px 12px;margin:0 0 12px;font-size:13px}
-.errbox{background:#3a1d1b;border:1px solid #6e2f2b;color:#f6b4ae;border-radius:6px;padding:8px 12px;margin:0 0 12px;font-size:13px}
-.okbox{background:#183022;border:1px solid #2d5a3c;color:#b5e6c4;border-radius:6px;padding:8px 12px;margin:0 0 12px;font-size:13px}
-.switch{position:relative;display:inline-block;width:34px;height:18px;vertical-align:middle}
-.switch input{opacity:0;width:0;height:0}
-.switch span{position:absolute;inset:0;background:#3a3f49;border-radius:18px;cursor:pointer;transition:.15s}
-.switch span:before{content:"";position:absolute;width:14px;height:14px;left:2px;top:2px;background:#cfd3da;border-radius:50%;transition:.15s}
-.switch input:checked+span{background:var(--acc2)}
-.switch input:checked+span:before{transform:translateX(16px)}
-dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:0;max-width:min(980px,96vw);width:100%}
-dialog::backdrop{background:rgba(0,0,0,.6)}
-dialog .dh{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
-dialog .dh h3{margin:0;font-size:16px;flex:1}
-dialog .db{padding:14px 16px;max-height:70vh;overflow:auto}
-dialog .df{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line)}
-.keys td{padding:5px 8px}
-.keys select{width:100%}
-.keyname{font-weight:600;white-space:nowrap}
-.help{display:inline-block;width:16px;height:16px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);color:var(--mute);font-size:11px;line-height:14px;text-align:center;cursor:help;margin-left:4px}
-.welcome{max-width:820px;margin:30px auto}
-.welcome .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:18px 0}
-.welcome .choice{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;cursor:pointer}
-.welcome .choice:hover{border-color:var(--acc)}
-.welcome .choice h3{margin:0 0 6px}
-.welcome .choice p{margin:0;color:var(--mute);font-size:13px}
-.steps li{margin:0 0 8px}
-.kbd{font-family:ui-monospace,monospace;background:#11141a;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px}
-#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--acc);border-radius:8px;padding:8px 16px;display:none;z-index:50}
+.welcome{max-width:760px;margin:20px auto}
+.welcome .choices{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
+.welcome .choice{background:var(--panel);border:2px solid var(--pbord);border-radius:4px;padding:16px;cursor:pointer}
+.welcome .choice:hover{border-color:#b9bdc2}
+.welcome .choice h3{margin:0 0 6px;font-size:15px}
+.welcome .choice p{margin:0;color:var(--mute)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#e6e6e6;color:#222;border-radius:3px;padding:8px 16px;display:none;z-index:60;box-shadow:0 3px 12px rgba(0,0,0,.5)}
 .mono{font-family:ui-monospace,monospace;font-size:12px}
-@media print{header,nav,#tuto,.bar,.noprint{display:none!important}body{background:#fff;color:#000}table{background:#fff;border-color:#999}th{background:#eee;color:#000}td,th{border-color:#bbb}#page{padding:0}.card{border:none;background:#fff}}
+@media print{#strip,header,#tuto,.noprint,.plus{display:none!important}body{background:#fff;color:#000}.panel,.card{background:#fff;border-color:#999}table.rt th,table.rt td{color:#000;border-color:#bbb}table.rt input,table.rt select{color:#000;background:#fff;border:none}}
 </style>
 </head>
 <body>
-<header>
-  <h1>Bolero Offline Editor<small>outil non officiel · fonctionne hors ligne</small></h1>
-  <span class="net" id="hdrNet"></span><span class="dirty" id="hdrDirty"></span>
-  <span class="spacer"></span>
+<div id="strip">
+  <b>Bolero Offline Editor</b><span>· outil non officiel, hors ligne ·</span><span id="sFile"></span><span id="sDirty" class="dirty"></span>
+  <span class="sp"></span>
   <button id="btnNew">Nouveau</button>
   <button id="btnOpen">Ouvrir .bol</button>
-  <button id="btnSave" class="primary" disabled>Enregistrer .bol</button>
-  <label class="muted" style="display:flex;align-items:center;gap:6px">Mode tuto <span class="switch"><input type="checkbox" id="tutoToggle" checked><span></span></span></label>
+  <button id="btnSave" disabled>Enregistrer .bol</button>
+  <button id="btnPlan" disabled>Plan d'appairage</button>
+  <button id="btnGuide" disabled>Après import</button>
+  <button id="btnTuto">Tuto</button>
   <input type="file" id="fileInput" accept=".bol" hidden>
+</div>
+<header>
+  <div class="logo"><span class="l1">BOLERO</span><span class="l2">OFFLINE</span></div>
+  <nav id="menu"></nav>
+  <button id="gear" title="Settings"><svg viewBox="0 0 24 24"><path d="M19.4 13c.04-.33.06-.66.06-1s-.02-.67-.06-1l2.1-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.6-.22l-2.49 1a7.3 7.3 0 0 0-1.73-1l-.38-2.65A.49.49 0 0 0 13.92 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.63.26-1.2.6-1.73 1l-2.49-1a.5.5 0 0 0-.6.22l-2 3.46a.49.49 0 0 0 .12.64L4.47 11c-.04.33-.07.67-.07 1s.03.67.07 1l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46c.12.22.38.3.6.22l2.49-1c.52.4 1.1.74 1.73 1l.38 2.65c.04.24.25.42.49.42h4c.25 0 .45-.18.49-.42l.38-2.65c.63-.26 1.2-.6 1.73-1l2.49 1c.23.08.48 0 .6-.22l2-3.46a.5.5 0 0 0-.12-.64L19.4 13zM11.92 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
 </header>
-<nav id="nav"></nav>
 <main>
   <section id="page"></section>
   <aside id="tuto"></aside>
 </main>
-<dialog id="dlg"><div class="dh"><h3 id="dlgTitle"></h3><button class="small" data-close>✕</button></div><div class="db" id="dlgBody"></div><div class="df" id="dlgFoot"></div></dialog>
+<dialog id="dlg"></dialog>
 <div id="toast"></div>
 <script>
 /*__CORE__*/
@@ -108,34 +175,74 @@ dialog .df{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;borde
 const C = window.BolCore;
 const TEMPLATE_B64 = '__TEMPLATE_B64__';
 let cfg = null, fileName = '', dirty = false, tab = 'welcome';
+const sel = {}; // sélection de lignes par page
 const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const b64ToBytes = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
-function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = 'none'), ms); }
-function setDirty(v = true) { dirty = v; renderHeader(); }
 const s8 = (v) => (v > 127 ? v - 256 : v);
 const u8 = (v) => (v < 0 ? v + 256 : v) & 0xff;
+const L = (k) => (cfg && cfg[k] ? cfg[k].list : []);
+const ICON = {
+  edit: '<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
+};
+function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = 'none'), ms); }
+function setDirty(v = true) { dirty = v; renderStrip(); }
+const sw = (attrs, on, dis) => `<label class="sw"><input type="checkbox" ${attrs} ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}><i></i><b></b></label>`;
 
-// ------------------------------------------------------------------ onglets
-const TABS = [
-  ['network', 'Network Space'], ['iodevices', 'IO Devices'], ['beltpacks', 'Beltpacks'], ['profiles', 'Profiles'],
-  ['partylines', 'Partylines'], ['audio', 'Audio Channels'], ['triggers', 'Triggers'], ['plan', "Plan d'appairage"], ['guide', 'Après import'],
-];
-function count(t) {
-  if (!cfg) return '';
-  return { iodevices: cfg.io?.list.length, beltpacks: cfg.beltpacks?.list.length, profiles: cfg.profiles?.list.length, partylines: cfg.partylines?.list.length, audio: cfg.audio?.list.length, triggers: cfg.triggers?.list.length, plan: loadPlan().length }[t] ?? '';
+// ------------------------------------------------------------------ menu Riedel
+const MENU = [['antennas', 'Antennas'], ['iodevices', 'IO Devices'], ['beltpacks', 'Beltpacks'], ['profiles', 'Profiles'], ['partylines', 'Partylines'], ['audio', 'Audio Channels'], ['triggers', 'Triggers'], ['logs', 'System Logs']];
+function renderMenu() {
+  $('#menu').innerHTML = MENU.map(([k, l]) => `<a data-tab="${k}" class="${cfg ? (tab === k ? 'on' : '') : 'off'}">${l}</a>`).join('');
 }
-function renderNav() {
-  $('#nav').innerHTML = cfg ? TABS.map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}${count(k) !== '' ? `<span class="n">${count(k)}</span>` : ''}</button>`).join('') : '';
+function renderStrip() {
+  $('#sFile').textContent = cfg ? (fileName || 'nouvelle config, pas encore enregistrée') + ' — ' + (cfg.network?.name || '') : '';
+  $('#sDirty').textContent = cfg && dirty ? '● modifié, non enregistré' : '';
+  $('#btnSave').disabled = $('#btnPlan').disabled = $('#btnGuide').disabled = !cfg;
+  $('#btnPlan').classList.toggle('hi', tab === 'plan'); $('#btnGuide').classList.toggle('hi', tab === 'guide');
+  $('#btnTuto').classList.toggle('hi', !document.body.classList.contains('notuto'));
 }
-function renderHeader() {
-  $('#hdrNet').textContent = cfg ? cfg.network?.name || '' : '';
-  $('#hdrDirty').textContent = cfg && dirty ? '● modifié, non enregistré' : '';
-  $('#btnSave').disabled = !cfg;
+function go(t) { tab = t; closePop(); render(); }
+function render() { renderStrip(); renderMenu(); (PAGES[cfg ? tab : 'welcome'] || PAGES.welcome)(); renderTuto(); }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b && cfg) { e.preventDefault(); go(b.dataset.tab); } });
+
+// ------------------------------------------------------------------ menus déroulants (roue ⚙ et bouton +)
+function closePop() { $$('.pop').forEach((p) => p.remove()); }
+function openPop(anchor, items) {
+  closePop();
+  const p = document.createElement('div'); p.className = 'pop';
+  items.forEach((it) => {
+    if (it === '-') { p.appendChild(document.createElement('hr')); return; }
+    const [label, fn, why] = it; const d = document.createElement('div'); d.textContent = label;
+    if (!fn) { d.className = 'dis'; d.title = why || 'Disponible seulement sur place, dans la page web des antennes'; }
+    else d.onclick = () => { closePop(); fn(); };
+    p.appendChild(d);
+  });
+  document.body.appendChild(p);
+  const r = anchor.getBoundingClientRect();
+  p.style.top = (r.bottom + window.scrollY + 4) + 'px';
+  p.style.left = Math.max(8, Math.min(r.right + window.scrollX - p.offsetWidth, window.innerWidth - p.offsetWidth - 8)) + 'px';
+  setTimeout(() => document.addEventListener('click', function h(ev) { if (!p.contains(ev.target)) { closePop(); document.removeEventListener('click', h); } }), 0);
 }
-function go(t) { tab = t; render(); }
-function render() { renderHeader(); renderNav(); (PAGES[tab] || PAGES.welcome)(); renderTuto(); }
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
+$('#gear').onclick = (e) => {
+  e.stopPropagation();
+  openPop($('#gear'), [
+    ['Edit Network Space', cfg && cfg.network ? () => editNetwork() : null, 'Ouvre d\'abord une configuration'],
+    '-',
+    ['Upload Net Config (ouvrir un .bol)', () => $('#btnOpen').click()],
+    ['Save Net Config (enregistrer le .bol)', cfg ? saveFile : null, 'Ouvre d\'abord une configuration'],
+    ['Nouveau Network Space (config vierge)', () => $('#btnNew').click()],
+    '-',
+    ['Firmware Manager'], ['License Manager'], ['Logout'],
+    '-',
+    ["Plan d'appairage", cfg ? () => go('plan') : null, 'Ouvre d\'abord une configuration'],
+    ['Après import : mise en service', cfg ? () => go('guide') : null, 'Ouvre d\'abord une configuration'],
+    ['Copier le diagnostic du fichier', cfg ? copyDiag : null, 'Ouvre d\'abord une configuration'],
+  ]);
+};
 
 // ------------------------------------------------------------------ fichiers
 $('#btnOpen').onclick = () => { if (confirmLose()) $('#fileInput').click(); };
@@ -143,85 +250,163 @@ $('#fileInput').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     cfg = await C.load(new Uint8Array(await f.arrayBuffer()));
-    fileName = f.name; dirty = false; tab = 'network'; render();
-    toast('Fichier chargé : ' + f.name);
+    fileName = f.name; dirty = false; tab = 'antennas'; for (const k in sel) delete sel[k]; render();
+    toast(cfg.warnings.length ? 'Fichier chargé avec des avertissements (voir le bandeau jaune)' : 'Fichier chargé : ' + f.name, 4000);
   } catch (err) { alert('Impossible de lire ce fichier :\n' + err.message); }
 };
 $('#btnNew').onclick = () => { if (confirmLose()) newDialog(); };
 $('#btnSave').onclick = saveFile;
+$('#btnPlan').onclick = () => go('plan');
+$('#btnGuide').onclick = () => go('guide');
+$('#btnTuto').onclick = () => setTuto(document.body.classList.contains('notuto'));
 function confirmLose() { return !dirty || confirm('Les modifications non enregistrées seront perdues. Continuer ?'); }
 window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+function diagText() {
+  return ['Bolero Offline Editor — diagnostic', 'Format ' + cfg.format + ' / ' + cfg.nblocks + ' blocs',
+    'Versions des blocs : ' + (cfg.blockVersions || []).map((v, i) => i + '=0x' + v.toString(16)).join(' '),
+    'Tailles : ' + cfg.blocks.map((b, i) => i + '=' + b.data.length).join(' '),
+    'Avertissements :', ...cfg.warnings.map((w) => '- ' + w)].join('\n');
+}
+function copyDiag() {
+  const t = diagText();
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Diagnostic copié (aucun nom ni clé dedans)'), () => prompt('Copie ce texte :', t));
+}
+function warnBanner() {
+  if (!cfg || !cfg.warnings.length) return '';
+  return `<div class="notice">⚠ Une partie du fichier n'a pas pu être lue (probablement un firmware plus récent). Ces parties sont <b>réenregistrées telles quelles</b> et ne sont pas modifiables ici.<br><span style="font-size:11.5px">${cfg.warnings.map(esc).join('<br>')}</span><br><button id="diagBtn">Copier le diagnostic</button></div>`;
+}
+function unreadable(what) { return `<div class="panel"><div class="ptop"><span class="title">${what}</span></div><p style="margin:6px 0 10px">Cette partie du fichier n'a pas pu être lue : elle est conservée telle quelle à l'enregistrement, mais n'est pas modifiable dans l'outil.</p></div>`; }
+function bindBanner() { const b = $('#diagBtn'); if (b) b.onclick = copyDiag; }
+
 function newDialog() {
-  openDlg('Nouvelle configuration', `
-    <div class="grid">
-      <label>Nom du Network Space</label><input type="text" id="nNet" maxlength="32" value="NOUVEAU RESEAU">
-    </div>
-    <p class="muted">La configuration part d'un modèle vierge (format du firmware récent) : un "Default Profile", aucune Partyline, aucun beltpack, aucun NSA.</p>
-    <p class="muted">Astuce : pour garder tes beltpacks déjà appairés sur un réseau, ouvre plutôt un .bol de ce réseau et modifie-le (bouton <b>Ouvrir .bol</b>).</p>`,
-  [['Annuler'], ['Créer', async () => {
-    const name = $('#nNet').value.trim() || 'NOUVEAU RESEAU';
+  dlgSimple('Nouveau Network Space', `
+    <div class="grp"><h5>General Settings</h5>
+      <div class="fr"><label>Name:</label><input type="text" id="nNet" maxlength="32" value="Bolero-Net"></div></div>
+    <p class="note">La configuration part d'un modèle vierge (format du firmware récent) : un « Default Profile », aucune Partyline, aucun beltpack, aucun IO Device.<br>
+    Pour garder des beltpacks déjà appairés sur un réseau, ouvre plutôt un .bol de ce réseau (<b>Ouvrir .bol</b>) et modifie-le.</p>`,
+  async () => {
+    const name = $('#nNet').value.trim() || 'Bolero-Net';
     cfg = await C.newFromTemplate(b64ToBytes(TEMPLATE_B64), name);
-    fileName = ''; dirty = true; tab = 'network'; render(); return true;
-  }, 'primary']]);
+    fileName = ''; dirty = true; tab = 'antennas'; for (const k in sel) delete sel[k]; render();
+  }, 'Create');
+  setTimeout(() => $('#nNet').select(), 50);
 }
 
 function validate() {
   const errs = [], warns = [];
-  if (!cfg.network?.name) errs.push('Le Network Space doit avoir un nom.');
-  const pls = cfg.partylines?.list || [];
+  if (cfg.network && !cfg.network.name.trim()) errs.push('Le Network Space doit avoir un nom.');
+  const pls = L('partylines');
   if (pls.length > 12) errs.push('Maximum 12 Partylines.');
   pls.forEach((p) => { if (!p.name.trim()) errs.push(`Partyline ${p.id} sans nom.`); });
   const dup = (arr, key) => arr.map((x) => x[key]).filter((v, i, a) => v !== '' && a.indexOf(v) !== i);
   dup(pls, 'name').forEach((n) => warns.push(`Deux Partylines s'appellent "${n}".`));
-  dup(cfg.profiles?.list || [], 'name').forEach((n) => warns.push(`Deux profils s'appellent "${n}".`));
-  const bps = cfg.beltpacks?.list || [];
-  const ids = bps.map((b) => b.uid).filter((u) => u > 0);
-  ids.filter((v, i, a) => a.indexOf(v) !== i).forEach((u) => errs.push(`User ID ${u} utilisé par plusieurs beltpacks.`));
-  bps.forEach((b) => { if (b.uid > 999) errs.push(`User ID ${b.uid} > 999 (${b.name}).`); });
-  (cfg.io?.list || []).forEach((n) => { if (!n.name.trim()) errs.push(`IO Device ${n.id} sans nom.`); });
-  const ips = (cfg.io?.list || []).map((n) => C.ipToStr(n.stream1));
-  ips.filter((v, i, a) => a.indexOf(v) !== i).forEach((ip) => errs.push(`Multicast IP ${ip} en double (doit être unique par NSA).`));
+  dup(L('profiles'), 'name').forEach((n) => warns.push(`Deux profils s'appellent "${n}".`));
+  const bps = L('beltpacks');
+  bps.map((b) => b.uid).filter((u) => u > 0).filter((v, i, a) => a.indexOf(v) !== i).forEach((u) => errs.push(`ID ${u} utilisé par plusieurs beltpacks.`));
+  bps.forEach((b) => { if (b.uid > 999) errs.push(`ID ${b.uid} > 999 (${b.name}).`); });
+  L('io').forEach((n) => { if (!n.name.trim()) errs.push(`IO Device ${n.id} sans nom.`); });
+  L('io').map((n) => C.ipToStr(n.stream1)).filter((v, i, a) => a.indexOf(v) !== i).forEach((ip) => errs.push(`Multicast IP ${ip} en double (doit être unique par IO Device).`));
   return { errs, warns };
 }
 async function saveFile() {
+  if (!cfg) return;
   const { errs, warns } = validate();
   if (errs.length) { alert('Impossible d\'enregistrer :\n- ' + errs.join('\n- ')); return; }
   if (warns.length && !confirm('Attention :\n- ' + warns.join('\n- ') + '\n\nEnregistrer quand même ?')) return;
   try {
+    const before = cfg.warnings.length;
     const out = await C.save(cfg);
     const check = await C.load(out); // relecture de contrôle
-    if (check.warnings.length) throw new Error('Relecture : ' + check.warnings.join(' / '));
+    if (check.warnings.length > before) throw new Error('Relecture : ' + check.warnings.join(' / '));
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
-    const safe = (cfg.network.name || 'Bolero').replace(/[^\w\-]+/g, '_');
+    const safe = ((cfg.network && cfg.network.name) || 'Bolero').replace(/[^\w\-]+/g, '_');
     const name = `${safe}_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}_NetConfig.bol`;
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], { type: 'application/octet-stream' })); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    cfg = check; cfg.originalRaw = check.originalRaw; fileName = name; setDirty(false); render();
+    cfg = check; fileName = name; setDirty(false); render();
     toast('Enregistré et vérifié : ' + name, 4000);
   } catch (err) { alert('Erreur à l\'enregistrement :\n' + err.message); }
 }
 
-// ------------------------------------------------------------------ dialogue générique
-function openDlg(title, body, buttons, wide) {
-  const d = $('#dlg'); $('#dlgTitle').textContent = title; $('#dlgBody').innerHTML = body;
-  d.style.maxWidth = wide ? 'min(1100px,96vw)' : 'min(720px,96vw)';
-  const f = $('#dlgFoot'); f.innerHTML = '';
-  for (const [label, fn, cls] of buttons) {
-    const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls;
-    b.onclick = async () => { try { if (!fn || (await fn()) !== false) d.close(); } catch (err) { alert(err.message); } };
-    f.appendChild(b);
-  }
+// ------------------------------------------------------------------ dialogues (style Riedel)
+// Dialogue simple : titre + contenu + Cancel / OK
+function dlgSimple(title, body, onOk, okLabel = 'Apply & Close') {
+  const d = $('#dlg');
+  d.innerHTML = `<div class="dhd"><div class="t">${esc(title)}</div></div><div class="dbody">${body}</div>
+    <div class="dft"><button class="cancel">Cancel</button><button class="apply ok">${esc(okLabel)}</button></div>`;
+  d.oncancel = null;
+  $('.cancel', d).onclick = () => d.close();
+  $('.ok', d).onclick = async () => { try { if ((await onOk()) !== false) d.close(); } catch (err) { alert(err.message); } };
   d.showModal();
 }
-$('#dlg').addEventListener('click', (e) => { if (e.target.matches('[data-close]')) $('#dlg').close(); });
+// Dialogue d'édition à onglets : "Edit X: [sélecteur]" + onglets + Cancel / Apply / Apply & Close
+// spec: { title, items:[{key,label}], current, tabs:[{id,label,ro}], tab, draw(key, tab, body, changed), snapshot(key), restore(key, snap), apply(key) }
+function dlgEdit(spec) {
+  const d = $('#dlg');
+  let key = spec.current, curTab = spec.tab || spec.tabs[0].id, snap = spec.snapshot(key), changed = false;
+  const mark = () => { changed = true; $('.ap1', d).disabled = false; };
+  const draw = () => {
+    d.innerHTML = `<div class="dhd"><span class="t">${esc(spec.title)}:</span><select class="who">${spec.items.map((it) => `<option value="${it.key}" ${it.key === key ? 'selected' : ''}>${esc(it.label)}</option>`).join('')}</select><button class="qm" title="Aide">?</button></div>
+      ${spec.tabs.length > 1 ? `<div class="tabs">${spec.tabs.map((t) => `<a data-t="${t.id}" class="${t.id === curTab ? 'on' : ''} ${t.ro ? 'ro' : ''}" title="${t.ro ? 'Réglages conservés tels quels (non modifiables hors ligne)' : ''}">${esc(t.label)}</a>`).join('')}</div>` : ''}
+      <div class="dbody"></div>
+      <div class="dft"><button class="cancel">Cancel</button><button class="apply ap1" ${changed ? '' : 'disabled'}>Apply</button><button class="apply ap2">Apply &amp; Close</button></div>`;
+    spec.draw(key, curTab, $('.dbody', d), mark, redrawBody);
+    $('.who', d).onchange = (e) => {
+      if (changed && !confirm('Les changements non appliqués de cet élément seront perdus. Continuer ?')) { e.target.value = key; return; }
+      if (changed) spec.restore(key, snap);
+      key = isNaN(+e.target.value) ? e.target.value : +e.target.value; snap = spec.snapshot(key); changed = false; draw();
+    };
+    $$('.tabs a', d).forEach((a) => a.onclick = () => { curTab = a.dataset.t; draw(); });
+    $('.qm', d).onclick = () => setTuto(true);
+    $('.cancel', d).onclick = () => { if (changed) spec.restore(key, snap); d.close(); render(); };
+    $('.ap1', d).onclick = () => { if (doApply()) draw(); };
+    $('.ap2', d).onclick = () => { if (doApply()) { d.close(); render(); } };
+  };
+  const redrawBody = () => { const b = $('.dbody', d); const st = b.scrollTop; spec.draw(key, curTab, b, mark, redrawBody); b.scrollTop = st; };
+  const doApply = () => {
+    try { if (spec.apply(key) === false) return false; } catch (err) { alert(err.message); return false; }
+    if (changed) setDirty(); snap = spec.snapshot(key); changed = false; return true;
+  };
+  d.onclose = null;
+  d.oncancel = () => { if (changed) spec.restore(key, snap); setTimeout(render, 0); };
+  draw(); d.showModal();
+}
+const fr = (label, html) => `<div class="fr"><label>${label}</label>${html}</div>`;
+const grp = (title, html) => `<div class="grp"><h5>${title}</h5>${html}</div>`;
+const keepTab = (what) => `<div class="keep">Les réglages <b>${esc(what)}</b> sont conservés tels quels dans le fichier.<br>Ils ne sont pas modifiables hors ligne : règle-les dans la page web Bolero après l'import si besoin.</div>`;
+
+// ------------------------------------------------------------------ tableaux avec sélection (clic sur la ligne, Select All)
+function selSet(page) { return (sel[page] = sel[page] || new Set()); }
+function bindRows(page, root) {
+  const S = selSet(page);
+  $$('tbody tr[data-row]', root).forEach((tr) => {
+    if (S.has(tr.dataset.row)) tr.classList.add('sel');
+    tr.onclick = (e) => {
+      if (e.target.closest('button,input,select,a,.sw')) return;
+      const k = tr.dataset.row; S.has(k) ? S.delete(k) : S.add(k); tr.classList.toggle('sel');
+    };
+  });
+  const sa = $('.selall', root);
+  if (sa) sa.onclick = () => {
+    const rows = $$('tbody tr[data-row]', root).filter((r) => r.style.display !== 'none');
+    const all = rows.every((r) => S.has(r.dataset.row));
+    rows.forEach((r) => { all ? S.delete(r.dataset.row) : S.add(r.dataset.row); r.classList.toggle('sel', !all); });
+  };
+  const q = $('.search input', root);
+  if (q) { const f = () => { const v = q.value.trim().toLowerCase(); $$('tbody tr[data-row]', root).forEach((r) => (r.style.display = !v || r.textContent.toLowerCase().includes(v) || $$('input', r).some((i) => i.value.toLowerCase().includes(v)) ? '' : 'none')); }; q.oninput = f; f(); }
+}
+function selected(page) { return [...selSet(page)]; }
+const topbar = (left, extra = '') => `<div class="ptop"><span class="title">${left}</span><span class="sp"></span>${extra}<button class="selall">Select All</button><button class="qm" data-help>?</button></div>`;
+const searchBox = (ph) => `<div class="search">${ICON.search}<input type="text" placeholder="${esc(ph)}"></div>`;
+document.addEventListener('click', (e) => { if (e.target.closest('[data-help]')) setTuto(true); });
 
 // ------------------------------------------------------------------ destinations & touches
 function destOptions() {
   const o = [];
-  (cfg.partylines?.list || []).forEach((p) => o.push({ type: 2, id: p.id, label: p.name, group: 'Partylines' }));
-  (cfg.beltpacks?.list || []).forEach((b, i) => o.push({ type: 1, id: i, label: `${b.name} (ID ${b.uid})`, group: 'Beltpacks' }));
-  (cfg.audio?.list || []).forEach((c) => o.push({ type: c.type, id: (c.dev << 8) | c.ch, label: `${c.name} (${c.dev}/${c.ch + 1})`, group: 'Audio Channels — ' + C.DEST_LABEL[c.type] }));
+  L('partylines').forEach((p) => o.push({ type: 2, id: p.id, label: p.name, group: 'Partylines' }));
+  L('beltpacks').forEach((b, i) => o.push({ type: 1, id: i, label: `${b.name} (ID ${b.uid})`, group: 'Beltpacks' }));
+  L('audio').forEach((c) => o.push({ type: c.type, id: (c.dev << 8) | c.ch, label: `${c.name}`, group: 'Audio Channels (' + C.DEST_LABEL[c.type] + ')' }));
   return o;
 }
 function destAllowed(funcId, type) {
@@ -236,29 +421,34 @@ function destLabel(d) {
   const o = destOptions().find((x) => x.type === d.type && x.id === d.id);
   return o ? o.label : `${C.DEST_LABEL[d.type] || 'Type ' + d.type} #${d.id} (introuvable)`;
 }
-function keysEditor(entity) {
+const openAdd = new Set();
+// Onglet "Keys" : cadres Key 1…6 et Reply, comme la page web (Function, Destination / Source, Additional Settings)
+function keysTab(entity, body, mark, redraw) {
   const names = ['Key 1', 'Key 2', 'Key 3', 'Key 4', 'Key 5', 'Key 6', 'Reply'];
   const opts = destOptions();
-  const rows = entity.keys.map((k, i) => {
+  const box = (k, i) => {
     const fi = C.funcInfo(cfg, k.func);
-    const funcSel = `<select data-k="${i}" data-f="func">${C.SAFE_FUNCS.map((f) => `<option value="${f.id}" ${f.id === fi.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}${fi.raw ? `<option value="${fi.id}" selected>${esc(fi.label)}</option>` : ''}</select>`;
-    const d0 = k.dests[0] || { type: 0, id: 0 };
-    let destSel = '<span class="muted">—</span>';
-    if (fi.dest) {
-      const groups = {};
-      opts.filter((o) => fi.raw || destAllowed(fi.id, o.type)).forEach((o) => (groups[o.group] = groups[o.group] || []).push(o));
-      const cur = d0.type ? `${d0.type}:${d0.id}` : '';
+    const funcSel = `<select data-k="${i}" data-f="func">${C.SAFE_FUNCS.filter((f) => i === 6 ? ['none', 'reply'].includes(f.id) || f.id === fi.id : true).map((f) => `<option value="${f.id}" ${f.id === fi.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}${fi.raw ? `<option value="${fi.id}" selected>${esc(fi.label)}</option>` : ''}</select>`;
+    let dest = '';
+    if (fi.dest && fi.id !== 'none') {
+      const d0 = k.dests[0] || { type: 0, id: 0 }, cur = d0.type ? `${d0.type}:${d0.id}` : '';
+      const groups = {}; opts.filter((o) => fi.raw || destAllowed(fi.id, o.type)).forEach((o) => (groups[o.group] = groups[o.group] || []).push(o));
       const known = opts.some((o) => `${o.type}:${o.id}` === cur);
-      destSel = `<select data-k="${i}" data-f="dest"><option value="">— choisir —</option>${!known && cur ? `<option value="${cur}" selected>${esc(destLabel(d0))}</option>` : ''}${Object.entries(groups).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map((o) => `<option value="${o.type}:${o.id}" ${`${o.type}:${o.id}` === cur ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</optgroup>`).join('')}</select>`;
-      if (k.dests.length > 1) destSel += `<div class="muted" style="font-size:11px">+ ${k.dests.length - 1} autre(s) destination(s) conservée(s) : ${k.dests.slice(1).map(destLabel).map(esc).join(', ')}</div>`;
+      dest = fr('Destination / Source', `<select data-k="${i}" data-f="dest"><option value="">—</option>${!known && cur ? `<option value="${cur}" selected>${esc(destLabel(d0))}</option>` : ''}${Object.entries(groups).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map((o) => `<option value="${o.type}:${o.id}" ${`${o.type}:${o.id}` === cur ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</optgroup>`).join('')}</select>`);
+      if (k.dests.length > 1) dest += `<p class="note">+ ${k.dests.length - 1} autre(s) destination(s) conservée(s) : ${k.dests.slice(1).map(destLabel).map(esc).join(', ')}</p>`;
     }
-    const modeSel = fi.id === 'none' ? '' : `<select data-k="${i}" data-f="mode">${C.KEY_MODES.map((m, j) => `<option value="${j}" ${k.mode === j ? 'selected' : ''}>${m}</option>`).join('')}${k.mode > 2 ? `<option value="${k.mode}" selected>Mode ${k.mode}</option>` : ''}</select>`;
-    return `<tr><td class="keyname">${names[i]}</td><td>${funcSel}</td><td>${destSel}</td><td>${modeSel}</td></tr>`;
-  }).join('');
-  return `<table class="keys"><tr><th style="width:70px">Touche</th><th style="width:230px">Function</th><th>Destination / Source</th><th style="width:130px">Mode</th></tr>${rows}</table>`;
-}
-function bindKeysEditor(root, entity, rerender) {
-  root.querySelectorAll('select[data-k]').forEach((s) => s.onchange = () => {
+    const isOpen = openAdd.has(i);
+    const add = fi.id === 'none' ? '' : `<div class="addset ${isOpen ? 'open' : ''}" data-add="${i}">Additional Settings</div>${isOpen ? `
+      ${fr('Mode', `<select data-k="${i}" data-f="mode">${C.KEY_MODES.map((m, j) => `<option value="${j}" ${k.mode === j ? 'selected' : ''}>${m}</option>`).join('')}${k.mode > 2 ? `<option value="${k.mode}" selected>Mode ${k.mode}</option>` : ''}</select>`)}
+      ${fr('Priority', `<span class="ro">${k.prio === 0 ? 'Standard' : 'valeur ' + k.prio + ' (conservée)'}</span>`)}
+      ${fr('Key Group', `<span class="ro">${k.group === 0 ? 'Off' : 'valeur ' + k.group + ' (conservée)'}</span>`)}` : ''}`;
+    return grp(names[i], fr('Function', funcSel) + dest + add);
+  };
+  const K = entity.keys;
+  body.innerHTML = `<div class="cols"><div>${[0, 2, 4, 6].map((i) => box(K[i], i)).join('')}</div><div>${[1, 3, 5].map((i) => box(K[i], i)).join('')}
+    <p class="note">Disposition des touches sur le beltpack : 1 à 4 sur la face avant, 5 et 6 sur les côtés, Reply en bas.</p></div></div>`;
+  $$('[data-add]', body).forEach((a) => a.onclick = () => { const i = +a.dataset.add; openAdd.has(i) ? openAdd.delete(i) : openAdd.add(i); redraw(); });
+  $$('select[data-k]', body).forEach((s) => s.onchange = () => {
     const i = +s.dataset.k, f = s.dataset.f; const keys = JSON.parse(JSON.stringify(entity.keys)); const k = keys[i];
     if (f === 'func') {
       if (s.value.startsWith('raw')) return;
@@ -266,279 +456,471 @@ function bindKeysEditor(root, entity, rerender) {
       k.func = C.funcCode(cfg, s.value);
       if (!info.dest) k.dests = [{ type: 0, id: 0 }];
       else if (k.dests[0] && k.dests[0].type && !destAllowed(info.id, k.dests[0].type)) k.dests = [{ type: 0, id: 0 }];
-      if (s.value === 'none') { k.mode = 0; k.prio = 0; k.group = 0; }
-      else if (s.value === 'tal' && k.mode === 0) k.mode = 2;
+      if (s.value === 'none') { k.mode = 0; k.prio = 0; k.group = 0; } else if (s.value === 'tal' && k.mode === 0) k.mode = 2;
     } else if (f === 'dest') {
       const [t, id] = s.value ? s.value.split(':').map(Number) : [0, 0];
       k.dests = [t ? { type: t, id } : { type: 0, id: 0 }].concat(k.dests.slice(1));
     } else if (f === 'mode') k.mode = +s.value;
-    C.setKeys(cfg, entity, keys);
-    rerender();
+    C.setKeys(cfg, entity, keys); mark(); redraw();
   });
 }
+function audioUsageTab(entity, body) {
+  const list = entity.audio || [];
+  body.innerHTML = grp('Audio Usage', list.length ? `<table class="dt"><tr><th>Type</th><th>Name</th><th>Utilisation</th></tr>${list.map((a) => `<tr><td>${C.DEST_LABEL[a.type] || a.type}</td><td>${esc(destLabel(a))}</td><td>${a.flags & 0x80 ? 'Talk - Always Listen' : a.flags & 1 ? 'touche' : 'appel entrant'}</td></tr>`).join('')}</table>` : '<p class="note">Aucun canal audio reçu.</p>')
+    + '<p class="note">Liste calculée automatiquement à partir des touches (le volume de chaque canal est conservé).</p>';
+}
 function keysSummary(e) {
-  if (!e.ok) return '<span class="muted">(contenu avancé conservé)</span>';
-  return e.keys.slice(0, 6).map((k, i) => {
-    const fi = C.funcInfo(cfg, k.func); if (fi.id === 'none') return '';
-    const d = k.dests[0];
-    return `<span class="pill" title="${esc(fi.label)}">${i + 1}: ${esc(fi.dest ? destLabel(d) : fi.label)}</span>`;
-  }).filter(Boolean).join(' ') || '<span class="muted">aucune</span>';
+  if (!e.ok) return '<span class="muted">(conservé)</span>';
+  return e.keys.slice(0, 6).map((k, i) => { const fi = C.funcInfo(cfg, k.func); if (fi.id === 'none') return ''; return `${i + 1}:${esc(fi.dest ? destLabel(k.dests[0]) : fi.label)}`; }).filter(Boolean).join(' · ') || '<span class="muted">—</span>';
 }
 
 // ------------------------------------------------------------------ pages
 const PAGES = {};
 PAGES.welcome = () => {
   $('#page').innerHTML = `<div class="welcome">
-    <h2>Préparer une config Bolero sans le matériel</h2>
-    <p class="sub">Crée ou modifie un fichier <span class="kbd">.bol</span> (Net Config) hors ligne, puis importe-le dans la page web Bolero avec <b>Settings ⚙ › Upload Net Config</b> une fois les antennes branchées.</p>
+    <div class="panel"><div class="ptop"><span class="title">Préparer une config Bolero sans le matériel</span></div>
+      <p>Crée ou modifie un fichier <span class="kbd">.bol</span> (Net Config) hors ligne, avec les mêmes pages et les mêmes intitulés que la page web des antennes. Ensuite, importe-le avec <b>⚙ Settings › Upload Net Config</b> une fois les antennes branchées.</p></div>
     <div class="choices">
-      <div class="choice" id="wNew"><h3>➕ Nouvelle config</h3><p>Part d'un modèle vierge : tu crées Partylines, Profiles, NSA… Les beltpacks s'appairent après l'import.</p></div>
-      <div class="choice" id="wOpen"><h3>📂 Ouvrir un .bol</h3><p>Modifie une config sauvegardée (Save Net Config). Les beltpacks déjà enregistrés sur ce réseau restent appairés.</p></div>
+      <div class="choice" id="wNew"><h3>Nouveau Network Space</h3><p>Part d'une config vierge. Tu crées Partylines, Profiles, IO Devices (NSA)… Les beltpacks s'appairent après l'import.</p></div>
+      <div class="choice" id="wOpen"><h3>Upload Net Config (.bol)</h3><p>Modifie une config sauvegardée (Save Net Config). Les beltpacks déjà enregistrés sur ce réseau restent appairés.</p></div>
     </div>
-    <div class="card"><b>Mode Standalone uniquement</b> (AES67 ou Link) : en Integrated/Artist, les touches se configurent dans Director, pas dans le .bol.</div>
-    <div class="warnbox">Outil non officiel, basé sur l'analyse de fichiers .bol réels. Garde toujours une copie de ton fichier d'origine, et teste l'import sur un système hors exploitation la première fois.</div>
+    <div class="notice inf">Mode <b>Standalone</b> (AES67 ou Link) uniquement : en Integrated/Artist, les touches se configurent dans Director.</div>
+    <div class="notice">Outil non officiel, basé sur l'analyse de fichiers .bol réels. Garde toujours une copie de ton fichier d'origine.</div>
   </div>`;
   $('#wNew').onclick = () => newDialog();
   $('#wOpen').onclick = () => $('#fileInput').click();
 };
 
-PAGES.network = () => {
+// ----- Antennas
+PAGES.antennas = () => {
+  const n = cfg.network, nb = L('beltpacks').length;
+  $('#page').innerHTML = warnBanner() + `
+    <div class="panel" id="pA"><button class="plus" title="Actions">+</button>
+      <div class="ptop"><span class="title">${esc(n ? n.name : '?')} | Connected Beltpacks: 0/${nb}</span><span class="sp"></span><span class="lab">Direct Edit: ${sw('disabled', false, true)}</span><button class="selall">Select All</button><button class="qm" data-help>?</button></div>
+      <div class="sub2">Standalone Mode</div>
+      <table class="rt"><thead><tr><th>Type</th><th>Status</th><th>Link</th><th>Error</th><th>Name</th><th>User ID</th><th>IP Address</th><th>Beltpacks</th><th>Edit</th><th>Info</th></tr></thead>
+      <tbody><tr><td colspan="10" class="empty">Hors ligne : les antennes ne sont pas dans le fichier .bol. Elles se rattachent au Network Space sur place (voir « Après import »).</td></tr></tbody></table>
+      <div class="foot">Total Devices: 0</div></div>
+    <div class="panel"><button class="plus" title="Actions" id="plusU">+</button>
+      <div class="ptop"><span class="title">Unassigned Devices: 0</span><span class="sp"></span><button class="selall">Select All</button><button class="qm" data-help>?</button></div>
+      <table class="rt"><thead><tr><th>Type</th><th>Status</th><th>Name</th><th>User ID</th><th>IP Address</th><th>Edit</th></tr></thead>
+      <tbody><tr><td colspan="6" class="empty">—</td></tr></tbody></table></div>`;
+  bindBanner();
+  $('#pA .plus').onclick = (e) => { e.stopPropagation(); openPop(e.target, [
+    ['Edit Network Space…', n ? editNetwork : null, 'Bloc réseau non lisible'], ['Registration Mode…'], '-',
+    ['Remove Selected Antennas/Devices'], ['Factory Reset Selected Antennas/Devices'], ['Reboot Selected Antennas/Devices'], ['Enable/Disable Radio Scanner'], ['Open Radio Scanner']]); };
+  $('#plusU').onclick = (e) => { e.stopPropagation(); openPop(e.target, [['Create Network Space with Selected Antennas/Devices'], ['Add Selected Antennas/Devices to Network Space']]); };
+};
+function editNetwork() {
   const n = cfg.network;
-  const fw = cfg.v11 ? 'firmware récent (après 3.1)' : 'firmware 3.1 ou plus ancien';
-  $('#page').innerHTML = `
-    <h2>Network Space</h2><p class="sub">Réglages généraux du réseau Bolero (équivalent de la page <b>Antennas › Edit Network Space</b>).</p>
-    ${cfg.warnings.length ? `<div class="warnbox">${cfg.warnings.map(esc).join('<br>')}</div>` : ''}
-    <div class="card"><div class="grid">
-      <label>Name</label><input type="text" id="netName" maxlength="32" value="${esc(n.name)}">
-      <label>Fichier</label><span>${esc(fileName || '(nouveau, pas encore enregistré)')}</span>
-      <label>Format détecté</label><span>${fw}</span>
-      <label>Contenu</label><span>${cfg.partylines.list.length} Partylines · ${cfg.profiles.list.length} Profiles · ${cfg.beltpacks.list.length} Beltpacks · ${cfg.io.list.length} IO Devices</span>
-    </div></div>
-    <div class="card"><h3 style="margin:0 0 10px;font-size:14px">Network Management <span class="muted" style="font-weight:400">(laisser par défaut sauf réseau géré)</span></h3><div class="grid">
-      <label>DSCP for PTP</label><input type="number" min="0" max="63" data-net="dscpPtp" value="${n.dscpPtp}">
-      <label>DSCP for RTP</label><input type="number" min="0" max="63" data-net="dscpRtp" value="${n.dscpRtp}">
-      <label>DSCP for Control</label><input type="number" min="0" max="63" data-net="dscpControl" value="${n.dscpControl}">
-      <label>Multicast Time-To-Live (TTL)</label><input type="number" min="1" max="255" data-net="ttl" value="${n.ttl}">
-    </div><p class="muted" style="margin:8px 0 0">Valeurs Riedel par défaut : 46 / 34 / 36 / TTL 16.</p></div>
-    <div class="card muted">Les antennes, le mode système (AES67/Link), l'Admin PIN et la licence <b>ne sont pas</b> dans le fichier .bol : ils restent sur les antennes. L'import remplace seulement la configuration (Partylines, Profiles, Beltpacks, IO Devices…).</div>`;
-  $('#netName').oninput = (e) => { n.name = e.target.value; setDirty(); };
-  document.querySelectorAll('[data-net]').forEach((i) => i.onchange = () => {
-    const max = i.dataset.net === 'ttl' ? 255 : 63; const v = Math.max(i.dataset.net === 'ttl' ? 1 : 0, Math.min(max, parseInt(i.value) || 0));
-    i.value = v; n[i.dataset.net] = v; setDirty();
+  const fields = ['name', 'dscpPtp', 'dscpRtp', 'dscpControl', 'ttl'];
+  const onSite = (v) => `<span class="ro" title="Réglé sur les antennes, pas modifiable hors ligne">${v}</span>`;
+  dlgEdit({
+    title: 'Network Space', items: [{ key: 0, label: n.name }], current: 0,
+    tabs: [{ id: 'gen', label: 'General' }, { id: 'ovr', label: 'Net Override', ro: true }],
+    snapshot: () => JSON.stringify(fields.map((f) => n[f])), restore: (k, s) => JSON.parse(s).forEach((v, i) => (n[fields[i]] = v)),
+    apply: () => { if (!n.name.trim()) { alert('Le nom ne peut pas être vide'); return false; } },
+    draw: (k, t, body, mark) => {
+      if (t === 'ovr') { body.innerHTML = keepTab('Net Override (réglages forcés sur les beltpacks)'); return; }
+      body.innerHTML = `<div class="cols"><div>
+        ${grp('General Settings', fr('Name:', `<input type="text" id="nwName" maxlength="32" value="${esc(n.name)}">`) + fr('System Mode:', onSite('sur l\'antenne')) + fr('Admin PIN:', onSite('sur l\'antenne')) + fr('RF Strength Level:', onSite('conservé')) + fr('Frequency Hopping Mode:', onSite('conservé')))}
+        ${grp('Network Management', fr('Multicast IP:', onSite('conservé')) + fr('DSCP for PTP:', `<input type="number" min="0" max="63" data-net="dscpPtp" value="${n.dscpPtp}">`) + fr('DSCP for RTP:', `<input type="number" min="0" max="63" data-net="dscpRtp" value="${n.dscpRtp}">`) + fr('DSCP for Control:', `<input type="number" min="0" max="63" data-net="dscpControl" value="${n.dscpControl}">`) + fr('Multicast Time-To-Live (TTL):', `<input type="number" min="1" max="255" data-net="ttl" value="${n.ttl}">`))}
+        <p class="note">Valeurs Riedel par défaut : DSCP 46 / 34 / 36, TTL 16. Ne les change que si l'informaticien du site le demande.</p>
+      </div><div>
+        ${grp('Time Settings', fr('Date Format:', onSite('conservé')) + fr('Time Format:', onSite('conservé')) + fr('Time Source:', onSite('conservé')))}
+        ${grp('PTP Settings', fr('PTP Domain:', onSite('conservé')))}
+        ${grp('Beltpack Radio Monitoring', fr('Free Timeslot Warning:', onSite('conservé')))}
+        <p class="note">Les champs grisés sont conservés tels quels dans le fichier ou réglés sur les antennes.</p>
+      </div></div>`;
+      $('#nwName', body).oninput = (e) => { n.name = e.target.value; mark(); };
+      $$('[data-net]', body).forEach((i) => i.onchange = () => {
+        const tt = i.dataset.net === 'ttl'; const v = Math.max(tt ? 1 : 0, Math.min(tt ? 255 : 63, parseInt(i.value) || 0));
+        i.value = v; n[i.dataset.net] = v; mark();
+      });
+    },
   });
-};
-
-PAGES.partylines = () => {
-  const P = cfg.partylines;
-  $('#page').innerHTML = `
-    <h2>Partylines</h2><p class="sub">Jusqu'à 12 Partylines (canaux de conférence) dans le Network Space.</p>
-    <div class="bar"><button class="primary" id="addPl" ${P.list.length >= 12 ? 'disabled' : ''}>+ Create Partyline</button><span class="muted">${P.list.length}/12</span></div>
-    <table><tr><th style="width:60px">Id</th><th>Name</th><th style="width:90px">Enabled</th><th style="width:130px">Show on Reply</th><th style="width:150px">Utilisée par</th><th style="width:80px"></th></tr>
-    ${P.list.map((p) => `<tr><td class="num">${p.id}</td><td><input type="text" data-pl="${p.id}" data-f="name" value="${esc(p.name)}" maxlength="32"></td>
-      <td><label class="switch"><input type="checkbox" data-pl="${p.id}" data-f="enabled" ${p.enabled ? 'checked' : ''}><span></span></label></td>
-      <td><label class="switch"><input type="checkbox" data-pl="${p.id}" data-f="showOnReply" ${p.showOnReply ? 'checked' : ''}><span></span></label></td>
-      <td class="muted">${usage(2, p.id)}</td>
-      <td><button class="small danger" data-delpl="${p.id}">Supprimer</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Aucune Partyline. Clique sur « Create Partyline ».</td></tr>'}
-    </table>`;
-  $('#addPl').onclick = () => {
-    const id = C.nextFreeId(P.list, 'id', 1, 12);
-    openDlg('Create Partyline', `<div class="grid"><label>Id</label><span>${id}</span><label>Name</label><input type="text" id="plName" maxlength="32" placeholder="ex. SON, LUMIERE, PLATEAU"></div>`,
-      [['Annuler'], ['Créer', () => { const v = $('#plName').value.trim(); if (!v) { alert('Donne un nom'); return false; } C.addPartyline(cfg, v); setDirty(); render(); }, 'primary']]);
-    setTimeout(() => $('#plName').focus(), 50);
-  };
-  document.querySelectorAll('[data-pl]').forEach((i) => i[i.type === 'checkbox' ? 'onchange' : 'oninput'] = () => {
-    const p = P.list.find((x) => x.id === +i.dataset.pl);
-    if (i.dataset.f === 'name') p.name = i.value; else p[i.dataset.f] = i.checked ? 1 : 0;
-    setDirty();
-  });
-  document.querySelectorAll('[data-delpl]').forEach((b) => b.onclick = () => {
-    const id = +b.dataset.delpl, p = P.list.find((x) => x.id === id);
-    if (confirm(`Supprimer la Partyline "${p.name}" ?\nLes touches qui l'utilisent seront vidées.`)) { C.removePartyline(cfg, id); setDirty(); render(); }
-  });
-};
-function usage(type, id) {
-  const pr = cfg.profiles.list.filter((e) => e.ok && e.keys.some((k) => k.func && k.dests.some((d) => d.type === type && d.id === id))).length;
-  const bp = cfg.beltpacks.list.filter((e) => e.ok && e.keys.some((k) => k.func && k.dests.some((d) => d.type === type && d.id === id))).length;
-  return `${pr} profil(s), ${bp} BP`;
 }
 
-PAGES.profiles = () => {
-  const P = cfg.profiles;
-  $('#page').innerHTML = `
-    <h2>Profiles</h2><p class="sub">Un profil = une « fonction » (SON, LUMIERE, REAL…) : touches et réglages appliqués à tous les beltpacks qui l'utilisent.</p>
-    <div class="bar"><button class="primary" id="addPr">+ Create Beltpack Profile</button></div>
-    <table><tr><th style="width:50px">Id</th><th style="width:220px">Name</th><th>Touches (Key 1–6)</th><th style="width:50px">BP</th><th style="width:190px"></th></tr>
-    ${P.list.map((p) => `<tr><td class="num">${p.id}</td><td>${esc(p.name)}</td><td>${keysSummary(p)}</td>
-      <td class="num">${cfg.beltpacks.list.filter((b) => b.profile === p.id).length}</td>
-      <td><button class="small" data-edpr="${p.id}" ${p.ok ? '' : 'disabled'}>Edit</button> <button class="small" data-cppr="${p.id}" ${p.ok ? '' : 'disabled'}>Copier</button> ${p.id ? `<button class="small danger" data-delpr="${p.id}">Supprimer</button>` : ''}</td></tr>`).join('')}
-    </table>`;
-  $('#addPr').onclick = () => createProfileDlg(0);
-  document.querySelectorAll('[data-edpr]').forEach((b) => b.onclick = () => editProfile(+b.dataset.edpr));
-  document.querySelectorAll('[data-cppr]').forEach((b) => b.onclick = () => createProfileDlg(+b.dataset.cppr));
-  document.querySelectorAll('[data-delpr]').forEach((b) => b.onclick = () => {
-    const p = P.list.find((x) => x.id === +b.dataset.delpr);
-    if (confirm(`Supprimer le profil "${p.name}" ?\nSes beltpacks passeront sur le Default Profile.`)) { C.removeProfile(cfg, p.id); setDirty(); render(); }
+// ----- IO Devices
+const ioEditable = () => cfg.io && cfg.audio && cfg.triggers;
+PAGES.iodevices = () => {
+  if (!cfg.io) { $('#page').innerHTML = warnBanner() + unreadable('IO Device Configurations'); bindBanner(); return; }
+  const I = L('io');
+  const audioCount = (n) => L('audio').filter((c) => c.dev === n.id).length;
+  const trigCount = (n) => n.trigIn.filter(Boolean).length + n.trigOut.filter(Boolean).length;
+  $('#page').innerHTML = warnBanner() + `
+    <div class="panel" id="pIo"><button class="plus" title="Actions">+</button>
+      ${topbar('IO Device Configurations')}
+      <table class="rt"><thead><tr><th>Locate</th><th>Type</th><th>Id</th><th>Config Name</th><th>Audio</th><th>Trigger</th><th>Serial</th><th>Connected To</th><th>Edit</th><th>Info</th></tr></thead><tbody>
+      ${I.map((n) => `<tr data-row="${n.id}"><td><span class="dot" title="non connecté (hors ligne)"></span></td><td>NSA-002A</td><td>${n.id}</td><td>${esc(n.name)}</td><td>${audioCount(n)}</td><td>${trigCount(n)}</td>
+        <td class="mono">${n.hw.some((x) => x) ? C.hex(n.hw).toUpperCase() : '—'}</td><td>—</td>
+        <td><button class="ib" data-ed="${n.id}" ${ioEditable() ? '' : 'disabled'}>${ICON.edit}</button></td><td><button class="ib" data-in="${n.id}">${ICON.info}</button></td></tr>`).join('') || '<tr><td colspan="10" class="empty">Aucune configuration. Clique sur + › Create IO Device Configuration.</td></tr>'}
+      </tbody></table></div>
+    <div class="panel"><button class="plus" title="Actions" id="plusIoU">+</button>
+      ${topbar('Unassigned / Unconnected IO Devices: 0')}
+      <table class="rt"><thead><tr><th>Locate</th><th>Type</th><th>Name</th><th>Serial</th><th>Net Name</th><th>Discover By</th><th>Info</th></tr></thead>
+      <tbody><tr><td colspan="7" class="empty">Hors ligne : les boîtiers NSA physiques apparaissent ici sur place. Tu leur assignes alors la configuration (Assign Hardware).</td></tr></tbody></table></div>`;
+  bindBanner(); bindRows('io', $('#pIo'));
+  $('#pIo .plus').onclick = (e) => { e.stopPropagation(); openPop(e.target, [
+    ['Create IO Device Configuration', ioEditable() ? createIo : null, 'Partie du fichier non lisible'],
+    ['Remove Selected Configurations', ioEditable() ? removeIo : null, 'Partie du fichier non lisible'], '-',
+    ['Assign Hardware'], ['Unassign Hardware'], ['Locate Selected IO Devices'], ['Reboot Selected IO Devices'], ['Change Device Name'], ['Firmware Update']]); };
+  $('#plusIoU').onclick = (e) => { e.stopPropagation(); openPop(e.target, [['Add Selected IO Devices'], ['Clear Assigned Net from Selected IO Devices'], ['Locate Selected IO Devices'], ['Firmware Update']]); };
+  $$('[data-ed]').forEach((b) => b.onclick = () => editIo(+b.dataset.ed));
+  $$('[data-in]').forEach((b) => b.onclick = () => infoIo(+b.dataset.in));
+};
+function createIo() {
+  const id = C.nextFreeId(L('io'), 'id', 1, 250);
+  dlgSimple('Create IO Device Configuration', grp('General', fr('ID:', `<span class="ro">${id}</span>`) + fr('Type:', '<span class="ro">NSA-002A</span>') + fr('Name:', '<input type="text" id="ioName" maxlength="24" placeholder="ex. NSA REGIE">'))
+    + '<p class="note">Le nom de configuration n\'est pas le nom du boîtier : tu associeras le vrai NSA à cette configuration après l\'import (Assign Hardware).</p>',
+  () => { const v = $('#ioName').value.trim(); if (!v) { alert('Donne un nom'); return false; } const n = C.addIoDevice(cfg, v); setDirty(); render(); setTimeout(() => editIo(n.id), 30); }, 'Create');
+  setTimeout(() => $('#ioName').focus(), 50);
+}
+function removeIo() {
+  const ids = selected('io').map(Number); if (!ids.length) { alert('Sélectionne d\'abord une ou plusieurs configurations (clic sur la ligne).'); return; }
+  const names = ids.map((id) => (L('io').find((x) => x.id === id) || {}).name).join(', ');
+  if (!confirm(`Remove Selected Configurations : ${names} ?\nLeurs Audio Channels, Triggers et les touches qui les utilisent seront supprimés.`)) return;
+  ids.forEach((id) => C.removeIoDevice(cfg, id)); selSet('io').clear(); setDirty(); render();
+}
+function infoIo(id) {
+  const n = L('io').find((x) => x.id === id);
+  dlgSimple('IO Device Information', grp('Configuration', fr('Name:', `<span class="ro">${esc(n.name)}</span>`) + fr('Id:', `<span class="ro">${n.id}</span>`) + fr('Type:', '<span class="ro">NSA-002A</span>') + fr('Audio Multicast IP:', `<span class="ro">${C.ipToStr(n.stream1)}</span>`))
+    + grp('Status', fr('Assigned Hardware:', `<span class="ro mono">${n.hw.some((x) => x) ? C.hex(n.hw).toUpperCase() : 'non assigné'}</span>`) + fr('Connection Status:', '<span class="ro">hors ligne</span>'))
+    + grp('Description', `<p class="note">${esc(n.description || '—')}</p>`), () => {}, 'Close');
+}
+function editIo(id) {
+  const items = L('io').map((n) => ({ key: n.id, label: n.name }));
+  const trig = (dev, type, idx) => L('triggers').find((t) => t.dev === dev && t.type === type && t.idx === idx);
+  dlgEdit({
+    title: 'Edit IO Device Config', items, current: id, tabs: [{ id: 'g', label: 'General' }],
+    snapshot: (k) => { const n = L('io').find((x) => x.id === k); return { n: { name: n.name, description: n.description, stream1: [...n.stream1], stream2: [...n.stream2], pairs: n.pairs, trigIn: [...n.trigIn], trigOut: [...n.trigOut] }, a: cfg.audio.list.slice(), aT: cfg.audio.tomb.slice(), names: cfg.audio.list.map((c) => c.name), tn: cfg.triggers.list.map((t) => t.name), rest: snapshotKeys() }; },
+    restore: (k, s) => { const n = L('io').find((x) => x.id === k); Object.assign(n, s.n, { stream1: Uint8Array.from(s.n.stream1), stream2: Uint8Array.from(s.n.stream2) }); cfg.audio.list = s.a; cfg.audio.tomb = s.aT; s.a.forEach((c, i) => (c.name = s.names[i])); cfg.triggers.list.forEach((t, i) => (t.name = s.tn[i] ?? t.name)); restoreKeys(s.rest); },
+    apply: (k) => { const n = L('io').find((x) => x.id === k); if (!n.name.trim()) { alert('Le nom ne peut pas être vide'); return false; } n.ts = C.nowTs(); },
+    draw: (k, t, body, mark, redraw) => {
+      const n = L('io').find((x) => x.id === k);
+      const chans = (i) => L('audio').filter((c) => c.dev === k && c.ch === i);
+      const pinSel = (arr, i, kind) => `<select data-pin="${kind}" data-i="${i}">${C.PIN_MODES.map((x, j) => `<option value="${j}" ${arr[i] === j ? 'selected' : ''}>${x}</option>`).join('')}${arr[i] > 4 ? `<option selected value="${arr[i]}">valeur ${arr[i]}</option>` : ''}</select>`;
+      const pinBox = (kind, i) => { const arr = kind === 'in' ? n.trigIn : n.trigOut; const tr = trig(k, kind === 'in' ? 7 : 8, i);
+        return `<div style="margin:0 0 8px"><b style="font-size:12.5px">${kind === 'in' ? 'Input' : 'Output'} Pin ${i + 1}</b>${fr('Pin Mode:', pinSel(arr, i, kind))}${tr ? fr('Trigger Name:', `<input type="text" maxlength="24" data-trn="${L('triggers').indexOf(tr)}" value="${esc(tr.name)}">`) : ''}</div>`; };
+      const pairBox = (p, i) => { const ch = chans(i); const nm = (type) => ch.find((c) => c.type === type);
+        let names = '';
+        if (p.mode === 1) names = fr('Input Name:', nameIn(nm(5))) + fr('Output Name:', nameIn(nm(6)));
+        else if (p.mode === 2) names = fr('Name:', nameIn(nm(3)));
+        else if (p.mode === 3) names = fr('Input Name:', nameIn(nm(5)));
+        else if (p.mode === 4) names = fr('Output Name:', nameIn(nm(6)));
+        return `<div style="margin:0 0 8px"><b style="font-size:12.5px">Pair ${i + 1} / In ${i + 1} / Out ${i + 1}</b>${fr('Type:', `<select data-pair="${i}">${C.PAIR_MODES.map((m, j) => `<option value="${j}" ${p.mode === j ? 'selected' : ''}>${m}</option>`).join('')}</select>`)}${names}</div>`; };
+      const nameIn = (c) => c ? `<input type="text" maxlength="24" data-acn="${L('audio').indexOf(c)}" value="${esc(c.name)}">` : '<span class="ro">—</span>';
+      body.innerHTML = `<div class="cols"><div>
+        ${grp('General', fr('ID:', `<span class="ro">${n.id}</span>`) + fr('Type:', '<span class="ro">NSA-002A</span>') + fr('Name:', `<input type="text" id="ioN" maxlength="24" value="${esc(n.name)}">`) + fr('Audio Multicast IP:', `<input type="text" id="ioIp" value="${C.ipToStr(n.stream1)}">`))}
+        ${grp('Triggers', [0, 1, 2].map((i) => i < n.trigIn.length ? pinBox('in', i) : '').join('') + [0, 1, 2].map((i) => i < n.trigOut.length ? pinBox('out', i) : '').join(''))}
+      </div><div>
+        ${grp('Description', `<div class="fr" style="grid-template-columns:1fr"><textarea id="ioD" maxlength="200">${esc(n.description || '')}</textarea></div>`)}
+        ${grp('Audio Channels', n.pairs.map(pairBox).join(''))}
+        <p class="note"><b>Unused</b> : paire désactivée · <b>4-Wire split</b> : entrée et sortie routables séparément · <b>4-Wire</b> : entrée + sortie liées (mix-minus) · <b>Input only</b> · <b>Output only</b>.</p>
+      </div></div>`;
+      $('#ioN', body).oninput = (e) => { n.name = e.target.value; mark(); };
+      $('#ioD', body).oninput = (e) => { n.description = e.target.value; mark(); };
+      $('#ioIp', body).onchange = (e) => { try { C.setIoMulticast(cfg, k, e.target.value); mark(); } catch (err) { alert(err.message); e.target.value = C.ipToStr(n.stream1); } };
+      $$('[data-pair]', body).forEach((s) => s.onchange = () => {
+        const i = +s.dataset.pair, mode = +s.value, old = chans(i);
+        if (old.length && !confirm('Changer le type supprime/recrée les canaux de cette paire (et vide les touches qui pointaient dessus). Continuer ?')) { s.value = n.pairs[i].mode; return; }
+        n.pairs = n.pairs.slice(); C.setPairMode(cfg, k, i, mode, old[0] && old[0].name); mark(); redraw();
+      });
+      $$('[data-acn]', body).forEach((inp) => inp.oninput = () => { L('audio')[+inp.dataset.acn].name = inp.value; mark(); });
+      $$('[data-trn]', body).forEach((inp) => inp.oninput = () => { L('triggers')[+inp.dataset.trn].name = inp.value; mark(); });
+      $$('[data-pin]', body).forEach((s) => s.onchange = () => { (s.dataset.pin === 'in' ? n.trigIn : n.trigOut)[+s.dataset.i] = +s.value; mark(); });
+    },
   });
+}
+// sauvegarde/restauration des touches (une modification de NSA peut vider des touches)
+function snapshotKeys() { return [...L('profiles'), ...L('beltpacks')].map((e) => e.ok ? JSON.stringify({ k: e.keys, a: e.audio }) : null); }
+function restoreKeys(s) { [...L('profiles'), ...L('beltpacks')].forEach((e, i) => { if (s[i]) { const x = JSON.parse(s[i]); e.keys = x.k; e.audio = x.a; } }); }
+
+// ----- Beltpacks
+let directEdit = false;
+PAGES.beltpacks = () => {
+  if (!cfg.beltpacks) { $('#page').innerHTML = warnBanner() + unreadable('Beltpacks'); bindBanner(); return; }
+  const B = L('beltpacks'), P = L('profiles');
+  const prName = (id) => (P.find((p) => p.id === id) || {}).name || (cfg.profiles ? '?' : 'Profil ' + id);
+  const prOpts = (cur) => P.map((p) => `<option value="${p.id}" ${p.id === cur ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  $('#page').innerHTML = warnBanner() + `
+    <div class="panel" id="pBp"><button class="plus" title="Actions">+</button>
+      ${topbar('', `<span class="lab">Disable Warnings: ${sw('disabled', false, true)}</span><span class="lab">Direct Edit: ${sw('id="de"', directEdit)}</span><span class="lab">Connected Only: ${sw('disabled', false, true)}</span>`)}
+      ${searchBox('Search in Beltpacks...')}
+      <table class="rt"><thead><tr><th>Type</th><th>Status</th><th>Name</th><th>ID</th><th>Profile</th><th>Antenna</th><th>▭</th><th>Edit</th><th>Info</th></tr></thead><tbody>
+      ${B.map((b, i) => `<tr data-row="${i}"><td title="Type non connu hors ligne">—</td><td><span class="dot" title="hors ligne"></span></td>
+        <td>${directEdit ? `<input type="text" data-bp="${i}" data-f="name" maxlength="24" value="${esc(b.name)}" style="width:150px">` : esc(b.name)}</td>
+        <td>${directEdit ? `<input type="number" min="0" max="999" data-bp="${i}" data-f="uid" value="${b.uid}" style="width:64px">` : b.uid}</td>
+        <td>${directEdit && cfg.profiles ? `<select data-bp="${i}" data-f="profile">${prOpts(b.profile)}</select>` : esc(prName(b.profile))}</td>
+        <td></td><td></td>
+        <td><button class="ib" data-ed="${i}">${ICON.edit}</button></td><td><button class="ib" data-in="${i}">${ICON.info}</button></td></tr>`).join('') || '<tr><td colspan="9" class="empty">Aucun beltpack enregistré dans ce fichier. Les beltpacks s\'enregistrent sur place (OTA/NFC) : prépare-les dans le « Plan d\'appairage ».</td></tr>'}
+      </tbody></table>
+      <div class="foot">Connected Beltpacks: 0/${B.length}</div></div>
+    <div class="notice inf noprint">Un nouveau beltpack ne peut pas être créé hors ligne : il reçoit sa clé d'appairage au moment de l'enregistrement (OTA ou NFC). Prépare la liste dans <a href="#" data-tab="plan"><b>Plan d'appairage</b></a> : après l'import, tu les enregistres, puis tu leur donnes Name, ID et Profile.</div>`;
+  bindBanner(); bindRows('bp', $('#pBp'));
+  $('#de').onchange = (e) => { directEdit = e.target.checked; render(); };
+  $$('[data-bp]').forEach((el) => el.onchange = () => {
+    const b = B[+el.dataset.bp], f = el.dataset.f;
+    if (f === 'name') b.name = el.value;
+    else if (f === 'uid') { b.uid = Math.max(0, Math.min(999, parseInt(el.value) || 0)); el.value = b.uid; }
+    else if (f === 'profile') { C.applyProfileToBeltpack(cfg, b, +el.value); toast('Profile appliqué : touches copiées depuis « ' + prName(+el.value) + ' »'); }
+    setDirty();
+  });
+  $$('#pBp [data-ed]').forEach((btn) => btn.onclick = () => editBp(+btn.dataset.ed));
+  $$('#pBp [data-in]').forEach((btn) => btn.onclick = () => infoBp(+btn.dataset.in));
+  const need = (fn) => () => { const s = selected('bp').map(Number); if (!s.length) { alert('Sélectionne d\'abord un ou plusieurs beltpacks (clic sur la ligne, ou Select All).'); return; } fn(s); };
+  $('#pBp .plus').onclick = (e) => { e.stopPropagation(); openPop(e.target, [
+    ['Change Profile', cfg.profiles ? need(changeProfileDlg) : null, 'Profiles non lisibles'],
+    ['Swap Configurations'],
+    ['Copy Configuration to Profile', cfg.profiles ? need(copyToProfileDlg) : null, 'Profiles non lisibles'],
+    ['Deregister', need(deregister)],
+    ['Locate'], ['Unlatch Keys'],
+    ['Clear Selected User IDs', need((s) => { s.forEach((i) => (B[i].uid = 0)); setDirty(); render(); })],
+    ['Auto-assign User IDs', need((s) => { const used = new Set(B.map((b) => b.uid).filter(Boolean)); let n = 1; s.forEach((i) => { if (!B[i].uid) { while (used.has(n)) n++; B[i].uid = n; used.add(n); } }); setDirty(); render(); })],
+    ['Registration Mode'], ['Clear Pre-Registered Nets'], ['Enable/Disable Beltpack Radio Monitoring'], ['Open Beltpack Monitor'], '-',
+    ["Copier vers le Plan d'appairage", () => { const plan = loadPlan(); B.forEach((b) => { if (!plan.some((x) => x.name === b.name && x.uid === b.uid)) plan.push({ name: b.name, uid: b.uid, profile: prName(b.profile), serial: C.hex(b.dev).slice(8, 14).toUpperCase(), note: '' }); }); savePlan(plan); toast('Ajouté au plan d\'appairage'); }],
+  ]); };
+};
+function changeProfileDlg(s) {
+  dlgSimple('Change Profile', grp('Profile', fr('Profile:', `<select id="cpSel">${L('profiles').map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>`)) + `<p class="note">${s.length} beltpack(s) sélectionné(s). Leurs touches seront remplacées par celles du profil.</p>`,
+    () => { const id = +$('#cpSel').value; s.forEach((i) => C.applyProfileToBeltpack(cfg, L('beltpacks')[i], id)); setDirty(); render(); });
+}
+function copyToProfileDlg(s) {
+  const b = L('beltpacks')[s[0]];
+  if (!b.ok) { alert('Les touches de ce beltpack ne sont pas lisibles.'); return; }
+  dlgSimple('Copy Configuration to Profile', grp('Profile', fr('Beltpack:', `<span class="ro">${esc(b.name)}</span>`) + fr('Nouveau Profile:', '<input type="text" id="ctp" maxlength="24">')) + '<p class="note">Crée un nouveau profil avec les touches de ce beltpack (les autres réglages viennent du profil actuel du beltpack).</p>',
+    () => { const v = $('#ctp').value.trim(); if (!v) { alert('Donne un nom'); return false; } const p = C.addProfile(cfg, v, b.profile); C.setKeys(cfg, p, JSON.parse(JSON.stringify(b.keys))); setDirty(); render(); toast('Profile « ' + v + ' » créé'); });
+}
+function deregister(s) {
+  const B = L('beltpacks');
+  if (!confirm(`Deregister ${s.length} beltpack(s) : ${s.map((i) => B[i].name).join(', ')} ?\nIl faudra les ré-enregistrer (OTA/NFC) pour les utiliser sur ce réseau.`)) return;
+  s.sort((a, b) => b - a).forEach((i) => C.removeBeltpack(cfg, i)); selSet('bp').clear(); setDirty(); render();
+}
+function infoBp(i) {
+  const b = L('beltpacks')[i];
+  dlgSimple('Beltpack Information', grp('General Information', fr('Name:', `<span class="ro">${esc(b.name)}</span>`) + fr('User ID:', `<span class="ro">${b.uid}</span>`) + fr('Profile:', `<span class="ro">${esc((L('profiles').find((p) => p.id === b.profile) || {}).name || b.profile)}</span>`) + fr('Serial (ID matériel):', `<span class="ro mono">${C.hex(b.dev).slice(8, 14).toUpperCase()}</span>`) + fr('Connection Status:', '<span class="ro">hors ligne</span>')), () => {}, 'Close');
+}
+const ENTITY_TABS = (extra = []) => [{ id: 'general', label: 'General' }, { id: 'audio', label: 'Audio', ro: true }, { id: 'keys', label: 'Keys' }, { id: 'rot', label: 'Rotaries', ro: true }, { id: 'qm', label: 'Quick Menu', ro: true },
+  { id: 'ao', label: 'Always-On', ro: true }, { id: 'trig', label: 'Trigger', ro: true }, { id: 'ot', label: 'On-Talk', ro: true }, { id: 'onb', label: 'On-Notification/Beep', ro: true }, { id: 'ov', label: 'On-VOX', ro: true }, { id: 'au', label: 'Audio Usage' }, ...extra];
+const TAB_NAMES = { audio: 'Audio (niveaux, filtres, VOX, Bluetooth)', rot: 'Rotaries', qm: 'Quick Menu', ao: 'Always-On', trig: 'Trigger', ot: 'On-Talk', onb: 'On-Notification/Beep', ov: 'On-VOX', ur: 'User Rights' };
+function editBp(i) {
+  openAdd.clear();
+  const B = L('beltpacks');
+  dlgEdit({
+    title: 'Edit Beltpack', items: B.map((b, j) => ({ key: j, label: b.name })), current: i, tabs: ENTITY_TABS(),
+    snapshot: (k) => { const b = B[k]; return JSON.stringify({ name: b.name, uid: b.uid, keys: b.keys, audio: b.audio }); },
+    restore: (k, s) => Object.assign(B[k], JSON.parse(s)),
+    apply: (k) => { const b = B[k]; if (b.uid && B.some((x, j) => j !== k && x.uid === b.uid)) { alert(`L'ID ${b.uid} est déjà utilisé par un autre beltpack.`); return false; } },
+    draw: (k, t, body, mark, redraw) => {
+      const b = B[k];
+      if (t === 'keys' || t === 'au') { if (!b.ok) { body.innerHTML = '<div class="keep">Les touches de ce beltpack ne sont pas lisibles (format non reconnu) : elles sont conservées telles quelles.</div>'; return; } }
+      if (t === 'keys') return keysTab(b, body, mark, redraw);
+      if (t === 'au') return audioUsageTab(b, body);
+      if (t !== 'general') { body.innerHTML = keepTab(TAB_NAMES[t]); return; }
+      body.innerHTML = `<div class="cols"><div>
+        ${grp('Name', fr('Name', `<input type="text" id="bN" maxlength="24" value="${esc(b.name)}">`) + fr('User Id', `<input type="number" id="bU" min="0" max="999" value="${b.uid}">`))}
+        ${grp('General', fr('Profile', `<span class="ro">${esc((L('profiles').find((p) => p.id === b.profile) || {}).name || b.profile)}</span>`) + fr('Headset Type, Display Mode, Language…', '<span class="ro">conservés</span>'))}
+      </div><div>
+        ${grp('Registration', fr('Serial (ID matériel)', `<span class="ro mono">${C.hex(b.dev).slice(8, 14).toUpperCase()}</span>`))}
+        <p class="note">Pour changer le profil : page Beltpacks › + › <b>Change Profile</b> (ou Direct Edit). Les autres réglages (Notification, Replay, Timeout, Display Brightness…) sont conservés tels quels.</p>
+      </div></div>`;
+      $('#bN', body).oninput = (e) => { b.name = e.target.value; mark(); };
+      $('#bU', body).onchange = (e) => { b.uid = Math.max(0, Math.min(999, parseInt(e.target.value) || 0)); e.target.value = b.uid; mark(); };
+    },
+  });
+}
+
+// ----- Profiles
+PAGES.profiles = () => {
+  if (!cfg.profiles) { $('#page').innerHTML = warnBanner() + unreadable('Profiles'); bindBanner(); return; }
+  const P = L('profiles');
+  $('#page').innerHTML = warnBanner() + `
+    <div class="panel" id="pPr"><button class="plus" title="Actions">+</button>
+      ${topbar('')}
+      <table class="rt"><thead><tr><th>Id</th><th>Name</th><th class="l">Keys 1–6</th><th>BP's</th><th>Edit</th></tr></thead><tbody>
+      ${P.map((p) => `<tr data-row="${p.id}"><td>${p.id}</td><td>${esc(p.name)}</td><td class="l" style="font-size:11.5px;color:#cfd2d6">${keysSummary(p)}</td><td>${L('beltpacks').filter((b) => b.profile === p.id).length}</td>
+        <td><button class="ib" data-ed="${p.id}" ${p.ok ? '' : 'disabled'}>${ICON.edit}</button></td></tr>`).join('')}
+      </tbody></table></div>`;
+  bindBanner(); bindRows('pr', $('#pPr'));
+  $$('#pPr [data-ed]').forEach((b) => b.onclick = () => editProfile(+b.dataset.ed));
+  $('#pPr .plus').onclick = (e) => { e.stopPropagation(); openPop(e.target, [
+    ['Create Beltpack Profile', () => createProfileDlg(0)],
+    ['Copy Beltpack Profile', () => { const s = selected('pr').map(Number); if (s.length !== 1) { alert('Sélectionne un seul profil à copier (clic sur la ligne).'); return; } createProfileDlg(s[0]); }],
+    ['Remove Selected Profiles', () => {
+      const s = selected('pr').map(Number).filter((id) => id !== 0); if (!s.length) { alert('Sélectionne d\'abord un ou plusieurs profils (le Default Profile ne peut pas être supprimé).'); return; }
+      if (!confirm(`Supprimer ${s.map((id) => P.find((p) => p.id === id).name).join(', ')} ?\nLeurs beltpacks passeront sur le Default Profile.`)) return;
+      s.forEach((id) => C.removeProfile(cfg, id)); selSet('pr').clear(); setDirty(); render();
+    }]]); };
 };
 function createProfileDlg(fromId) {
-  const src = cfg.profiles.list.find((p) => p.id === fromId);
-  openDlg(fromId ? `Copy Beltpack Profile (${src.name})` : 'Create Beltpack Profile', `<div class="grid"><label>Profil Name</label><input type="text" id="prName" maxlength="24" placeholder="ex. SON, LUMIERE, REAL"></div>
-    <p class="muted">${fromId ? 'Le nouveau profil reprend les touches et réglages de « ' + esc(src.name) + ' ».' : 'Le nouveau profil part du Default Profile (touches vides).'}</p>`,
-    [['Annuler'], ['Créer et éditer', () => {
-      const v = $('#prName').value.trim(); if (!v) { alert('Donne un nom'); return false; }
-      const p = C.addProfile(cfg, v, fromId); setDirty(); render(); setTimeout(() => editProfile(p.id), 30);
-    }, 'primary']]);
+  const src = L('profiles').find((p) => p.id === fromId);
+  dlgSimple(fromId ? 'Copy Beltpack Profile' : 'Create Beltpack Profile', grp('General', fr('Profil Name:', '<input type="text" id="prName" maxlength="24" placeholder="ex. SON, LUMIERE, REAL">'))
+    + `<p class="note">${fromId ? 'Le nouveau profil reprend tous les réglages de « ' + esc(src.name) + ' ».' : 'Le nouveau profil part du Default Profile.'}</p>`,
+  () => { const v = $('#prName').value.trim(); if (!v) { alert('Donne un nom'); return false; } const p = C.addProfile(cfg, v, fromId); setDirty(); render(); setTimeout(() => editProfile(p.id), 30); }, 'Create');
   setTimeout(() => $('#prName').focus(), 50);
 }
 function editProfile(id) {
-  const p = cfg.profiles.list.find((x) => x.id === id);
-  const backup = JSON.stringify({ k: p.keys, a: p.audio, n: p.name, b: p.bpName });
-  const nb = () => cfg.beltpacks.list.filter((b) => b.profile === id).length;
-  const draw = () => {
-    $('#dlgBody').innerHTML = `<div class="grid" style="margin-bottom:12px">
-      <label>Profil Name</label><input type="text" id="epName" maxlength="24" value="${esc(p.name)}">
-      <label>Profil Id</label><span>${p.id}</span>
-      <label>Name (nom des beltpacks)</label><input type="text" id="epBp" maxlength="24" value="${esc(p.bpName)}">
-    </div><h4 style="margin:6px 0">Keys</h4>${keysEditor(p)}
-    <p class="muted" style="font-size:12px">Les autres réglages du profil (audio, luminosité, quick menu…) sont conservés tels quels.</p>
-    ${nb() ? `<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="epProp" checked> Appliquer aussi les touches aux ${nb()} beltpack(s) qui utilisent ce profil (comme la page web Riedel)</label>` : ''}`;
-    bindKeysEditor($('#dlgBody'), p, draw);
-    $('#epName').oninput = (e) => (p.name = e.target.value);
-    $('#epBp').oninput = (e) => (p.bpName = e.target.value);
-  };
-  openDlg('Edit Profile — ' + p.name, '', [['Annuler', () => { const b = JSON.parse(backup); p.keys = b.k; p.audio = b.a; p.name = b.n; p.bpName = b.b; render(); }],
-    ['Apply & Close', () => { if (!p.name.trim()) { alert('Nom vide'); return false; } p.ts = C.nowTs(); const prop = $('#epProp'); if (prop && prop.checked) C.propagateProfile(cfg, p); setDirty(); render(); }, 'primary']], true);
-  draw();
+  openAdd.clear();
+  const P = L('profiles');
+  dlgEdit({
+    title: 'Edit Profile', items: P.filter((p) => p.ok).map((p) => ({ key: p.id, label: p.name })), current: id, tabs: ENTITY_TABS([{ id: 'ur', label: 'User Rights', ro: true }]), tab: 'general',
+    snapshot: (k) => { const p = P.find((x) => x.id === k); return JSON.stringify({ name: p.name, bpName: p.bpName, keys: p.keys, audio: p.audio }); },
+    restore: (k, s) => Object.assign(P.find((x) => x.id === k), JSON.parse(s)),
+    apply: (k) => {
+      const p = P.find((x) => x.id === k); if (!p.name.trim()) { alert('Le nom ne peut pas être vide'); return false; }
+      p.ts = C.nowTs(); const n = C.propagateProfile(cfg, p); if (n) toast(`Appliqué aux ${n} beltpack(s) qui utilisent ce profil`);
+    },
+    draw: (k, t, body, mark, redraw) => {
+      const p = P.find((x) => x.id === k);
+      if (t === 'keys') return keysTab(p, body, mark, redraw);
+      if (t === 'au') return audioUsageTab(p, body);
+      if (t !== 'general') { body.innerHTML = keepTab(TAB_NAMES[t]); return; }
+      body.innerHTML = `<div class="cols"><div>
+        ${grp('General', fr('Profil Name', `<input type="text" id="pN" maxlength="24" value="${esc(p.name)}">`) + fr('Profil Id', `<span class="ro">${p.id}</span>`) + fr('Headset Type, Display Mode, Language…', '<span class="ro">conservés</span>'))}
+        ${grp('Name', fr('Name', `<input type="text" id="pB" maxlength="24" value="${esc(p.bpName)}">`) + '<p class="note">Nom de base donné aux beltpacks enregistrés avec ce profil.</p>')}
+      </div><div>
+        <p class="note">Comme dans la page web : les changements d'un profil sont appliqués à tous les beltpacks qui l'utilisent (${L('beltpacks').filter((b) => b.profile === p.id).length} beltpack(s)).</p>
+        <p class="note">Notification, Replay, Timeout, Display Brightness, Registration… sont conservés tels quels.</p>
+      </div></div>`;
+      $('#pN', body).oninput = (e) => { p.name = e.target.value; mark(); };
+      $('#pB', body).oninput = (e) => { p.bpName = e.target.value; mark(); };
+    },
+  });
 }
 
-PAGES.beltpacks = () => {
-  const B = cfg.beltpacks;
-  const prOpts = (sel) => cfg.profiles.list.map((p) => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
-  $('#page').innerHTML = `
-    <h2>Beltpacks</h2><p class="sub">Beltpacks <b>déjà enregistrés</b> dans ce réseau (Direct Edit : nom, User ID, profil).</p>
-    <div class="okbox">Un nouveau beltpack ne peut pas être créé hors ligne : il reçoit sa clé d'appairage au moment de l'enregistrement (OTA ou NFC). Prépare-les dans l'onglet <a href="#" data-tab="plan" style="color:inherit"><b>Plan d'appairage</b></a> : après l'import, tu les enregistres puis tu leur donnes nom, ID et profil.</div>
-    ${B.list.length ? '' : '<p class="muted">Aucun beltpack dans cette configuration.</p>'}
-    ${B.list.length ? `<table><tr><th style="width:90px" title="Identifiant matériel lu dans le fichier">ID matériel</th><th style="width:240px">Name</th><th style="width:90px">User ID</th><th style="width:190px">Profile</th><th>Touches</th><th style="width:170px"></th></tr>
-    ${B.list.map((b, i) => `<tr><td class="mono muted">${C.hex(b.dev).slice(8, 14).toUpperCase()}</td>
-      <td><input type="text" data-bp="${i}" data-f="name" maxlength="24" value="${esc(b.name)}"></td>
-      <td><input type="number" min="0" max="999" data-bp="${i}" data-f="uid" value="${b.uid}" style="width:70px"></td>
-      <td><select data-bp="${i}" data-f="profile">${prOpts(b.profile)}</select></td>
-      <td>${keysSummary(b)}</td>
-      <td><button class="small" data-edbp="${i}" ${b.ok ? '' : 'disabled'}>Keys</button> <button class="small danger" data-delbp="${i}">Deregister</button></td></tr>`).join('')}</table>
-    <div class="bar" style="margin-top:10px"><button id="autoId">Auto-assign User IDs</button><button id="toPlan">Copier vers le Plan d'appairage</button></div>` : ''}`;
-  document.querySelectorAll('[data-bp]').forEach((el) => el.onchange = () => {
-    const b = B.list[+el.dataset.bp], f = el.dataset.f;
-    if (f === 'name') b.name = el.value;
-    else if (f === 'uid') b.uid = Math.max(0, Math.min(999, parseInt(el.value) || 0));
-    else if (f === 'profile') { C.applyProfileToBeltpack(cfg, b, +el.value); toast('Profil appliqué : touches copiées depuis « ' + cfg.profiles.list.find((p) => p.id === +el.value).name + ' »'); render(); }
-    setDirty();
-  });
-  document.querySelectorAll('[data-edbp]').forEach((btn) => btn.onclick = () => editBpKeys(+btn.dataset.edbp));
-  document.querySelectorAll('[data-delbp]').forEach((btn) => btn.onclick = () => {
-    const b = B.list[+btn.dataset.delbp];
-    if (confirm(`Deregister "${b.name}" ?\nIl faudra le ré-enregistrer (OTA/NFC) pour l'utiliser sur ce réseau.`)) { C.removeBeltpack(cfg, +btn.dataset.delbp); setDirty(); render(); }
-  });
-  const ai = $('#autoId'); if (ai) ai.onclick = () => { const used = new Set(B.list.map((b) => b.uid).filter(Boolean)); let n = 1; B.list.forEach((b) => { if (!b.uid) { while (used.has(n)) n++; b.uid = n; used.add(n); } }); setDirty(); render(); };
-  const tp = $('#toPlan'); if (tp) tp.onclick = () => { const plan = loadPlan(); B.list.forEach((b) => { if (!plan.some((x) => x.name === b.name && x.uid === b.uid)) plan.push({ name: b.name, uid: b.uid, profile: (cfg.profiles.list.find((p) => p.id === b.profile) || {}).name || '', serial: C.hex(b.dev).slice(8, 14).toUpperCase(), note: '' }); }); savePlan(plan); toast('Ajouté au plan'); render(); };
+// ----- Partylines
+PAGES.partylines = () => {
+  if (!cfg.partylines) { $('#page').innerHTML = warnBanner() + unreadable('Partylines'); bindBanner(); return; }
+  const P = L('partylines');
+  $('#page').innerHTML = warnBanner() + `
+    <div class="panel" id="pPl"><button class="plus" title="Actions">+</button>
+      ${topbar('')}
+      <table class="rt"><thead><tr><th>Id</th><th>Name</th><th>Enabled</th><th>Edit</th></tr></thead><tbody>
+      ${P.map((p) => `<tr data-row="${p.id}"><td>${p.id}</td><td>${esc(p.name)}</td><td class="ck">${p.enabled ? '✓' : '✕'}</td><td><button class="ib" data-ed="${p.id}">${ICON.edit}</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Aucune Partyline. Clique sur + › Create Partyline.</td></tr>'}
+      </tbody></table>
+      <div class="foot">Configured Partylines: ${P.length}</div></div>`;
+  bindBanner(); bindRows('pl', $('#pPl'));
+  $$('#pPl [data-ed]').forEach((b) => b.onclick = () => editPartyline(+b.dataset.ed));
+  $('#pPl .plus').onclick = (e) => { e.stopPropagation(); openPop(e.target, [
+    ['Create Partyline', P.length >= 12 ? null : () => {
+      const id = C.nextFreeId(P, 'id', 1, 12);
+      dlgSimple('Create Partyline', grp('Partyline', fr('Id:', `<span class="ro">${id}</span>`) + fr('Name:', '<input type="text" id="plName" maxlength="32" placeholder="ex. SON, LUMIERE, PLATEAU">')),
+        () => { const v = $('#plName').value.trim(); if (!v) { alert('Donne un nom'); return false; } C.addPartyline(cfg, v); setDirty(); render(); }, 'Create');
+      setTimeout(() => $('#plName').focus(), 50);
+    }, 'Maximum 12 Partylines'],
+    ['Remove selected Partylines', () => {
+      const s = selected('pl').map(Number); if (!s.length) { alert('Sélectionne d\'abord une ou plusieurs Partylines (clic sur la ligne).'); return; }
+      if (!confirm(`Supprimer ${s.map((id) => P.find((p) => p.id === id).name).join(', ')} ?\nLes touches qui les utilisent seront vidées.`)) return;
+      s.forEach((id) => C.removePartyline(cfg, id)); selSet('pl').clear(); setDirty(); render();
+    }]]); };
 };
-function editBpKeys(i) {
-  const b = cfg.beltpacks.list[i];
-  const backup = JSON.stringify({ k: b.keys, a: b.audio });
-  const draw = () => { $('#dlgBody').innerHTML = `<p class="muted">Profil : <b>${esc((cfg.profiles.list.find((p) => p.id === b.profile) || {}).name || '?')}</b>. Modifier ici ne change que ce beltpack.</p>${keysEditor(b)}`; bindKeysEditor($('#dlgBody'), b, draw); };
-  openDlg('Edit Beltpack — ' + b.name + ' (ID ' + b.uid + ')', '', [['Annuler', () => { const x = JSON.parse(backup); b.keys = x.k; b.audio = x.a; }], ['Apply & Close', () => { setDirty(); render(); }, 'primary']], true);
-  draw();
-}
-
-PAGES.iodevices = () => {
-  const I = cfg.io;
-  $('#page').innerHTML = `
-    <h2>IO Devices</h2><p class="sub">Configurations des NSA-002A (interfaces 4-wire / audio / GPIO). Une configuration se prépare hors ligne puis s'associe au boîtier physique après l'import (<b>Assign Hardware</b>).</p>
-    <div class="bar"><button class="primary" id="addIo">+ Create IO Device Configuration</button></div>
-    ${I.list.length ? `<table><tr><th style="width:50px">Id</th><th style="width:110px">Type</th><th>Name</th><th>Audio (In/Out/4-Wire)</th><th style="width:140px">Multicast IP</th><th style="width:140px">Hardware</th><th style="width:150px"></th></tr>
-    ${I.list.map((n) => { const ch = cfg.audio.list.filter((c) => c.dev === n.id); const c = (t) => ch.filter((x) => x.type === t).length;
-      return `<tr><td class="num">${n.id}</td><td>NSA-002A</td><td>${esc(n.name)}</td><td>${c(5)} / ${c(6)} / ${c(3)}</td><td class="mono">${C.ipToStr(n.stream1)}</td>
-      <td class="muted">${n.hw.some((x) => x) ? 'assigné (' + C.hex(n.hw).toUpperCase() + ')' : 'non assigné'}</td>
-      <td><button class="small" data-edio="${n.id}">Edit</button> <button class="small danger" data-delio="${n.id}">Supprimer</button></td></tr>`; }).join('')}</table>` : '<p class="muted">Aucune configuration NSA.</p>'}`;
-  $('#addIo').onclick = () => {
-    openDlg('Create IO Device Configuration', `<div class="grid"><label>Type</label><span>NSA-002A</span><label>Name</label><input type="text" id="ioName" maxlength="24" placeholder="ex. NSA REGIE"></div>`,
-      [['Annuler'], ['Créer et éditer', () => { const v = $('#ioName').value.trim(); if (!v) { alert('Donne un nom'); return false; } const n = C.addIoDevice(cfg, v); setDirty(); render(); setTimeout(() => editIo(n.id), 30); }, 'primary']]);
-    setTimeout(() => $('#ioName').focus(), 50);
-  };
-  document.querySelectorAll('[data-edio]').forEach((b) => b.onclick = () => editIo(+b.dataset.edio));
-  document.querySelectorAll('[data-delio]').forEach((b) => b.onclick = () => {
-    const n = I.list.find((x) => x.id === +b.dataset.delio);
-    if (confirm(`Supprimer la configuration "${n.name}" ?\nSes Audio Channels, Triggers et les touches qui les utilisent seront supprimés.`)) { C.removeIoDevice(cfg, n.id); setDirty(); render(); }
+function editPartyline(id) {
+  const P = L('partylines');
+  dlgEdit({
+    title: 'Edit Partyline', items: P.map((p) => ({ key: p.id, label: p.name })), current: id, tabs: [{ id: 'g', label: 'General' }],
+    snapshot: (k) => JSON.stringify(P.find((p) => p.id === k)), restore: (k, s) => Object.assign(P.find((p) => p.id === k), JSON.parse(s)),
+    apply: (k) => { if (!P.find((p) => p.id === k).name.trim()) { alert('Le nom ne peut pas être vide'); return false; } },
+    draw: (k, t, body, mark) => {
+      const p = P.find((x) => x.id === k);
+      body.innerHTML = `<div style="max-width:520px;margin:0 auto">${grp('Partyline', fr('Name', `<input type="text" id="plN" maxlength="32" value="${esc(p.name)}">`) + fr('Id', `<span class="ro">${p.id}</span>`) + fr('Enabled', sw('id="plE"', p.enabled)) + fr('Show on Reply', sw('id="plR"', p.showOnReply)))}
+        <p class="note"><b>Enabled</b> : une Partyline désactivée n'apparaît pas sur les beltpacks. <b>Show on Reply</b> : la touche Reply peut répondre dans cette Partyline.</p></div>`;
+      $('#plN', body).oninput = (e) => { p.name = e.target.value; mark(); };
+      $('#plE', body).onchange = (e) => { p.enabled = e.target.checked ? 1 : 0; mark(); };
+      $('#plR', body).onchange = (e) => { p.showOnReply = e.target.checked ? 1 : 0; mark(); };
+    },
   });
-};
-function editIo(id) {
-  const n = cfg.io.list.find((x) => x.id === id);
-  const chName = (idx) => { const c = cfg.audio.list.find((x) => x.dev === id && x.ch === idx); return c ? c.name : ''; };
-  const draw = () => {
-    $('#dlgBody').innerHTML = `<div class="grid" style="margin-bottom:14px">
-      <label>ID</label><span>${n.id}</span><label>Type</label><span>NSA-002A</span>
-      <label>Name</label><input type="text" id="ioN" maxlength="24" value="${esc(n.name)}">
-      <label>Multicast IP</label><input type="text" id="ioIp" value="${C.ipToStr(n.stream1)}" style="max-width:180px">
-    </div>
-    <h4 style="margin:4px 0">Audio Channels</h4>
-    <table><tr><th style="width:60px">Pair</th><th style="width:170px">Mode</th><th>Name</th><th>Canaux créés</th></tr>
-    ${n.pairs.map((p, i) => `<tr><td class="num">${i + 1}</td><td><select data-pair="${i}">${C.PAIR_MODES.map((m, j) => `<option value="${j}" ${p.mode === j ? 'selected' : ''}>${m}</option>`).join('')}</select></td>
-      <td>${p.mode ? `<input type="text" data-pname="${i}" maxlength="24" value="${esc(chName(i))}">` : '<span class="muted">—</span>'}</td>
-      <td>${cfg.audio.list.filter((c) => c.dev === id && c.ch === i).map((c) => pillType(c.type)).join(' ') || '<span class="muted">—</span>'}</td></tr>`).join('')}</table>
-    <h4 style="margin:14px 0 4px">Triggers (GPI/O)</h4>
-    <table><tr><th>Pin</th><th>Pin Mode</th></tr>
-    ${n.trigIn.map((m, i) => `<tr><td>Input Pin ${i + 1}</td><td><select data-tin="${i}">${C.PIN_MODES.map((x, j) => `<option value="${j}" ${m === j ? 'selected' : ''}>${x}</option>`).join('')}${m > 4 ? `<option selected value="${m}">valeur ${m}</option>` : ''}</select></td></tr>`).join('')}
-    ${n.trigOut.map((m, i) => `<tr><td>Output Pin ${i + 1}</td><td><select data-tout="${i}">${C.PIN_MODES.map((x, j) => `<option value="${j}" ${m === j ? 'selected' : ''}>${x}</option>`).join('')}${m > 4 ? `<option selected value="${m}">valeur ${m}</option>` : ''}</select></td></tr>`).join('')}</table>`;
-    $('#ioN').oninput = (e) => (n.name = e.target.value);
-    $('#ioIp').onchange = (e) => { try { C.setIoMulticast(cfg, id, e.target.value); } catch (err) { alert(err.message); e.target.value = C.ipToStr(n.stream1); } };
-    document.querySelectorAll('[data-pair]').forEach((s) => s.onchange = () => {
-      const i = +s.dataset.pair, mode = +s.value; const old = cfg.audio.list.filter((c) => c.dev === id && c.ch === i);
-      if (old.length && mode !== n.pairs[i].mode && !confirm('Changer le mode supprime/recrée les canaux de cette paire (et vide les touches qui pointaient dessus). Continuer ?')) { s.value = n.pairs[i].mode; return; }
-      C.setPairMode(cfg, id, i, mode, old[0] && old[0].name); draw();
-    });
-    document.querySelectorAll('[data-pname]').forEach((inp) => inp.oninput = () => cfg.audio.list.filter((c) => c.dev === id && c.ch === +inp.dataset.pname).forEach((c) => (c.name = inp.value)));
-    document.querySelectorAll('[data-tin]').forEach((s) => s.onchange = () => (n.trigIn[+s.dataset.tin] = +s.value));
-    document.querySelectorAll('[data-tout]').forEach((s) => s.onchange = () => (n.trigOut[+s.dataset.tout] = +s.value));
-  };
-  openDlg('Edit IO Device — ' + n.name, '', [['Fermer', () => { setDirty(); render(); }, 'primary']], true);
-  draw();
 }
-function pillType(t) { return `<span class="pill ${t === 3 ? 'fw' : t === 5 ? 'in' : 'out'}">${C.DEST_LABEL[t]}</span>`; }
 
+// ----- Audio Channels
+let showActive = false;
 PAGES.audio = () => {
-  const A = cfg.audio;
-  $('#page').innerHTML = `
-    <h2>Audio Channels</h2><p class="sub">Canaux audio des NSA. Ils se créent dans <b>IO Devices</b> (mode de chaque paire), ici tu règles nom et niveaux.</p>
-    ${A.list.length ? `<table><tr><th style="width:90px">Type</th><th>Name</th><th style="width:150px">IO Device ID / Ch</th><th>IO Device</th><th style="width:130px">Input Gain (dB)</th><th style="width:130px">Priority Dim (dB)</th><th style="width:130px">Utilisé par</th></tr>
-    ${A.list.map((c, i) => { const n = cfg.io.list.find((x) => x.id === c.dev);
-      return `<tr><td>${pillType(c.type)}</td><td><input type="text" data-ac="${i}" data-f="name" maxlength="24" value="${esc(c.name)}"></td><td class="num">${c.dev} / ${c.ch + 1}</td><td>${esc(n ? n.name : '?')}</td>
-      <td>${c.type === 6 ? '<span class="muted">—</span>' : `<input type="number" min="-12" max="12" data-ac="${i}" data-f="gain" value="${s8(c.settings[1])}" style="width:70px">`}</td>
-      <td><input type="number" min="-72" max="0" data-ac="${i}" data-f="dim" value="${s8(c.settings[3])}" style="width:70px"></td>
-      <td class="muted">${usage(c.type, (c.dev << 8) | c.ch)}</td></tr>`; }).join('')}</table>` : '<p class="muted">Aucun canal. Crée d\'abord une configuration NSA dans <b>IO Devices</b>.</p>'}
-    <p class="muted" style="margin-top:10px">VOX, Output Gain, Always-On… sont conservés tels quels (valeurs par défaut pour les nouveaux canaux).</p>`;
-  document.querySelectorAll('[data-ac]').forEach((el) => el.onchange = () => {
-    const c = A.list[+el.dataset.ac], f = el.dataset.f;
-    if (f === 'name') c.name = el.value;
-    else if (f === 'gain') { const v = Math.max(-12, Math.min(12, parseInt(el.value) || 0)); el.value = v; c.settings[1] = u8(v); }
-    else if (f === 'dim') { const v = Math.max(-72, Math.min(0, parseInt(el.value) || 0)); el.value = v; c.settings[3] = u8(v); }
-    setDirty();
-  });
+  if (!cfg.audio) { $('#page').innerHTML = warnBanner() + unreadable('Audio Channels'); bindBanner(); return; }
+  const A = L('audio');
+  const typeIcon = (t) => `<span title="${C.DEST_LABEL[t]}" style="font-size:11.5px">${t === 5 ? '⇥ Input' : t === 6 ? 'Output ⇥' : '⇄ 4-Wire'}</span>`;
+  $('#page').innerHTML = warnBanner() + `
+    <div class="panel" id="pAc"><button class="plus" title="Actions">+</button>
+      ${topbar('Audio Channels', `<span class="lab">Show Active Only: ${sw('id="sa"', showActive)}</span>`)}
+      ${searchBox('Search in Audio Channels...')}
+      <table class="rt"><thead><tr><th>Type</th><th>Name</th><th>IO Device ID / Channel Number</th><th>IO Device</th><th>Edit</th></tr></thead><tbody>
+      ${A.map((c, i) => { const n = L('io').find((x) => x.id === c.dev); const used = usageCount(c.type, (c.dev << 8) | c.ch);
+        return showActive && !used ? '' : `<tr data-row="${i}"><td>${typeIcon(c.type)}</td><td>${esc(c.name)}</td><td>${c.dev} / ${c.ch + 1}</td><td>${esc(n ? n.name : '?')}</td><td><button class="ib" data-ed="${i}">${ICON.edit}</button></td></tr>`; }).join('') || '<tr><td colspan="5" class="empty">Aucun canal. Les Audio Channels se créent dans IO Devices (type de chaque paire du NSA).</td></tr>'}
+      </tbody></table>
+      <div class="foot">Audio Channels: ${A.length}</div></div>`;
+  bindBanner(); bindRows('ac', $('#pAc'));
+  $('#sa').onchange = (e) => { showActive = e.target.checked; render(); };
+  $$('#pAc [data-ed]').forEach((b) => b.onclick = () => editAudio(+b.dataset.ed));
+  $('#pAc .plus').onclick = (e) => { e.stopPropagation(); openPop(e.target, [['Copy AudioChannels Config'], ['Reset to Defaults']]); };
 };
-
-PAGES.triggers = () => {
-  const T = cfg.triggers;
-  $('#page').innerHTML = `
-    <h2>Triggers</h2><p class="sub">GPIO des NSA (TI = trigger input, TO = trigger output). Créés automatiquement avec chaque configuration NSA.</p>
-    ${T.list.length ? `<table><tr><th style="width:90px">Type</th><th>Name</th><th style="width:130px">IO Device ID / GPI</th><th>IO Device</th><th style="width:90px">Enabled</th><th style="width:150px">Mode</th></tr>
-    ${T.list.map((t, i) => { const n = cfg.io.list.find((x) => x.id === t.dev);
-      return `<tr><td><span class="pill ${t.type === 7 ? 'in' : 'out'}">${t.type === 7 ? 'input' : 'output'}</span></td><td><input type="text" data-tr="${i}" data-f="name" maxlength="24" value="${esc(t.name)}"></td><td class="num">${t.dev} / ${t.idx + 1}</td><td>${esc(n ? n.name : '?')}</td>
-      <td><label class="switch"><input type="checkbox" data-tr="${i}" data-f="enabled" ${t.enabled ? 'checked' : ''}><span></span></label></td>
-      <td><select data-tr="${i}" data-f="force">${C.TRIGGER_FORCE.map((m, j) => `<option value="${j}" ${t.force === j ? 'selected' : ''}>${m}</option>`).join('')}</select></td></tr>`; }).join('')}</table>` : '<p class="muted">Aucun trigger.</p>'}
-    <p class="muted" style="margin-top:10px">Les Virtual Triggers ne sont pas gérés par cet outil (à créer dans la page web après l'import).</p>`;
-  document.querySelectorAll('[data-tr]').forEach((el) => el.onchange = () => {
-    const t = T.list[+el.dataset.tr], f = el.dataset.f;
-    if (f === 'name') t.name = el.value; else if (f === 'enabled') t.enabled = el.checked ? 1 : 0; else t.force = +el.value;
-    setDirty();
+function usageCount(type, id) { return [...L('profiles'), ...L('beltpacks')].filter((e) => e.ok && e.keys.some((k) => k.func && k.dests.some((d) => d.type === type && d.id === id))).length; }
+function editAudio(i) {
+  const A = L('audio');
+  dlgEdit({
+    title: 'Edit Audio Channel', items: A.map((c, j) => ({ key: j, label: c.name })), current: i,
+    tabs: [{ id: 'g', label: 'General' }, { id: 'ao', label: 'Always-On', ro: true }, { id: 'trig', label: 'Trigger', ro: true }, { id: 'ot', label: 'On-Talk', ro: true }, { id: 'onb', label: 'On-Notification/Beep', ro: true }, { id: 'ov', label: 'On-Vox', ro: true }, { id: 'au', label: 'Audio Usage' }],
+    snapshot: (k) => JSON.stringify({ name: A[k].name, s: [...A[k].settings] }), restore: (k, s) => { const x = JSON.parse(s); A[k].name = x.name; A[k].settings = Uint8Array.from(x.s); },
+    apply: () => {},
+    draw: (k, t, body, mark) => {
+      const c = A[k], id = (c.dev << 8) | c.ch;
+      if (t === 'au') {
+        const users = [...L('profiles').map((e) => ['Profile', e]), ...L('beltpacks').map((e) => ['Beltpack', e])].filter(([, e]) => e.ok && e.keys.some((kk) => kk.func && kk.dests.some((d) => d.type === c.type && d.id === id)));
+        body.innerHTML = grp('Utilisé par', users.length ? `<table class="dt"><tr><th>Type</th><th>Name</th><th>Touches</th></tr>${users.map(([ty, e]) => `<tr><td>${ty}</td><td>${esc(e.name)}</td><td>${e.keys.map((kk, j) => kk.func && kk.dests.some((d) => d.type === c.type && d.id === id) ? (j === 6 ? 'Reply' : 'Key ' + (j + 1)) : '').filter(Boolean).join(', ')}</td></tr>`).join('')}</table>` : '<p class="note">Aucune touche n\'utilise ce canal.</p>');
+        return;
+      }
+      if (t !== 'g') { body.innerHTML = keepTab(TAB_NAMES[t] || t); return; }
+      body.innerHTML = `<div class="cols"><div>
+        ${grp('General', fr('Name', `<input type="text" id="aN" maxlength="24" value="${esc(c.name)}">`) + fr('Type', `<span class="ro">${C.DEST_LABEL[c.type]}</span>`) + fr('Priority Dim (dB)', `<input type="number" id="aD" min="-72" max="0" value="${s8(c.settings[3])}">`))}
+        ${grp('VOX', fr('VOX Mode, Threshold, Hold Time…', '<span class="ro">conservés</span>'))}
+      </div><div>
+        ${c.type !== 6 ? grp('Input', fr('Input Gain (dB)', `<input type="number" id="aG" min="-12" max="12" value="${s8(c.settings[1])}">`) + fr('Mute Input', '<span class="ro">conservé</span>')) : ''}
+        ${c.type !== 5 ? grp('Output', fr('Output Gain / Mute Output', '<span class="ro">conservés</span>')) : ''}
+        <p class="note">Input Gain : -12 à +12 dB. Priority Dim : atténuation quand un appel prioritaire arrive (défaut -20 dB).</p>
+      </div></div>`;
+      $('#aN', body).oninput = (e) => { c.name = e.target.value; mark(); };
+      $('#aD', body).onchange = (e) => { const v = Math.max(-72, Math.min(0, parseInt(e.target.value) || 0)); e.target.value = v; c.settings[3] = u8(v); mark(); };
+      const g = $('#aG', body); if (g) g.onchange = (e) => { const v = Math.max(-12, Math.min(12, parseInt(e.target.value) || 0)); e.target.value = v; c.settings[1] = u8(v); mark(); };
+    },
   });
+}
+
+// ----- Triggers
+let showActiveT = false;
+PAGES.triggers = () => {
+  if (!cfg.triggers) { $('#page').innerHTML = warnBanner() + unreadable('Triggers'); bindBanner(); return; }
+  const T = L('triggers');
+  $('#page').innerHTML = warnBanner() + `
+    <div class="panel" id="pTr"><button class="plus" title="Actions">+</button>
+      ${topbar('Triggers', `<span class="lab">Show Active Only: ${sw('id="sat"', showActiveT)}</span>`)}
+      ${searchBox('Search in Triggers...')}
+      <table class="rt"><thead><tr><th>State</th><th>Type</th><th>Name</th><th>IO Device ID</th><th>GPI Number</th><th>IO Device</th><th>Edit</th></tr></thead><tbody>
+      ${T.map((t, i) => { const n = L('io').find((x) => x.id === t.dev); if (showActiveT && !t.enabled) return '';
+        return `<tr data-row="${i}"><td>${t.enabled ? (t.force === 1 ? 'high' : 'low') : '-'}</td><td>${t.type === 7 ? 'input' : 'output'}</td><td>${esc(t.name)}</td><td>${t.dev}</td><td>${t.idx + 1}</td><td>${esc(n ? n.name : '?')}</td><td><button class="ib" data-ed="${i}">${ICON.edit}</button></td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Aucun trigger. Les triggers se créent avec chaque configuration NSA (IO Devices).</td></tr>'}
+      </tbody></table>
+      <div class="foot">Triggers: ${T.length}<br>Active Triggers: ${T.filter((t) => t.enabled).length}</div></div>`;
+  bindBanner(); bindRows('tr', $('#pTr'));
+  $('#sat').onchange = (e) => { showActiveT = e.target.checked; render(); };
+  $$('#pTr [data-ed]').forEach((b) => b.onclick = () => editTrigger(+b.dataset.ed));
+  $('#pTr .plus').onclick = (e) => { e.stopPropagation(); openPop(e.target, [['Create Virtual Trigger', null, 'Virtual Triggers : à créer dans la page web après l\'import'], ['Remove Virtual Trigger', null, 'Virtual Triggers : à gérer dans la page web après l\'import']]); };
+};
+function editTrigger(i) {
+  const T = L('triggers');
+  dlgEdit({
+    title: 'Edit Trigger', items: T.map((t, j) => ({ key: j, label: t.name })), current: i, tabs: [{ id: 'g', label: 'General' }],
+    snapshot: (k) => JSON.stringify({ name: T[k].name, enabled: T[k].enabled, force: T[k].force }), restore: (k, s) => Object.assign(T[k], JSON.parse(s)),
+    apply: () => {},
+    draw: (k, t, body, mark) => {
+      const tr = T[k];
+      body.innerHTML = `<div style="max-width:520px;margin:0 auto">${grp('Trigger', fr('Device Id', `<span class="ro">${tr.dev}</span>`) + fr('Index', `<span class="ro">${tr.idx + 1}</span>`) + fr('Name', `<input type="text" id="tN" maxlength="24" value="${esc(tr.name)}">`) + fr('Enabled', sw('id="tE"', tr.enabled)) + fr('Mode', `<select id="tM">${C.TRIGGER_FORCE.map((m, j) => `<option value="${j}" ${tr.force === j ? 'selected' : ''}>${m}</option>`).join('')}</select>`))}
+        <p class="note"><b>Normal</b> : état piloté par le GPI / la touche · <b>Force On</b> : forcé à 1 (high) · <b>Force Off</b> : forcé à 0 (low).</p></div>`;
+      $('#tN', body).oninput = (e) => { tr.name = e.target.value; mark(); };
+      $('#tE', body).onchange = (e) => { tr.enabled = e.target.checked ? 1 : 0; mark(); };
+      $('#tM', body).onchange = (e) => { tr.force = +e.target.value; mark(); };
+    },
+  });
+}
+
+PAGES.logs = () => {
+  $('#page').innerHTML = warnBanner() + `<div class="panel">${topbar('System Logs')}<table class="rt"><thead><tr><th>Time</th><th>Device</th><th>Type</th><th>Message</th></tr></thead><tbody><tr><td colspan="4" class="empty">Pas de journal hors ligne : les System Logs viennent des antennes en fonctionnement.</td></tr></tbody></table></div>`;
+  bindBanner();
 };
 
 // ------------------------------------------------------------------ plan d'appairage (stocké dans le navigateur)
@@ -547,94 +929,100 @@ function loadPlan() { try { return JSON.parse(localStorage.getItem(planKey()) ||
 function savePlan(p) { try { localStorage.setItem(planKey(), JSON.stringify(p)); } catch (e) { /* stockage indisponible */ } }
 PAGES.plan = () => {
   const plan = loadPlan();
-  const prNames = cfg.profiles.list.map((p) => p.name);
+  const prNames = L('profiles').map((p) => p.name);
+  const netName = cfg.network ? cfg.network.name : '';
   $('#page').innerHTML = `
-    <h2>Plan d'appairage</h2><p class="sub">Qui reçoit quel beltpack : nom, User ID et profil à appliquer après l'enregistrement. Imprime-le ou exporte-le pour le jour J.</p>
-    <div class="bar noprint"><button class="primary" id="plAdd">+ Ajouter une ligne</button><button id="plFill">Ajouter N lignes…</button><button id="plPrint">Imprimer la fiche</button><button id="plCsv">Exporter CSV</button><button id="plClear" class="danger">Vider</button></div>
-    <div class="card" style="display:none" id="printHead"><h2>${esc(cfg.network.name)} — plan d'appairage Bolero</h2><p>Profils : ${cfg.profiles.list.map((p) => esc(p.name)).join(' · ')}</p></div>
-    <table><tr><th style="width:40px">#</th><th>Name (personne / poste)</th><th style="width:90px">User ID</th><th style="width:200px">Profile</th><th style="width:120px">ID matériel</th><th>Note</th><th style="width:60px" class="noprint"></th><th style="width:50px">✓</th></tr>
-    ${plan.map((r, i) => `<tr><td class="num">${i + 1}</td><td><input type="text" data-pr="${i}" data-f="name" value="${esc(r.name)}" maxlength="24"></td>
-      <td><input type="number" data-pr="${i}" data-f="uid" value="${r.uid ?? ''}" min="0" max="999" style="width:70px"></td>
-      <td><select data-pr="${i}" data-f="profile"><option value=""></option>${prNames.map((n) => `<option ${n === r.profile ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td>
-      <td><input type="text" data-pr="${i}" data-f="serial" value="${esc(r.serial || '')}" maxlength="12"></td>
-      <td><input type="text" data-pr="${i}" data-f="note" value="${esc(r.note || '')}"></td>
-      <td class="noprint"><button class="small danger" data-prdel="${i}">✕</button></td><td>☐</td></tr>`).join('') || '<tr><td colspan="8" class="muted">Plan vide.</td></tr>'}
-    </table>
-    <p class="muted noprint" style="margin-top:10px">Le plan est gardé dans ce navigateur (pas dans le .bol). Exporte-le en CSV pour le partager.</p>`;
+    <div class="panel"><div class="ptop"><span class="title"><b>Plan d'appairage</b> — ${esc(netName)}</span><span class="sp"></span><button class="qm" data-help>?</button></div>
+      <p class="sub2 noprint">Qui reçoit quel beltpack : Name, ID et Profile à appliquer après l'enregistrement. Imprime-le pour le jour J. (Page propre à l'outil, pas dans la page web Riedel.)</p>
+      <div class="noprint" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px" id="plBar"><button id="plAdd">+ Ajouter une ligne</button><button id="plFill">Ajouter N lignes…</button><button id="plPrint">Imprimer</button><button id="plCsv">Exporter CSV</button><button id="plClear">Vider</button></div>
+      <table class="rt"><thead><tr><th>#</th><th class="l">Name (personne / poste)</th><th>ID</th><th>Profile</th><th>Serial</th><th class="l">Note</th><th class="noprint"></th><th>✓</th></tr></thead><tbody>
+      ${plan.map((r, i) => `<tr><td>${i + 1}</td><td class="l"><input type="text" data-pr="${i}" data-f="name" value="${esc(r.name)}" maxlength="24" style="width:220px"></td>
+        <td><input type="number" data-pr="${i}" data-f="uid" value="${r.uid ?? ''}" min="0" max="999" style="width:64px"></td>
+        <td><select data-pr="${i}" data-f="profile"><option value=""></option>${prNames.map((n) => `<option ${n === r.profile ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td>
+        <td><input type="text" data-pr="${i}" data-f="serial" value="${esc(r.serial || '')}" maxlength="12" style="width:90px"></td>
+        <td class="l"><input type="text" data-pr="${i}" data-f="note" value="${esc(r.note || '')}" style="width:100%"></td>
+        <td class="noprint"><button class="ib" data-prdel="${i}" title="Supprimer">✕</button></td><td>☐</td></tr>`).join('') || '<tr><td colspan="8" class="empty">Plan vide.</td></tr>'}
+      </tbody></table>
+      <p class="sub2 noprint" style="margin-top:8px">Le plan est gardé dans ce navigateur (pas dans le .bol). Exporte-le en CSV pour le partager.</p></div>`;
+  $$('#plBar button').forEach((b) => Object.assign(b.style, { background: '#e6e6e6', color: '#222', border: 'none', borderRadius: '2px', padding: '3px 10px', cursor: 'pointer' }));
   $('#plAdd').onclick = () => { const p = loadPlan(); const used = new Set(p.map((x) => +x.uid)); let n = 1; while (used.has(n)) n++; p.push({ name: '', uid: n, profile: '', serial: '', note: '' }); savePlan(p); render(); };
   $('#plFill').onclick = () => { const k = parseInt(prompt('Combien de beltpacks ?', '10')); if (!k) return; const p = loadPlan(); let n = 1; const used = new Set(p.map((x) => +x.uid)); for (let i = 0; i < k; i++) { while (used.has(n)) n++; used.add(n); p.push({ name: 'BP ' + n, uid: n, profile: '', serial: '', note: '' }); } savePlan(p); render(); };
-  $('#plPrint').onclick = () => { $('#printHead').style.display = 'block'; window.print(); $('#printHead').style.display = 'none'; };
+  $('#plPrint').onclick = () => window.print();
   $('#plCsv').onclick = () => {
-    const rows = [['#', 'Name', 'User ID', 'Profile', 'Serial', 'Note']].concat(loadPlan().map((r, i) => [i + 1, r.name, r.uid, r.profile, r.serial, r.note]));
+    const rows = [['#', 'Name', 'ID', 'Profile', 'Serial', 'Note']].concat(loadPlan().map((r, i) => [i + 1, r.name, r.uid, r.profile, r.serial, r.note]));
     const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = (cfg.network.name || 'Bolero').replace(/[^\w\-]+/g, '_') + '_plan_appairage.csv'; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = (netName || 'Bolero').replace(/[^\w\-]+/g, '_') + '_plan_appairage.csv'; a.click();
   };
   $('#plClear').onclick = () => { if (confirm('Vider le plan ?')) { savePlan([]); render(); } };
-  document.querySelectorAll('[data-pr]').forEach((el) => el.onchange = () => { const p = loadPlan(); const r = p[+el.dataset.pr]; r[el.dataset.f] = el.dataset.f === 'uid' ? (el.value === '' ? '' : +el.value) : el.value; savePlan(p); });
-  document.querySelectorAll('[data-prdel]').forEach((b) => b.onclick = () => { const p = loadPlan(); p.splice(+b.dataset.prdel, 1); savePlan(p); render(); });
+  $$('[data-pr]').forEach((el) => el.onchange = () => { const p = loadPlan(); const r = p[+el.dataset.pr]; r[el.dataset.f] = el.dataset.f === 'uid' ? (el.value === '' ? '' : +el.value) : el.value; savePlan(p); });
+  $$('[data-prdel]').forEach((b) => b.onclick = () => { const p = loadPlan(); p.splice(+b.dataset.prdel, 1); savePlan(p); render(); });
 };
 
 PAGES.guide = () => {
-  const hasNsa = cfg.io.list.length > 0;
+  const hasNsa = L('io').length > 0;
   $('#page').innerHTML = `
-    <h2>Après l'import : mise en service</h2><p class="sub">Checklist du jour J, quand antennes, NSA et beltpacks sont branchés.</p>
-    <div class="card"><h3 style="margin-top:0">1. Préparer le réseau</h3><ol class="steps">
+    <div class="card"><h3>Après l'import : mise en service (jour J)</h3><p class="muted" style="margin:0">Checklist quand antennes, NSA et beltpacks sont branchés. (Page propre à l'outil.)</p></div>
+    <div class="card"><h3>1. Préparer le réseau</h3><ol class="steps">
       <li>Brancher les antennes (switch PoE+ pour AES67, ou en chaîne LINK-1 → LINK-2 pour Link). Une antenne doit avoir la <b>licence Standalone</b>.</li>
-      <li>Ouvrir l'IP d'une antenne dans le navigateur (affichée sur l'écran e-ink, ex. <span class="kbd">192.168.41.150</span>). Le PC doit être dans le même sous-réseau.</li>
-      <li>Si le réseau n'existe pas encore : sélectionner les antennes › <b>+</b> › <b>Create Network Space</b> (Name, System Mode Standalone/AES67 ou Standalone/Link, Admin PIN).</li>
-      <li>Se connecter avec l'Admin PIN (icône cadenas 🔒).</li></ol></div>
-    <div class="card"><h3 style="margin-top:0">2. Importer la config</h3><ol class="steps">
-      <li><b>Avant tout</b> : <b>Settings ⚙ › Save Net Config</b> pour sauvegarder la config actuelle (retour arrière possible).</li>
-      <li><b>Settings ⚙ › Upload Net Config</b> › choisir le fichier <span class="kbd">${esc(fileName || '…_NetConfig.bol')}</span>. La config est appliquée <b>sans confirmation</b>.</li>
+      <li>Ouvrir l'IP d'une antenne dans le navigateur (affichée sur l'écran de l'antenne, ex. <span class="kbd">192.168.41.150</span>). Le PC doit être dans le même sous-réseau.</li>
+      <li>Si le réseau n'existe pas encore : page <b>Antennas</b>, sélectionner les antennes dans <b>Unassigned Devices</b> › <b>+</b> › <b>Create Network Space with Selected Antennas/Devices</b> (Name, System Mode, Admin PIN).</li>
+      <li>Se connecter avec l'Admin PIN (icône cadenas).</li></ol></div>
+    <div class="card"><h3>2. Importer la config</h3><ol class="steps">
+      <li><b>Avant tout</b> : <b>⚙ Settings › Save Net Config</b> pour sauvegarder la config actuelle des antennes (retour arrière possible).</li>
+      <li><b>⚙ Settings › Upload Net Config</b> › choisir <span class="kbd">${esc(fileName || '…_NetConfig.bol')}</span>. La config est appliquée <b>sans confirmation</b>.</li>
       <li>Vérifier les pages Partylines, Profiles, Beltpacks${hasNsa ? ', IO Devices' : ''}.</li></ol></div>
-    <div class="card"><h3 style="margin-top:0">3. Appairer les beltpacks (par ID)</h3>
+    <div class="card"><h3>3. Appairer les beltpacks (par ID)</h3>
       <p class="muted">Les beltpacks déjà présents dans le fichier (même réseau) se reconnectent seuls. Pour les autres :</p><ol class="steps">
       <li>Page <b>Antennas</b> › <b>+</b> › <b>Registration Mode</b> : activer <b>OTA</b> et/ou <b>NFC</b>, choisir le <b>Profile</b> donné aux nouveaux beltpacks (astuce : enregistre les beltpacks <b>profil par profil</b>, en changeant ce réglage entre chaque groupe).</li>
-      <li>Sur chaque beltpack : menu › <b>Registration</b> › <b>Antenna OTA</b> (saisir le PIN) ou poser le beltpack sur le logo NFC de l'antenne.</li>
-      <li>Page <b>Beltpacks</b> › activer <b>Direct Edit</b> › pour chaque beltpack, saisir <b>Name</b> et <b>ID</b> (0–999) d'après le <a href="#" data-tab="plan" style="color:var(--acc)">Plan d'appairage</a>. Le bouton <b>Locate</b> fait clignoter le beltpack pour le retrouver.</li>
+      <li>Sur chaque beltpack : menu › <b>Registration</b> › <b>Antenna OTA</b> (saisir le PIN), ou poser le beltpack sur le logo NFC de l'antenne.</li>
+      <li>Page <b>Beltpacks</b> › activer <b>Direct Edit</b> › saisir <b>Name</b> et <b>ID</b> (0–999) d'après le <a href="#" data-tab="plan">Plan d'appairage</a>. <b>+ › Locate</b> fait clignoter le beltpack pour le retrouver.</li>
       <li>Si besoin : sélectionner des beltpacks › <b>+</b> › <b>Change Profile</b>.</li>
       <li>Désactiver le Registration Mode à la fin.</li></ol></div>
-    ${hasNsa ? `<div class="card"><h3 style="margin-top:0">4. Associer les NSA-002A</h3><ol class="steps">
+    ${hasNsa ? `<div class="card"><h3>4. Associer les NSA-002A</h3><ol class="steps">
       <li>Brancher le NSA sur le réseau (même réseau AES67, ou sur l'antenne en mode Link).</li>
       <li>Page <b>IO Devices</b> : le boîtier apparaît dans <b>Unassigned / Unconnected IO Devices</b>.</li>
-      <li>Sélectionner la configuration (${cfg.io.list.map((n) => esc(n.name)).join(', ')}) › <b>+</b> › <b>Assign Hardware</b> › choisir le boîtier. Le point passe au vert.</li>
-      <li>S'il appartient à un autre réseau : <b>Clear Assigned Net</b> (demande l'Admin PIN de l'autre réseau).</li>
+      <li>Sélectionner la configuration (${L('io').map((n) => esc(n.name)).join(', ')}) › <b>+</b> › <b>Assign Hardware</b> › choisir le boîtier. Le point de la colonne Locate passe au vert.</li>
+      <li>S'il appartient à un autre réseau : <b>Clear Assigned Net from Selected IO Devices</b> (demande l'Admin PIN de l'autre réseau).</li>
       <li>Vérifier les niveaux dans <b>Audio Channels</b>.</li></ol></div>` : ''}
-    <div class="card"><h3 style="margin-top:0">${hasNsa ? 5 : 4}. Tests</h3><ol class="steps"><li>Tester chaque touche de chaque profil (Talk, Reply…).</li><li>Walk test (menu beltpack › Service) pour la couverture radio.</li></ol></div>`;
+    <div class="card"><h3>${hasNsa ? 5 : 4}. Tests</h3><ol class="steps"><li>Tester chaque touche de chaque profil (Talk, Reply…).</li><li>Walk test (menu beltpack › Service) pour la couverture radio.</li></ol></div>`;
 };
 
 // ------------------------------------------------------------------ mode tuto
 const TUTO = {
-  welcome: `<h3>Bienvenue 👋</h3><p>Cet outil fabrique le fichier <b>.bol</b> que la page web Bolero sait importer (<b>Settings › Upload Net Config</b>).</p>
-    <h4>Comment ça marche</h4><ol><li><b>Nouvelle config</b> ou <b>ouvre</b> un .bol existant.</li><li>Remplis les onglets comme sur la page web Riedel : Partylines › Profiles › IO Devices.</li><li><b>Enregistrer .bol</b> (le fichier est relu et vérifié).</li><li>Le jour J : import, puis appairage (onglet <b>Après import</b>).</li></ol>
-    <h4>Ordre conseillé</h4><p>1. Partylines → 2. IO Devices (NSA) → 3. Profiles (touches) → 4. Plan d'appairage.</p>`,
-  network: `<h3>Network Space</h3><p>C'est « le réseau Bolero » : un groupe d'antennes qui travaillent ensemble.</p>
-    <h4>Dans le fichier</h4><ul><li><b>Name</b> : nom du réseau affiché dans la page web.</li><li><b>DSCP / TTL</b> : priorités réseau (QoS). Ne touche que si l'informaticien du site le demande.</li></ul>
-    <h4>Pas dans le fichier</h4><p>Liste des antennes, IP, mode Standalone/AES67 ou Link, Admin PIN, licences : tout ça se règle sur place.</p>`,
+  welcome: `<h3>Bienvenue</h3><p>Cet outil fabrique le fichier <b>.bol</b> que la page web Bolero sait importer (<b>⚙ Settings › Upload Net Config</b>).</p>
+    <p>L'écran reprend la page web des antennes : même menu en haut, mêmes tableaux, même bouton rond <b>+</b> pour les actions, même icône crayon pour éditer, mêmes fenêtres <b>Cancel / Apply / Apply &amp; Close</b>.</p>
+    <h4>Comment ça marche</h4><ol><li><b>Nouveau</b> ou <b>Ouvrir .bol</b> (bandeau du haut, ou roue ⚙).</li><li>Remplis les pages comme sur la page web Riedel.</li><li><b>Enregistrer .bol</b> : le fichier est relu et vérifié.</li><li>Le jour J : import, puis appairage (<b>Après import</b>).</li></ol>
+    <h4>Ordre conseillé</h4><p>1. Partylines → 2. IO Devices (NSA) → 3. Profiles (touches) → 4. Plan d'appairage.</p>
+    <h4>Ce qui n'est pas dans le .bol</h4><p>Les antennes, leurs IP, le mode Standalone/AES67 ou Link, l'Admin PIN et les licences restent sur les antennes.</p>`,
+  antennas: `<h3>Antennas</h3><p>Sur la vraie page, on voit ici les antennes du réseau. Elles ne sont <b>pas</b> dans le fichier .bol : la liste reste donc vide hors ligne.</p>
+    <h4>Ce que tu peux faire ici</h4><ul><li><b>+ › Edit Network Space</b> (ou roue ⚙) : nom du réseau, DSCP / TTL.</li></ul>
+    <h4>Le reste du menu +</h4><p>Les actions grisées (Registration Mode, Reboot…) se font sur place, après l'import.</p>`,
   partylines: `<h3>Partylines</h3><p>Une Partyline = un canal de conférence où tout le monde s'entend (ex. <b>SON</b>, <b>LUMIERE</b>, <b>PLATEAU</b>). 12 maximum.</p>
-    <h4>Champs</h4><ul><li><b>Enabled</b> : une Partyline désactivée n'apparaît pas sur les beltpacks.</li><li><b>Show on Reply</b> : la touche Reply peut répondre dans cette Partyline (celle qui a parlé en dernier).</li></ul>
-    <h4>Supprimer</h4><p>Les touches qui pointaient dessus sont vidées automatiquement.</p>`,
-  profiles: `<h3>Profiles</h3><p>Un profil regroupe les réglages d'un poste : surtout les <b>touches</b>. Tous les beltpacks d'un profil ont les mêmes touches → idéal pour préparer en avance.</p>
-    <h4>Touches (Keys)</h4><ul><li><b>Talk - Always Listen</b> : on entend la Partyline en permanence et on parle en appuyant (le plus courant pour une Partyline).</li><li><b>Talk</b> : parle seulement (Partyline, beltpack, Output ou 4-Wire).</li><li><b>Talk &amp; Listen</b> : parle et écoute quand la touche est active.</li><li><b>Listen</b> : écoute seulement (ex. un retour programme sur une Input).</li><li><b>Monitor</b> : écoute la source seulement quand elle parle.</li><li><b>Reply</b> : répond au dernier appel reçu (touche Reply par défaut).</li></ul>
-    <h4>Mode</h4><ul><li><b>Momentary</b> : actif tant qu'on appuie.</li><li><b>Latching</b> : un appui = on, un appui = off.</li><li><b>Auto</b> : appui court = verrouillé, appui long = momentané.</li></ul>
-    <h4>Name</h4><p>Nom de base donné aux beltpacks du profil (ex. « BP » → « BP 1 », « BP 2 »…).</p>`,
-  beltpacks: `<h3>Beltpacks</h3><p>Ici apparaissent seulement les beltpacks <b>déjà enregistrés</b> dans le réseau du fichier (chacun a une clé d'appairage unique propre à ce réseau).</p>
-    <h4>Que peut-on faire hors ligne ?</h4><ul><li>Renommer, changer le <b>User ID</b> (0–999, unique).</li><li><b>Profile</b> : appliquer un profil copie ses touches dans le beltpack (comme « Change Profile »).</li><li><b>Keys</b> : touches spécifiques à un beltpack.</li><li><b>Deregister</b> : retirer un beltpack du réseau.</li></ul>
-    <h4>Nouveaux beltpacks</h4><p>Ils s'enregistrent sur place (OTA/NFC) : prépare la liste dans <b>Plan d'appairage</b>.</p>`,
-  iodevices: `<h3>IO Devices (NSA-002A)</h3><p>Le NSA-002A ajoute 6 paires audio + 3 GPI + 3 GPO au réseau Bolero (en mode Standalone).</p>
-    <h4>Pair 1…6 : Mode</h4><ul><li><b>Unused</b> : paire désactivée.</li><li><b>4-Wire</b> : entrée + sortie liées (ex. liaison vers une matrice, un autre intercom, mix-minus).</li><li><b>4-Wire split</b> : entrée et sortie routables séparément (crée une Input + une Output).</li><li><b>Input only</b> : ex. retour programme (PRGM) à écouter.</li><li><b>Output only</b> : ex. oreillette, ordre vers un HP.</li></ul>
-    <h4>Multicast IP</h4><p>Unique pour chaque NSA (le flux AES67).</p>
-    <h4>Hardware</h4><p>Une config créée ici est « non assignée » : tu l'associes au vrai boîtier après l'import (<b>Assign Hardware</b>).</p>
-    <p class="muted">⚠ La création de NSA hors ligne est la partie la moins testée : vérifie-la lors du premier import.</p>`,
-  audio: `<h3>Audio Channels</h3><p>Chaque paire active d'un NSA crée un ou deux canaux. Ils deviennent ensuite des destinations de touches : <b>Talk</b> vers une Output/4-Wire, <b>Listen</b> sur une Input/4-Wire.</p>
-    <h4>Réglages</h4><ul><li><b>Input Gain</b> : -12 à +12 dB.</li><li><b>Priority Dim</b> : atténuation quand un appel prioritaire arrive (défaut -20 dB).</li></ul>`,
-  triggers: `<h3>Triggers</h3><p>Les GPIO du NSA : <b>TI</b> = entrée (ex. bouton, contact), <b>TO</b> = sortie (ex. lampe d'appel, relais).</p><ul><li><b>Force On / Force Off</b> : forcer l'état du trigger.</li></ul>`,
-  plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>User ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name + ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
+    <h4>Actions</h4><ul><li><b>+ › Create Partyline</b>.</li><li>Clic sur une ligne pour la sélectionner, puis <b>+ › Remove selected Partylines</b>. Les touches qui pointaient dessus sont vidées.</li><li>Crayon : <b>Edit Partyline</b>.</li></ul>
+    <h4>Champs</h4><ul><li><b>Enabled</b> : une Partyline désactivée n'apparaît pas sur les beltpacks.</li><li><b>Show on Reply</b> : la touche Reply peut répondre dans cette Partyline (celle qui a parlé en dernier).</li></ul>`,
+  profiles: `<h3>Profiles</h3><p>Un profil regroupe les réglages d'un poste, surtout les <b>touches</b>. Tous les beltpacks d'un profil ont les mêmes touches : c'est la base pour préparer en avance.</p>
+    <h4>Edit Profile › Keys</h4><ul><li><b>Talk - Always Listen</b> : on entend la Partyline en permanence et on parle en appuyant (le plus courant).</li><li><b>Talk</b> : parler seulement (Partyline, beltpack, Output ou 4-Wire).</li><li><b>Talk &amp; Listen</b> : parler et écouter quand la touche est active.</li><li><b>Listen</b> : écouter seulement (ex. un retour programme sur une Input).</li><li><b>Monitor</b> : écouter la source seulement quand elle parle.</li><li><b>Reply</b> : répondre au dernier appel reçu.</li></ul>
+    <h4>Additional Settings › Mode</h4><ul><li><b>Momentary</b> : actif tant qu'on appuie.</li><li><b>Latching</b> : un appui = on, un appui = off.</li><li><b>Auto</b> : appui court = verrouillé, appui long = momentané.</li></ul>
+    <h4>Onglets grisés</h4><p>Audio, Rotaries, Quick Menu… sont conservés tels quels (ceux du profil copié).</p>`,
+  beltpacks: `<h3>Beltpacks</h3><p>Ici apparaissent seulement les beltpacks <b>déjà enregistrés</b> dans le réseau du fichier (chacun a une clé d'appairage propre à ce réseau).</p>
+    <h4>Hors ligne, tu peux</h4><ul><li><b>Direct Edit</b> : modifier Name, ID (0–999, unique) et Profile directement dans le tableau.</li><li>Crayon : <b>Edit Beltpack</b> (Name, User Id, Keys propres à ce beltpack).</li><li>Sélectionner des lignes, puis <b>+</b> : Change Profile, Deregister, Auto-assign User IDs…</li></ul>
+    <h4>Nouveaux beltpacks</h4><p>Ils s'enregistrent sur place (OTA/NFC) : prépare la liste dans le <b>Plan d'appairage</b>.</p>`,
+  iodevices: `<h3>IO Devices (NSA-002A)</h3><p>Le NSA-002A ajoute 6 paires audio, 3 GPI et 3 GPO au réseau Bolero (en mode Standalone).</p>
+    <h4>+ › Create IO Device Configuration</h4><p>Tu prépares une <b>configuration</b>. Le vrai boîtier lui sera associé après l'import (<b>Assign Hardware</b>).</p>
+    <h4>Audio Channels › Pair 1…6 › Type</h4><ul><li><b>Unused</b> : paire désactivée.</li><li><b>4-Wire</b> : entrée + sortie liées (liaison vers une matrice, un autre intercom, mix-minus).</li><li><b>4-Wire split</b> : entrée et sortie routables séparément (crée une Input et une Output).</li><li><b>Input only</b> : ex. retour programme (PRGM) à écouter.</li><li><b>Output only</b> : ex. oreillette, ordre vers un HP.</li></ul>
+    <h4>Ensuite</h4><p>Les canaux créés deviennent des destinations dans les <b>Keys</b> des profils (Talk vers une Output ou un 4-Wire, Listen sur une Input).</p>
+    <h4>Audio Multicast IP</h4><p>Unique pour chaque configuration (le flux AES67).</p>`,
+  audio: `<h3>Audio Channels</h3><p>Chaque paire active d'un NSA crée un ou deux canaux. Ils se créent dans <b>IO Devices</b>. Ici tu règles le nom et les niveaux.</p>
+    <h4>Edit Audio Channel › General</h4><ul><li><b>Input Gain</b> : -12 à +12 dB.</li><li><b>Priority Dim</b> : atténuation quand un appel prioritaire arrive (défaut -20 dB).</li></ul>
+    <h4>Audio Usage</h4><p>Montre quels profils et beltpacks utilisent ce canal.</p>`,
+  triggers: `<h3>Triggers</h3><p>Les GPIO du NSA : <b>input</b> = entrée (bouton, contact), <b>output</b> = sortie (lampe d'appel, relais).</p><ul><li><b>Mode Force On / Force Off</b> : forcer l'état du trigger.</li><li>Le <b>Pin Mode</b> (Off, Normal, Latching, Toggle, Auto) se règle dans IO Devices › Edit.</li><li>Les Virtual Triggers se créent dans la page web après l'import.</li></ul>`,
+  logs: `<h3>System Logs</h3><p>Le journal vient des antennes en fonctionnement : rien à voir hors ligne.</p>`,
+  plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name et ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
   guide: `<h3>Après l'import</h3><p>Suis les étapes dans l'ordre. Pense à sauvegarder la config existante des antennes (<b>Save Net Config</b>) avant d'importer : l'import écrase la config sans confirmation.</p>`,
 };
-function renderTuto() { $('#tuto').innerHTML = TUTO[cfg ? tab : 'welcome'] || ''; }
-$('#tutoToggle').onchange = (e) => { document.body.classList.toggle('notuto', !e.target.checked); try { localStorage.setItem('boltuto', e.target.checked ? '1' : '0'); } catch (x) {} };
-try { if (localStorage.getItem('boltuto') === '0') { $('#tutoToggle').checked = false; document.body.classList.add('notuto'); } } catch (x) {}
+function renderTuto() { $('#tuto').innerHTML = '<button class="x" title="Fermer le tuto" id="tutoX">✕</button>' + (TUTO[cfg ? tab : 'welcome'] || ''); $('#tutoX').onclick = () => setTuto(false); }
+function setTuto(on) { document.body.classList.toggle('notuto', !on); try { localStorage.setItem('boltuto', on ? '1' : '0'); } catch (x) {} renderStrip(); }
+try { if (localStorage.getItem('boltuto') === '0') document.body.classList.add('notuto'); } catch (x) {}
 
 render();
 </script>

@@ -10,15 +10,19 @@ On prépare la config au bureau (Partylines, Profiles et touches, NSA-002A 4-wir
 2. L'ouvrir dans Chrome, Edge, Firefox ou Safari (récents). Aucune installation, aucun réseau nécessaire.
 3. **Nouveau** (modèle vierge) ou **Ouvrir .bol** (un fichier sauvegardé avec *Save Net Config*).
 4. **Enregistrer .bol** : le fichier est relu et vérifié avant d'être téléchargé.
-5. Le jour J : suivre l'onglet **Après import** (import, appairage des beltpacks par ID, association des NSA).
+5. Le jour J : suivre la page **Après import** (import, appairage des beltpacks par ID, association des NSA).
 
-Le **mode tuto** (interrupteur en haut à droite) explique chaque page et les termes Riedel.
+L'écran reprend la page web des antennes (manuel Bolero 3.1, chap. 2.3) : même menu (Antennas, IO Devices, Beltpacks, Profiles, Partylines, Audio Channels, Triggers, System Logs), roue ⚙ Settings, bouton rond **+** pour les actions, sélection des lignes et *Select All*, crayon pour éditer, fenêtres *Edit …* à onglets avec **Cancel / Apply / Apply & Close**. Les actions qui ne peuvent se faire que sur place (Registration Mode, Assign Hardware, Locate…) sont visibles mais grisées.
+
+Le bandeau du haut (propre à l'outil) contient Nouveau / Ouvrir / Enregistrer, le **Plan d'appairage**, la page **Après import** et le **Tuto**, qui explique chaque page et les termes Riedel.
+
+Si une partie d'un fichier n'est pas reconnue (firmware plus récent par exemple), elle est signalée par un bandeau jaune, conservée telle quelle et réécrite à l'identique ; le reste reste modifiable. *⚙ › Copier le diagnostic* donne un résumé technique sans noms ni clés.
 
 ## Ce qui est géré
 
 | Page Riedel | Hors ligne |
 |---|---|
-| Network Space | Nom, DSCP, TTL |
+| Antennas › Edit Network Space | Nom, DSCP, TTL |
 | Partylines | Créer, renommer, Enabled, Show on Reply, supprimer (12 max) |
 | Profiles | Créer, copier, supprimer, touches Key 1–6 + Reply (Talk, Talk - Always Listen, Talk & Listen, Listen, Monitor, Reply, Notification/Beep), mode Momentary/Latching/Auto |
 | Beltpacks | Renommer, User ID, Change Profile, touches, Deregister. **Pas de création** : un beltpack reçoit sa clé d'appairage à l'enregistrement (OTA/NFC) |

@@ -274,16 +274,22 @@
     for (const o of [12, 8, 4]) { const v = ((b[q - o] << 24) >>> 0) + (b[q - o + 1] << 16) + (b[q - o + 2] << 8) + b[q - o + 3]; if (!isTs(v)) return false; }
     return true;
   }
-  function looksLikeBpStart(b, q, slot) {
-    if (!bpTailBefore(b, q)) return false;
+  function looksLikeBpStart(b, q, slot, lenient) {
+    if (!lenient && !bpTailBefore(b, q)) return false;
     try {
       const r = new Reader(b, q);
       if (r.u16() !== slot) return false;
       r.bytes(8); r.bytes(32); r.u16(); const name = r.str8(); r.u16(); readAudioUsage(r);
-      return !/[\x00-\x1f]/.test(name);
+      return !/[\x00-\x1f]/.test(name) && (!lenient || name.length > 0);
     } catch (e) { return false; }
   }
+  // Essai strict (fin de beltpack = 17 octets reconnus), puis tolérant (firmware plus récent : fin différente).
   function parseBeltpacks(b, v11) {
+    try { return parseBeltpacksImpl(b, v11, false); } catch (e) {
+      try { const d = parseBeltpacksImpl(b, v11, true); d.lenient = true; return d; } catch (e2) { throw e; }
+    }
+  }
+  function parseBeltpacksImpl(b, v11, lenient) {
     const r = new Reader(b);
     const n = r.u16();
     // liste finale de "tombstones" (u16 n + n × (u16 id, u32 ts)), cherchée depuis la fin
@@ -294,7 +300,7 @@
       let okTs = true;
       for (let j = 0; j < k; j++) if (!isTs(new Reader(b, q + 2 + 6 * j + 2).u32())) { okTs = false; break; }
       if (!okTs) continue;
-      if (n === 0 ? q === 2 : bpTailBefore(b, q)) { tombStart = q; break; }
+      if (n === 0 ? q === 2 : (lenient ? q > 2 + 60 * n : bpTailBefore(b, q))) { tombStart = q; break; }
     }
     if (tombStart < 0) throw new Error('Beltpacks : fin de bloc introuvable');
     const tomb = []; { const tr = new Reader(b, tombStart); const k = tr.u16(); for (let j = 0; j < k; j++) tomb.push({ id: tr.u16(), ts: tr.u32() }); }
@@ -303,7 +309,7 @@
       const start = r.p;
       let end = -1;
       if (i === n - 1) end = tombStart;
-      else for (let q = start + 60; q < tombStart; q++) if (looksLikeBpStart(b, q, i + 1)) { end = q; break; }
+      else for (let q = start + 60; q < tombStart; q++) if (looksLikeBpStart(b, q, i + 1, lenient)) { end = q; break; }
       if (end < 0) throw new Error('Beltpacks : impossible de délimiter le beltpack n°' + (i + 1));
       const raw = b.slice(start, end);
       const e = { raw };
@@ -440,13 +446,20 @@
     cfg.v11 = B[2] && B[2].ver >= 0x11; // touches : destination sur 2 octets, fonction "Reply" = 9
     cfg.io6 = B[6] && B[6].ver >= 6;
     const tryParse = (i, fn) => { try { return fn(); } catch (e) { cfg.warnings.push(BLOCK_NAMES[i] + ' : ' + e.message + ' (bloc conservé tel quel, non éditable)'); return null; } };
-    cfg.network = tryParse(0, () => parseNetwork(B[0].data));
-    cfg.partylines = tryParse(1, () => parsePartylines(B[1].data));
-    cfg.profiles = tryParse(2, () => parseProfiles(B[2].data, cfg.v11));
-    cfg.beltpacks = tryParse(3, () => parseBeltpacks(B[3].data, cfg.v11));
-    cfg.io = tryParse(6, () => parseIoDevices(B[6].data, cfg.io6));
-    cfg.audio = tryParse(7, () => parseAudioChannels(B[7].data, cfg.io6));
-    cfg.triggers = tryParse(8, () => parseTriggers(B[8].data));
+    // chaque bloc doit se réécrire à l'identique, sinon il reste en lecture seule (conservé tel quel)
+    const chk = (i, parse, write) => tryParse(i, () => {
+      const d = parse(B[i].data);
+      if (!eq(write(d), B[i].data)) throw new Error('relecture différente');
+      return d;
+    });
+    cfg.network = chk(0, parseNetwork, writeNetwork);
+    cfg.partylines = chk(1, parsePartylines, writePartylines);
+    cfg.profiles = chk(2, (b) => parseProfiles(b, cfg.v11), (d) => writeProfiles(d, cfg.v11));
+    cfg.beltpacks = chk(3, (b) => parseBeltpacks(b, cfg.v11), (d) => writeBeltpacks(d, cfg.v11));
+    cfg.io = chk(6, (b) => parseIoDevices(b, cfg.io6), (d) => writeIoDevices(d, cfg.io6));
+    cfg.audio = chk(7, (b) => parseAudioChannels(b, cfg.io6), writeAudioChannels);
+    cfg.triggers = chk(8, parseTriggers, writeTriggers);
+    cfg.blockVersions = B.map((x) => x.ver);
     for (const p of (cfg.profiles ? cfg.profiles.list : [])) if (!p.ok) cfg.warnings.push('Profil "' + p.name + '" : contenu avancé non reconnu (' + p.err + '), conservé tel quel.');
     for (const p of (cfg.beltpacks ? cfg.beltpacks.list : [])) if (!p.ok) cfg.warnings.push('Beltpack "' + p.name + '" : contenu avancé non reconnu (' + p.err + '), touches non éditables.');
     return cfg;
@@ -685,6 +698,7 @@
     funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
     propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
     emptyKeys, nextFreeId, hex, fromHex, ipToStr, eq, nowTs,
+    _internals: { parseBeltpacksImpl, writeBeltpacks },
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BolCore = api;
