@@ -170,6 +170,8 @@ body.notuto #tuto{display:none}
 .welcome .choices{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}
 .welcome .choice{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;cursor:pointer;transition:border-color .12s,transform .12s,background .12s}
 .welcome .choice:hover{border-color:var(--acc);background:#363b42;transform:translateY(-1px)}
+.welcome .choice.wide{grid-column:1/-1}
+.welcome .choice a{color:#7fb0ff}
 .welcome .choice h3{margin:0 0 8px;font-size:15px;font-weight:600}
 .welcome .choice p{margin:0;color:var(--mute);line-height:1.55}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
@@ -232,6 +234,7 @@ table.rt.keys td{font-size:12px}
   <button id="btnOpen" class="ghost" title="Ouvrir un .bol"><svg viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 12H4V8h16v10z"/></svg>Ouvrir</button>
   <button id="btnSave" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z"/></svg>Enregistrer .bol</button>
   <span class="sep"></span>
+  <button id="btnSheetIO" class="ghost" title="Tableur : importer une demande intercom ou exporter"><svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM9 19H5v-3h4v3zm0-5H5v-3h4v3zm0-5H5V5h4v4zm10 10h-8v-3h8v3zm0-5h-8v-3h8v3zm0-5h-8V5h8v4z"/></svg>Tableur</button>
   <button id="btnMatrix" class="ghost" disabled title="Matrice de routage"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>Matrice</button>
   <button id="btnSheet" class="ghost" disabled title="Fiche de config (PDF)"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM8 18v-2h8v2H8zm0-4v-2h8v2H8zm5-5V3.5L18.5 9H13z"/></svg>Fiche</button>
   <button id="btnPlan" class="ghost" disabled title="Plan d'appairage"><svg viewBox="0 0 24 24"><path d="M19 3h-4.18A3 3 0 0 0 12 1a3 3 0 0 0-2.82 2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm-2 14l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>Plan d'appairage</button>
@@ -254,8 +257,12 @@ table.rt.keys td{font-size:12px}
 /*__CORE__*/
 </script>
 <script>
+/*__SHEETIO__*/
+</script>
+<script>
 'use strict';
 const C = window.BolCore;
+const SX = window.SheetIO;
 const TEMPLATE_B64 = '__TEMPLATE_B64__';
 let cfg = null, fileName = '', dirty = false, tab = 'welcome';
 const sel = {}; // sélection de lignes par page
@@ -321,6 +328,8 @@ $('#gear').onclick = (e) => {
     '-',
     ['Firmware Manager'], ['License Manager'], ['Logout'],
     '-',
+    ['Importer un tableur (Excel, LibreOffice, Google Sheets, CSV)…', sheetImport],
+    ['Exporter en tableur (.xlsx)', cfg ? sheetExport : null, 'Ouvre d\'abord une configuration'],
     ['Importer depuis un autre .bol…', cfg ? importDlg : null, 'Ouvre d\'abord une configuration'],
     ['Comparer avec un autre .bol…', cfg ? compareDlg : null, 'Ouvre d\'abord une configuration'],
     '-',
@@ -347,6 +356,10 @@ $('#btnSave').onclick = saveFile;
 $('#btnPlan').onclick = () => go('plan');
 $('#btnGuide').onclick = () => go('guide');
 $('#btnMatrix').onclick = () => go('matrix');
+$('#btnSheetIO').onclick = (e) => { e.stopPropagation(); openPop($('#btnSheetIO'), [
+  ['Importer une demande (xlsx, ods, csv)…', sheetImport],
+  ['Exporter la config en tableur (.xlsx)', cfg ? sheetExport : null, 'Ouvre d\'abord une configuration'],
+  ['Télécharger le modèle vierge (.xlsx)', sheetTemplate]]); };
 $('#btnSheet').onclick = () => go('sheet');
 $('#btnTuto').onclick = () => setTuto(document.body.classList.contains('notuto'));
 function confirmLose() { return !dirty || confirm('Les modifications non enregistrées seront perdues. Continuer ?'); }
@@ -589,12 +602,14 @@ PAGES.welcome = () => {
     <div class="choices">
       <div class="choice" id="wNew"><h3>Nouveau Network Space</h3><p>Part d'une config vierge. Tu crées Partylines, Profiles, IO Devices (NSA)… Les beltpacks s'appairent après l'import.</p></div>
       <div class="choice" id="wOpen"><h3>Upload Net Config (.bol)</h3><p>Modifie une config sauvegardée (Save Net Config). Les beltpacks déjà enregistrés sur ce réseau restent appairés.</p></div>
+      <div class="choice wide" id="wSheet"><h3>Depuis une demande intercom (tableur)</h3><p>Importe un fichier Excel, LibreOffice ou Google Sheets rempli avec le modèle : Partylines, NSA, profils et touches, plan d'appairage sont créés automatiquement. <a href="#" id="wTpl">Télécharger le modèle vierge</a></p></div>
     </div>
     <div class="notice inf">Mode <b>Standalone</b> (AES67 ou Link) uniquement : en Integrated/Artist, les touches se configurent dans Director.</div>
     <div class="notice">Outil non officiel, basé sur l'analyse de fichiers .bol réels. Garde toujours une copie de ton fichier d'origine.</div>
   </div>`;
   $('#wNew').onclick = () => newDialog();
   $('#wOpen').onclick = () => $('#fileInput').click();
+  $('#wSheet').onclick = (e) => { if (e.target.id === 'wTpl') { e.preventDefault(); sheetTemplate(); } else sheetImport(); };
 };
 
 // ----- Antennas
@@ -1078,6 +1093,56 @@ function starterDlg() {
   }, 'Créer');
 }
 
+// ------------------------------------------------------------------ tableur (demande intercom)
+function download(bytes, name, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function sheetExport() {
+  const name = ((cfg.network && cfg.network.name) || 'Bolero').replace(/[^\w\-]+/g, '_') + '_demande_intercom.xlsx';
+  download(SX.writeXlsx(SX.sheetsFromConfig(C, cfg, loadPlan())), name, XLSX_TYPE); toast('Exporté : ' + name);
+}
+async function sheetTemplate() {
+  const t = await C.newFromTemplate(b64ToBytes(TEMPLATE_B64), 'MON RESEAU');
+  const sh = SX.sheetsFromConfig(C, t, []);
+  const ex = { Partylines: [['GENERAL', 'oui', 'oui'], ['SON', 'oui', 'oui'], ['LUMIERE', 'oui', 'oui']],
+    NSA: [['NSA REGIE', '239.124.239.101', 1, '4-Wire', 'MATRICE', ''], ['NSA REGIE', '', 2, 'Input only', 'PRGM', ''], ['NSA REGIE', '', 3, 'Output only', 'ORDRE HP', ''], ['NSA REGIE', '', 4, '4-Wire split', 'CAMERA IN', 'CAMERA OUT']],
+    Profiles: [['SON', 'SON', 'TAL GENERAL', 'TAL SON', 'Listen PRGM', '', '', '', 'Reply'], ['LUMIERE', 'LX', 'TAL GENERAL', 'TAL LUMIERE', '', '', '', '', 'Reply'], ['REGIE', 'REGIE', 'TAL GENERAL', 'TAL SON', 'TAL LUMIERE', 'Talk ORDRE HP', 'T&L MATRICE (Latching)', 'Listen PRGM', 'Reply']],
+    Beltpacks: [['Marie (son)', 1, 'SON', '', ''], ['Paul (lumière)', 2, 'LUMIERE', '', ''], ['Régie', 3, 'REGIE', '', '']] };
+  for (const s of sh) if (ex[s.name]) s.rows = [s.rows[0], ...ex[s.name]];
+  download(SX.writeXlsx(sh), 'Modele_demande_intercom_Bolero.xlsx', XLSX_TYPE); toast('Modèle téléchargé');
+}
+function sheetImport() {
+  const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.xlsx,.ods,.csv,.tsv,.txt';
+  i.onchange = async () => {
+    try {
+      const sheets = [];
+      for (const f of i.files) sheets.push(...(await SX.readSpreadsheet(new Uint8Array(await f.arrayBuffer()), f.name)));
+      const req = SX.requestFromSheets(sheets);
+      const total = req.partylines.length + req.profiles.length + req.nsa.length + req.beltpacks.length + (req.network ? 1 : 0);
+      if (!total) { alert('Rien de reconnu dans ce fichier.\nUtilise le modèle (Tableur › Télécharger le modèle vierge) : les en-têtes de colonnes servent à reconnaître les tableaux.'); return; }
+      const fresh = !cfg;
+      const base = cfg ? C.parseRaw(C.serializeRaw(cfg)) : await C.newFromTemplate(b64ToBytes(TEMPLATE_B64), (req.network && req.network.name) || 'Bolero-Net');
+      const dry = SX.applyRequest(C, base, req); // essai à blanc pour montrer le résultat
+      const nsaNames = [...new Set(req.nsa.map((r) => r.name.toUpperCase()))];
+      dlgSimple('Importer la demande intercom', `
+        <div class="cols3">${grp('Trouvé dans le fichier', `<p class="note" style="margin:0">${req.network ? 'Réseau : <b>' + esc(req.network.name) + '</b><br>' : ''}${req.partylines.length} Partyline(s)<br>${req.profiles.length} profil(s)<br>${nsaNames.length} NSA (${req.nsa.length} ligne(s))<br>${req.beltpacks.length} beltpack(s) pour le plan d'appairage</p>`)}
+        ${grp('Ce qui sera fait', `<p class="note" style="margin:0">${dry.created.length} création(s), ${dry.updated.length} mise(s) à jour<br>${fresh ? 'Nouvelle configuration' : 'Ajouté à la configuration ouverte (rien n\'est supprimé)'}</p>`)}
+        ${grp('Problèmes', dry.errors.length ? `<p class="note" style="margin:0">${dry.errors.length} case(s) ignorée(s), voir ci-dessous</p>` : '<p class="ok-line" style="margin:0">✓ Aucun</p>')}</div>
+        ${dry.errors.length ? `<ul class="checks">${dry.errors.map((e) => `<li class="w">${esc(e)}</li>`).join('')}</ul>` : ''}
+        ${req.ignored.length ? `<p class="note">Tableaux non reconnus (ignorés) : ${req.ignored.map(esc).join(', ')}</p>` : ''}`,
+      async () => {
+        if (fresh) { cfg = base; fileName = ''; tab = 'profiles'; for (const k in sel) delete sel[k]; }
+        else SX.applyRequest(C, cfg, req);
+        const plan = loadPlan();
+        for (const r of dry.plan) if (!plan.some((x) => x.name === r.name && String(x.uid) === String(r.uid))) plan.push(r);
+        savePlan(plan); setDirty(); render();
+        toast(`Demande importée : ${dry.created.length} création(s), ${dry.updated.length} mise(s) à jour`, 4500);
+      }, 'Importer');
+      $('#dlg').style.width = 'min(1000px,96vw)';
+    } catch (err) { alert('Impossible de lire ce tableur :\n' + err.message); }
+  };
+  i.click();
+}
+
 // ------------------------------------------------------------------ matrice de routage
 let mxBp = false;
 const ABBR = { talk: 'Talk', tal: 'TAL', tl: 'T&L', listen: 'Listen', monitor: 'Mon' };
@@ -1223,6 +1288,7 @@ const TUTO = {
     <p>L'écran reprend la page web des antennes : même menu en haut, mêmes tableaux, même bouton rond <b>+</b> pour les actions, même icône crayon pour éditer, mêmes fenêtres <b>Cancel / Apply / Apply &amp; Close</b>.</p>
     <h4>Comment ça marche</h4><ol><li><b>Nouveau</b> ou <b>Ouvrir .bol</b> (bandeau du haut, ou roue ⚙).</li><li>Remplis les pages comme sur la page web Riedel.</li><li><b>Enregistrer .bol</b> : le fichier est relu et vérifié.</li><li>Le jour J : import, puis appairage (<b>Après import</b>).</li></ol>
     <h4>Ordre conseillé</h4><p>1. Partylines → 2. IO Devices (NSA) → 3. Profiles (touches) → 4. Plan d'appairage.</p>
+    <h4>Depuis une demande intercom</h4><p><b>Tableur › Télécharger le modèle vierge</b>, fais-le remplir (Excel, LibreOffice ou Google Sheets), puis <b>Tableur › Importer</b> : Partylines, NSA, profils et touches, plan d'appairage sont créés seuls. <b>Exporter</b> sort la config au même format.</p>
     <h4>Ce qui n'est pas dans le .bol</h4><p>Les antennes, leurs IP, le mode Standalone/AES67 ou Link, l'Admin PIN et les licences restent sur les antennes.</p>`,
   antennas: `<h3>Antennas</h3><p>Sur la vraie page, on voit ici les antennes du réseau. Elles ne sont <b>pas</b> dans le fichier .bol : la liste reste donc vide hors ligne.</p>
     <h4>Ce que tu peux faire ici</h4><ul><li><b>+ › Edit Network Space</b> (ou roue ⚙) : nom du réseau, DSCP / TTL.</li></ul>
@@ -1248,6 +1314,7 @@ const TUTO = {
   triggers: `<h3>Triggers</h3><p>Les GPIO du NSA : <b>input</b> = entrée (bouton, contact), <b>output</b> = sortie (lampe d'appel, relais).</p><ul><li><b>Mode Force On / Force Off</b> : forcer l'état du trigger.</li><li>Le <b>Pin Mode</b> (Off, Normal, Latching, Toggle, Auto) se règle dans IO Devices › Edit.</li><li>Les Virtual Triggers se créent dans la page web après l'import.</li></ul>`,
   logs: `<h3>System Logs</h3><p>Le journal vient des antennes en fonctionnement : rien à voir hors ligne.</p>`,
   plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name et ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
+  sheetio: '',
   matrix: `<h3>Matrice de routage</h3><p>Vue d'ensemble : une ligne par profil (et par beltpack si tu l'actives), une colonne par Partyline et par canal NSA.</p>
     <h4>Utilisation</h4><ul><li>Clic sur une case : choisis la fonction (Talk - Always Listen, Talk, Talk &amp; Listen, Listen, Monitor). La première touche libre (Key 1 → 6) est utilisée.</li><li>Clic sur une case remplie : changer la fonction, ou <b>Retirer</b>.</li><li>« 2·TAL » = Key 2 en Talk - Always Listen.</li></ul>
     <h4>Bon à savoir</h4><p>Comme dans la page web, modifier un profil l'applique à tous ses beltpacks. Pour choisir précisément la touche ou le mode, passe par <b>Profiles › Edit › Keys</b>.</p>`,
