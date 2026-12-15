@@ -175,8 +175,52 @@ body.notuto #tuto{display:none}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#fff;color:var(--d-text);border-radius:8px;padding:10px 18px;display:none;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.45);font-weight:500}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;letter-spacing:.02em}
+/* --- ajouts : contrôles, import, matrice, fiche --- */
+.chk{display:flex;align-items:center;gap:8px;padding:4px 2px;font-size:13px;cursor:pointer}
+.chk.dis{opacity:.5;cursor:default}
+.chk input{width:15px;height:15px;accent-color:var(--acc)}
+.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 14px;align-items:start}
+.cols3 .grp{margin:0}
+.dbody .cols3 .grp{max-height:52vh;overflow:auto}
+ul.checks{list-style:none;margin:0;padding:0}
+ul.checks li{padding:7px 10px 7px 30px;border-radius:6px;margin:0 0 4px;position:relative;font-size:12.5px}
+ul.checks li:before{position:absolute;left:10px;top:6px;font-weight:700}
+ul.checks li.e{background:rgba(229,83,75,.12);color:#b4231b}ul.checks li.e:before{content:"✕"}
+ul.checks li.w{background:rgba(217,162,58,.14);color:#8a5a00}ul.checks li.w:before{content:"!"}
+#page ul.checks li.e{color:#ffb3ad}#page ul.checks li.w{color:#f0d9a6}
+.ok-line{color:var(--ok);font-weight:600}
+.mxwrap{overflow:auto;max-height:calc(100vh - 260px);border:1px solid var(--line);border-radius:6px}
+table.mx{border-collapse:separate;border-spacing:0;font-size:12px}
+table.mx th,table.mx td{border-right:1px solid #3d4248;border-bottom:1px solid #3d4248}
+table.mx thead th{position:sticky;background:#2f3338;z-index:2}
+table.mx thead tr:first-child th{top:0}
+table.mx thead tr:nth-child(2) th{top:29px}
+table.mx .gh{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:600;padding:7px 8px;text-align:center;white-space:nowrap}
+table.mx .ch{height:120px;width:46px;min-width:46px;vertical-align:bottom;padding:6px 0;font-weight:500;color:#dfe3e8}
+table.mx .ch span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;max-height:110px;overflow:hidden;text-overflow:ellipsis;display:inline-block}
+table.mx .ch.off{color:#6b737c}
+table.mx .rh{position:sticky;left:0;background:#30343a;z-index:1;text-align:left;padding:0 14px;white-space:nowrap;font-weight:600;min-width:170px;height:38px}
+table.mx thead .rh{z-index:3;vertical-align:bottom;padding-bottom:8px;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+table.mx td{text-align:center;cursor:pointer;height:38px;padding:2px}
+table.mx td:hover{background:rgba(61,139,253,.14)}
+.kb{display:inline-block;font-size:10.5px;font-weight:600;border-radius:4px;padding:1px 5px;margin:1px;white-space:nowrap;background:#4a5058;color:#fff}
+.kb.tal{background:#2f74db}.kb.talk{background:#c2410c}.kb.tl{background:#7c3aed}.kb.listen{background:#15803d}.kb.monitor{background:#0e7490}
+.legend{font-size:11.5px;color:var(--mute);margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bpt{font-size:9.5px;background:#4a5058;border-radius:3px;padding:0 4px;color:#cfd4da;font-weight:600}
+.empty-note{color:var(--mute);text-align:center;padding:20px}
+.sheet h3{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);margin:26px 0 8px}
+.sh-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;border-bottom:2px solid var(--acc);padding:6px 0 12px;flex-wrap:wrap}
+.sh-t{font-size:24px;font-weight:700}
+.sh-s{color:var(--mute);font-size:12px;margin-top:2px}
+.sh-kpi{display:flex;gap:6px 14px;align-items:baseline;color:var(--mute);font-size:12px;flex-wrap:wrap}
+.sh-kpi b{font-size:18px;color:var(--text);margin-left:8px}
+table.rt.sh{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:10px}
+table.rt.sh td{height:34px;cursor:default}
+table.rt.sh tbody tr:hover td{background:none}
+table.rt.keys td{font-size:12px}
+@media print{@page{size:A4 landscape;margin:12mm}.sheet h3{color:#333}.sh-t,.sh-kpi b{color:#000}.sh-head{border-color:#000}table.rt.sh{background:#fff;border-color:#999}table.rt.sh td,table.rt.sh th{color:#000;height:auto;padding:4px 6px}#page{padding:0;max-width:none}#page ul.checks li.e,#page ul.checks li.w{color:#000;background:#eee}h3{break-after:avoid}tr{break-inside:avoid}}
 @media (max-width:1500px){#strip .tag{display:none}}
-@media (max-width:1250px){#strip button.ghost{font-size:0;gap:0;padding:0 8px}}
+@media (max-width:1680px){#strip button.ghost{font-size:0;gap:0;padding:0 9px}}
 @media print{#strip,header,#tuto,.noprint,.plus{display:none!important}body{background:#fff;color:#000}.panel,.card{background:#fff;border-color:#999;box-shadow:none}table.rt th,table.rt td{color:#000;border-color:#bbb}table.rt input,table.rt select{color:#000;background:#fff;border:none}}
 </style>
 </head>
@@ -188,6 +232,8 @@ body.notuto #tuto{display:none}
   <button id="btnOpen" class="ghost" title="Ouvrir un .bol"><svg viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 12H4V8h16v10z"/></svg>Ouvrir</button>
   <button id="btnSave" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z"/></svg>Enregistrer .bol</button>
   <span class="sep"></span>
+  <button id="btnMatrix" class="ghost" disabled title="Matrice de routage"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>Matrice</button>
+  <button id="btnSheet" class="ghost" disabled title="Fiche de config (PDF)"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM8 18v-2h8v2H8zm0-4v-2h8v2H8zm5-5V3.5L18.5 9H13z"/></svg>Fiche</button>
   <button id="btnPlan" class="ghost" disabled title="Plan d'appairage"><svg viewBox="0 0 24 24"><path d="M19 3h-4.18A3 3 0 0 0 12 1a3 3 0 0 0-2.82 2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm-2 14l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>Plan d'appairage</button>
   <button id="btnGuide" class="ghost" disabled title="Après import"><svg viewBox="0 0 24 24"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z"/></svg>Après import</button>
   <button id="btnTuto" class="ghost" title="Mode tuto"><svg viewBox="0 0 24 24"><path d="M11 18h2v-2h-2v2zm1-16a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm0-14a4 4 0 0 0-4 4h2a2 2 0 1 1 4 0c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4z"/></svg>Tuto</button>
@@ -237,8 +283,8 @@ function renderMenu() {
 function renderStrip() {
   $('#sFile').textContent = cfg ? (fileName || 'nouvelle config, pas encore enregistrée') + ' — ' + (cfg.network?.name || '') : '';
   $('#sDirty').textContent = cfg && dirty ? 'Non enregistré' : '';
-  $('#btnSave').disabled = $('#btnPlan').disabled = $('#btnGuide').disabled = !cfg;
-  $('#btnPlan').classList.toggle('hi', tab === 'plan'); $('#btnGuide').classList.toggle('hi', tab === 'guide');
+  for (const [b, t] of [['#btnPlan', 'plan'], ['#btnGuide', 'guide'], ['#btnMatrix', 'matrix'], ['#btnSheet', 'sheet']]) { $(b).disabled = !cfg; $(b).classList.toggle('hi', tab === t); }
+  $('#btnSave').disabled = !cfg;
   $('#btnTuto').classList.toggle('hi', !document.body.classList.contains('notuto'));
 }
 function go(t) { tab = t; closePop(); render(); }
@@ -275,6 +321,11 @@ $('#gear').onclick = (e) => {
     '-',
     ['Firmware Manager'], ['License Manager'], ['Logout'],
     '-',
+    ['Importer depuis un autre .bol…', cfg ? importDlg : null, 'Ouvre d\'abord une configuration'],
+    ['Comparer avec un autre .bol…', cfg ? compareDlg : null, 'Ouvre d\'abord une configuration'],
+    '-',
+    ['Matrice de routage', cfg ? () => go('matrix') : null, 'Ouvre d\'abord une configuration'],
+    ['Fiche de config (PDF)', cfg ? () => go('sheet') : null, 'Ouvre d\'abord une configuration'],
     ["Plan d'appairage", cfg ? () => go('plan') : null, 'Ouvre d\'abord une configuration'],
     ['Après import : mise en service', cfg ? () => go('guide') : null, 'Ouvre d\'abord une configuration'],
     ['Copier le diagnostic du fichier', cfg ? copyDiag : null, 'Ouvre d\'abord une configuration'],
@@ -295,6 +346,8 @@ $('#btnNew').onclick = () => { if (confirmLose()) newDialog(); };
 $('#btnSave').onclick = saveFile;
 $('#btnPlan').onclick = () => go('plan');
 $('#btnGuide').onclick = () => go('guide');
+$('#btnMatrix').onclick = () => go('matrix');
+$('#btnSheet').onclick = () => go('sheet');
 $('#btnTuto').onclick = () => setTuto(document.body.classList.contains('notuto'));
 function confirmLose() { return !dirty || confirm('Les modifications non enregistrées seront perdues. Continuer ?'); }
 window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
@@ -336,21 +389,37 @@ function validate() {
   const pls = L('partylines');
   if (pls.length > 12) errs.push('Maximum 12 Partylines.');
   pls.forEach((p) => { if (!p.name.trim()) errs.push(`Partyline ${p.id} sans nom.`); });
-  const dup = (arr, key) => arr.map((x) => x[key]).filter((v, i, a) => v !== '' && a.indexOf(v) !== i);
-  dup(pls, 'name').forEach((n) => warns.push(`Deux Partylines s'appellent "${n}".`));
-  dup(L('profiles'), 'name').forEach((n) => warns.push(`Deux profils s'appellent "${n}".`));
+  const dup = (arr, key) => [...new Set(arr.map((x) => x[key]).filter((v, i, a) => v !== '' && a.indexOf(v) !== i))];
+  dup(pls, 'name').forEach((n) => warns.push(`Deux Partylines s'appellent « ${n} ».`));
+  dup(L('profiles'), 'name').forEach((n) => warns.push(`Deux profils s'appellent « ${n} ».`));
   const bps = L('beltpacks');
-  bps.map((b) => b.uid).filter((u) => u > 0).filter((v, i, a) => a.indexOf(v) !== i).forEach((u) => errs.push(`ID ${u} utilisé par plusieurs beltpacks.`));
+  [...new Set(bps.map((b) => b.uid).filter((u) => u > 0).filter((v, i, a) => a.indexOf(v) !== i))].forEach((u) => errs.push(`ID ${u} utilisé par plusieurs beltpacks.`));
   bps.forEach((b) => { if (b.uid > 999) errs.push(`ID ${b.uid} > 999 (${b.name}).`); });
   L('io').forEach((n) => { if (!n.name.trim()) errs.push(`IO Device ${n.id} sans nom.`); });
-  L('io').map((n) => C.ipToStr(n.stream1)).filter((v, i, a) => a.indexOf(v) !== i).forEach((ip) => errs.push(`Multicast IP ${ip} en double (doit être unique par IO Device).`));
+  [...new Set(L('io').map((n) => C.ipToStr(n.stream1)).filter((v, i, a) => a.indexOf(v) !== i))].forEach((ip) => errs.push(`Multicast IP ${ip} en double (doit être unique par IO Device).`));
+  // cohérence
+  const ents = [...L('profiles').map((e) => ['Profil', e]), ...bps.map((e) => ['Beltpack', e])].filter(([, e]) => e.ok);
+  const used = (type, id) => ents.some(([, e]) => e.keys.some((k) => k.func && k.dests.some((d) => d.type === type && d.id === id)));
+  pls.forEach((p) => { if (p.enabled && !used(2, p.id)) warns.push(`La Partyline « ${p.name} » n'est sur aucune touche.`); });
+  L('audio').forEach((c) => { if (!used(c.type, (c.dev << 8) | c.ch)) warns.push(`Le canal NSA « ${c.name} » (${C.DEST_LABEL[c.type]}) n'est sur aucune touche.`); });
+  L('profiles').forEach((p) => { if (p.ok && p.id !== 0 && p.keys.slice(0, 6).every((k) => !k.func)) warns.push(`Le profil « ${p.name} » n'a aucune touche (Key 1–6).`); });
+  ents.forEach(([t, e]) => e.keys.forEach((k, i) => { const fi = C.funcInfo(cfg, k.func); if (fi.dest && !fi.raw && fi.id !== 'none' && !k.dests.some((d) => d.type)) warns.push(`${t} « ${e.name} » : ${i === 6 ? 'Reply' : 'Key ' + (i + 1)} (${fi.label}) n'a pas de destination.`); }));
+  bps.forEach((b) => { if (!b.uid) warns.push(`Le beltpack « ${b.name} » n'a pas d'ID.`); });
   return { errs, warns };
+}
+function checksHtml({ errs, warns }) {
+  if (!errs.length && !warns.length) return '<p class="ok-line">✓ Aucun problème détecté.</p>';
+  return `<ul class="checks">${errs.map((e) => `<li class="e">${esc(e)}</li>`).join('')}${warns.map((w) => `<li class="w">${esc(w)}</li>`).join('')}</ul>`;
 }
 async function saveFile() {
   if (!cfg) return;
-  const { errs, warns } = validate();
-  if (errs.length) { alert('Impossible d\'enregistrer :\n- ' + errs.join('\n- ')); return; }
-  if (warns.length && !confirm('Attention :\n- ' + warns.join('\n- ') + '\n\nEnregistrer quand même ?')) return;
+  const v = validate();
+  if (v.errs.length) { dlgSimple('Contrôle avant enregistrement', `<p class="note">À corriger avant d'enregistrer :</p>${checksHtml(v)}`, () => {}, 'Fermer'); return; }
+  if (v.warns.length && !saveFile.force) {
+    dlgSimple('Contrôle avant enregistrement', `<p class="note">${v.warns.length} point(s) à vérifier. Ce ne sont pas des erreurs : tu peux enregistrer quand même.</p>${checksHtml(v)}`,
+      () => { saveFile.force = true; setTimeout(() => { saveFile().finally(() => (saveFile.force = false)); }, 0); }, 'Enregistrer quand même');
+    return;
+  }
   try {
     const before = cfg.warnings.length;
     const out = await C.save(cfg);
@@ -782,6 +851,8 @@ PAGES.profiles = () => {
   $$('#pPr [data-ed]').forEach((b) => b.onclick = () => editProfile(+b.dataset.ed));
   $('#pPr .plus').onclick = (e) => { e.stopPropagation(); openPop(e.target, [
     ['Create Beltpack Profile', () => createProfileDlg(0)],
+    ['Créer depuis un modèle (par services)…', cfg.partylines ? starterDlg : null, 'Partylines non lisibles'],
+    ['Importer depuis un autre .bol…', importDlg],
     ['Copy Beltpack Profile', () => { const s = selected('pr').map(Number); if (s.length !== 1) { alert('Sélectionne un seul profil à copier (clic sur la ligne).'); return; } createProfileDlg(s[0]); }],
     ['Remove Selected Profiles', () => {
       const s = selected('pr').map(Number).filter((id) => id !== 0); if (!s.length) { alert('Sélectionne d\'abord un ou plusieurs profils (le Default Profile ne peut pas être supprimé).'); return; }
@@ -955,6 +1026,129 @@ function editTrigger(i) {
   });
 }
 
+// ------------------------------------------------------------------ choisir un second fichier .bol (import, comparaison)
+function pickBol() {
+  return new Promise((res) => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.bol';
+    i.onchange = async () => { const f = i.files[0]; if (!f) return res(null); try { const o = await C.load(new Uint8Array(await f.arrayBuffer())); o.fileName = f.name; res(o); } catch (e) { alert('Impossible de lire ce fichier :\n' + e.message); res(null); } };
+    i.click();
+  });
+}
+async function importDlg() {
+  const o = await pickBol(); if (!o) return;
+  const sameGen = o.v11 === cfg.v11;
+  const box = (kind, id, label, dis, note) => `<label class="chk ${dis ? 'dis' : ''}"><input type="checkbox" data-imp="${kind}" value="${id}" ${dis ? 'disabled' : ''}> ${esc(label)}${note ? ` <span class="ro">${esc(note)}</span>` : ''}</label>`;
+  const pls = (o.partylines ? o.partylines.list : []).map((p) => box('partylines', p.id, p.name, !cfg.partylines, L('partylines').some((x) => x.name.toUpperCase() === p.name.toUpperCase()) ? 'existe déjà' : ''));
+  const prs = (o.profiles ? o.profiles.list : []).filter((p) => p.id !== 0).map((p) => box('profiles', p.id, p.name, !p.ok || !sameGen || !cfg.profiles, !sameGen ? 'autre génération de firmware' : ''));
+  const ios = (o.io ? o.io.list : []).map((n) => box('io', n.id, n.name + ' (NSA)', !ioEditable()));
+  dlgSimple('Importer depuis ' + o.fileName, `<p class="note">Coche ce que tu veux reprendre. Les Partylines et NSA utilisés par les profils cochés sont ajoutés automatiquement (Partylines rapprochées par nom). Les touches vers des beltpacks ne sont pas reprises.</p>
+    <div class="cols3">${grp('Partylines', pls.join('') || '<p class="note">—</p>')}${grp('Profiles', prs.join('') || '<p class="note">—</p>')}${grp('IO Devices', ios.join('') || '<p class="note">—</p>')}</div>`,
+  () => {
+    const selx = { partylines: [], profiles: [], io: [] };
+    $$('[data-imp]:checked').forEach((c) => selx[c.dataset.imp].push(+c.value));
+    if (!selx.partylines.length && !selx.profiles.length && !selx.io.length) { alert('Rien de coché.'); return false; }
+    const rep = C.importFrom(cfg, o, selx); setDirty(); render();
+    const parts = [rep.partylines.length && rep.partylines.length + ' Partyline(s)', rep.profiles.length && rep.profiles.length + ' profil(s)', rep.io.length && rep.io.length + ' NSA'].filter(Boolean);
+    toast('Importé : ' + (parts.join(', ') || 'rien de nouveau'), 4000);
+    if (rep.cleared.length) setTimeout(() => dlgSimple('Import terminé', `<p class="note">Ces touches ont été vidées (destination introuvable dans ce réseau, ou vers un beltpack) :</p><ul class="checks">${rep.cleared.map((c) => `<li class="w">${esc(c)}</li>`).join('')}</ul>`, () => {}, 'OK'), 50);
+  }, 'Importer');
+  $('#dlg').style.width = 'min(1100px,96vw)';
+}
+async function compareDlg() {
+  const o = await pickBol(); if (!o) return;
+  const rows = C.diffConfigs(cfg, o);
+  const secs = [...new Set(rows.map((r) => r.section))];
+  dlgSimple('Comparer avec ' + o.fileName, rows.length ? `<p class="note">${rows.length} différence(s). Colonne de gauche : la config ouverte ; de droite : ${esc(o.fileName)}.</p>
+    ${secs.map((sct) => grp(sct, `<table class="dt"><tr><th>Élément</th><th>Config ouverte</th><th>Autre fichier</th></tr>${rows.filter((r) => r.section === sct).map((r) => `<tr><td>${esc(r.item)}</td><td>${esc(r.a)}</td><td>${esc(r.b)}</td></tr>`).join('')}</table>`)).join('')}`
+    : '<p class="ok-line">✓ Les deux configurations sont identiques (pour tout ce que l\'outil sait lire).</p>', () => {}, 'Fermer');
+  $('#dlg').style.width = 'min(1100px,96vw)';
+}
+const DEPTS = ['SON', 'LUMIERE', 'VIDEO', 'PLATEAU', 'REAL', 'PRODUCTION', 'SECURITE', 'ACCUEIL', 'MACHINERIE', 'REGIE GENERALE'];
+function starterDlg() {
+  dlgSimple('Créer depuis un modèle (par services)', `<p class="note">Crée une Partyline <b>GENERAL</b>, une Partyline par service, et un profil par service :<br>Key 1 = Talk - Always Listen GENERAL · Key 2 = Talk - Always Listen de son service.<br>Le profil de régie parle à tous les services (Key 2 à 6). Tout reste modifiable ensuite.</p>
+    ${grp('Services', `<div class="cols3">${DEPTS.map((d, i) => `<label class="chk"><input type="checkbox" data-dept value="${d}" ${i < 4 ? 'checked' : ''}> ${d}</label>`).join('')}</div>${fr('Autres (séparés par des virgules)', '<input type="text" id="dOther" placeholder="ex. CADRAGE, HMC">')}`)}
+    ${grp('Régie', fr('Profil qui parle à tous', sw('id="dRegie"', true)) + fr('Nom', '<input type="text" id="dRegieN" maxlength="24" value="REGIE">'))}`,
+  () => {
+    const d = [...$$('[data-dept]:checked').map((c) => c.value), ...$('#dOther').value.split(',').map((x) => x.trim().toUpperCase()).filter(Boolean)];
+    if (!d.length) { alert('Choisis au moins un service.'); return false; }
+    const newPl = ['GENERAL', ...d].filter((n) => !L('partylines').some((p) => p.name.toUpperCase() === n)).length;
+    if (L('partylines').length + newPl > 12) { alert(`Il faudrait ${newPl} Partyline(s) de plus : maximum 12 au total.`); return false; }
+    const made = C.starterPack(cfg, d, $('#dRegie').checked ? ($('#dRegieN').value.trim() || 'REGIE') : '');
+    setDirty(); render(); toast('Profils créés : ' + (made.join(', ') || 'aucun (déjà existants)'), 4000);
+  }, 'Créer');
+}
+
+// ------------------------------------------------------------------ matrice de routage
+let mxBp = false;
+const ABBR = { talk: 'Talk', tal: 'TAL', tl: 'T&L', listen: 'Listen', monitor: 'Mon' };
+PAGES.matrix = () => {
+  if (!cfg.profiles || !cfg.partylines) { $('#page').innerHTML = warnBanner() + unreadable('Matrice de routage'); bindBanner(); return; }
+  const cols = [...L('partylines').map((p) => ({ type: 2, id: p.id, name: p.name, grp: 'Partylines', off: !p.enabled })),
+    ...L('audio').map((c) => ({ type: c.type, id: (c.dev << 8) | c.ch, name: c.name, grp: ((L('io').find((n) => n.id === c.dev) || {}).name || 'NSA ' + c.dev) + ' · ' + C.DEST_LABEL[c.type] }))];
+  const rows = [...L('profiles').filter((p) => p.ok).map((e) => ({ kind: 'p', e })), ...(mxBp ? L('beltpacks').filter((b) => b.ok).map((e) => ({ kind: 'b', e })) : [])];
+  const cell = (e, c) => e.keys.map((k, i) => ({ k, i })).filter(({ k }) => k.func && k.dests.some((d) => d.type === c.type && d.id === c.id))
+    .map(({ k, i }) => { const fi = C.funcInfo(cfg, k.func); return `<span class="kb ${fi.id}">${i === 6 ? 'R' : i + 1}·${ABBR[fi.id] || fi.label.split(' ')[0]}</span>`; }).join('');
+  const groups = []; cols.forEach((c) => { const g = groups[groups.length - 1]; if (g && g.name === c.grp) g.n++; else groups.push({ name: c.grp, n: 1 }); });
+  $('#page').innerHTML = warnBanner() + `
+    <div class="panel" id="pMx"><div class="ptop"><span class="title">Matrice de routage — ${rows.length} ligne(s) × ${cols.length} destination(s)</span><span class="sp"></span><span class="lab">Afficher les beltpacks : ${sw('id="mxb"', mxBp)}</span><button class="qm" data-help>?</button></div>
+      <p class="sub2">Clique sur une case pour choisir la fonction. La touche libre suivante (Key 1 → 6) est utilisée. Une modification de profil est appliquée à ses beltpacks, comme dans la page web.</p>
+      ${cols.length ? `<div class="mxwrap"><table class="mx"><thead><tr><th rowspan="2" class="rh">Profil / Beltpack</th>${groups.map((g) => `<th colspan="${g.n}" class="gh">${esc(g.name)}</th>`).join('')}</tr>
+        <tr>${cols.map((c) => `<th class="ch ${c.off ? 'off' : ''}" title="${esc(c.name)}"><span>${esc(c.name)}</span></th>`).join('')}</tr></thead><tbody>
+        ${rows.map((r, ri) => `<tr><th class="rh">${r.kind === 'b' ? '<span class="bpt">BP</span> ' : ''}${esc(r.e.name)}</th>${cols.map((c, ci) => `<td data-r="${ri}" data-c="${ci}">${cell(r.e, c)}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div>` : '<p class="empty-note">Crée d\'abord des Partylines (ou des canaux NSA).</p>'}
+      <div class="legend"><span class="kb tal">TAL</span> Talk - Always Listen <span class="kb talk">Talk</span> Talk <span class="kb tl">T&amp;L</span> Talk &amp; Listen <span class="kb listen">Listen</span> Listen <span class="kb monitor">Mon</span> Monitor · le chiffre = n° de touche (R = Reply)</div>
+    </div>`;
+  bindBanner();
+  $('#mxb').onchange = (e) => { mxBp = e.target.checked; render(); };
+  $$('#pMx td[data-r]').forEach((td) => td.onclick = (ev) => {
+    ev.stopPropagation();
+    const r = rows[+td.dataset.r], c = cols[+td.dataset.c], e = r.e;
+    const has = e.keys.some((k) => k.func && k.dests.some((d) => d.type === c.type && d.id === c.id));
+    const setF = (fid) => () => {
+      const keys = JSON.parse(JSON.stringify(e.keys));
+      let i = keys.findIndex((k, j) => j < 6 && k.func && k.dests.some((d) => d.type === c.type && d.id === c.id));
+      if (fid === 'none') { keys.forEach((k, j) => { if (j < 6 && k.dests.some((d) => d.type === c.type && d.id === c.id)) keys[j] = { func: 0, mode: 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] }; }); }
+      else {
+        if (i < 0) i = keys.findIndex((k, j) => j < 6 && !k.func);
+        if (i < 0) { alert(`Plus de touche libre sur « ${e.name} » (Key 1 à 6 déjà utilisées). Libère une touche d'abord.`); return; }
+        keys[i] = { func: C.funcCode(cfg, fid), mode: fid === 'tal' ? 2 : (keys[i].func ? keys[i].mode : 0), prio: keys[i].prio || 0, group: keys[i].group || 0, dests: [{ type: c.type, id: c.id }] };
+      }
+      C.setKeys(cfg, e, keys);
+      if (r.kind === 'p') { e.ts = C.nowTs(); const n = C.propagateProfile(cfg, e); if (n) toast(`Profil « ${e.name} » : appliqué à ${n} beltpack(s)`); }
+      setDirty(); render();
+    };
+    const items = C.SAFE_FUNCS.filter((f) => f.dest && destAllowed(f.id, c.type)).map((f) => [f.label, setF(f.id)]);
+    if (has) items.push('-', ['Retirer (touche vidée)', setF('none')]);
+    openPop(td, items);
+  });
+};
+
+// ------------------------------------------------------------------ fiche de config (impression / PDF)
+PAGES.sheet = () => {
+  const n = cfg.network, d = new Date();
+  const prName = (id) => (L('profiles').find((p) => p.id === id) || {}).name || id;
+  const kt = (e, i) => (e.ok ? esc(C.keyText(cfg, e.keys[i])) : '<span class="muted">(conservé)</span>');
+  const plan = loadPlan();
+  $('#page').innerHTML = `
+    <div class="sheet">
+      <div class="noprint toolbar"><button class="btn primary" id="shPrint">Imprimer / Enregistrer en PDF</button><span class="muted" style="align-self:center">Astuce : dans la fenêtre d'impression, choisis « Enregistrer au format PDF ».</span></div>
+      <div class="sh-head"><div><div class="sh-t">${esc(n ? n.name : 'Bolero')}</div><div class="sh-s">Fiche de configuration Bolero · ${esc(fileName || 'non enregistrée')} · ${d.toLocaleDateString('fr-FR')} ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</div></div>
+        <div class="sh-kpi"><b>${L('partylines').length}</b> Partylines<b>${L('profiles').length}</b> Profiles<b>${L('beltpacks').length}</b> Beltpacks<b>${L('io').length}</b> NSA</div></div>
+      <h3>Partylines</h3>
+      <table class="rt sh"><thead><tr><th>Id</th><th class="l">Name</th><th>Enabled</th><th>Show on Reply</th></tr></thead><tbody>${L('partylines').map((p) => `<tr><td>${p.id}</td><td class="l">${esc(p.name)}</td><td>${p.enabled ? '✓' : '—'}</td><td>${p.showOnReply ? '✓' : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">—</td></tr>'}</tbody></table>
+      <h3>Profiles et touches</h3>
+      <table class="rt sh keys"><thead><tr><th class="l">Profile</th>${[1, 2, 3, 4, 5, 6].map((i) => `<th class="l">Key ${i}</th>`).join('')}<th class="l">Reply</th><th>BP</th></tr></thead><tbody>
+        ${L('profiles').map((p) => `<tr><td class="l"><b>${esc(p.name)}</b></td>${[0, 1, 2, 3, 4, 5, 6].map((i) => `<td class="l">${kt(p, i)}</td>`).join('')}<td>${L('beltpacks').filter((b) => b.profile === p.id).length}</td></tr>`).join('')}</tbody></table>
+      ${L('io').length ? `<h3>IO Devices (NSA-002A)</h3>${L('io').map((io) => `<table class="rt sh"><thead><tr><th class="l" colspan="3">${esc(io.name)} · Id ${io.id} · Multicast ${C.ipToStr(io.stream1)} · ${io.hw.some((x) => x) ? 'boîtier ' + C.hex(io.hw).toUpperCase() : 'boîtier à assigner'}</th></tr></thead><tbody>
+        ${io.pairs.map((p, i) => `<tr><td style="width:80px">Pair ${i + 1}</td><td class="l" style="width:160px">${C.PAIR_MODES[p.mode] || p.mode}</td><td class="l">${L('audio').filter((c) => c.dev === io.id && c.ch === i).map((c) => `${C.DEST_LABEL[c.type]} : <b>${esc(c.name)}</b>`).join(' · ') || '—'}</td></tr>`).join('')}
+        <tr><td>GPIO</td><td class="l" colspan="2">${L('triggers').filter((t) => t.dev === io.id).map((t) => esc(t.name) + ' (' + (t.type === 7 ? 'in ' : 'out ') + C.PIN_MODES[(t.type === 7 ? io.trigIn : io.trigOut)[t.idx]] + ')').join(' · ')}</td></tr></tbody></table>`).join('')}` : ''}
+      ${L('beltpacks').length ? `<h3>Beltpacks enregistrés</h3><table class="rt sh"><thead><tr><th>ID</th><th class="l">Name</th><th class="l">Profile</th><th>Serial</th></tr></thead><tbody>${L('beltpacks').slice().sort((a, b) => a.uid - b.uid).map((b) => `<tr><td>${b.uid}</td><td class="l">${esc(b.name)}</td><td class="l">${esc(prName(b.profile))}</td><td class="mono">${C.hex(b.dev).slice(8, 14).toUpperCase()}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${plan.length ? `<h3>Plan d'appairage</h3><table class="rt sh"><thead><tr><th>#</th><th class="l">Name</th><th>ID</th><th class="l">Profile</th><th>Serial</th><th class="l">Note</th><th>✓</th></tr></thead><tbody>${plan.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${esc(r.name)}</td><td>${esc(r.uid)}</td><td class="l">${esc(r.profile)}</td><td>${esc(r.serial)}</td><td class="l">${esc(r.note)}</td><td>☐</td></tr>`).join('')}</tbody></table>` : ''}
+      <h3>Contrôle</h3>${checksHtml(validate())}
+    </div>`;
+  $('#shPrint').onclick = () => window.print();
+};
+
 PAGES.logs = () => {
   $('#page').innerHTML = warnBanner() + `<div class="panel">${topbar('System Logs')}<table class="rt"><thead><tr><th>Time</th><th>Device</th><th>Type</th><th>Message</th></tr></thead><tbody><tr><td colspan="4" class="empty">Pas de journal hors ligne : les System Logs viennent des antennes en fonctionnement.</td></tr></tbody></table></div>`;
   bindBanner();
@@ -1054,6 +1248,10 @@ const TUTO = {
   triggers: `<h3>Triggers</h3><p>Les GPIO du NSA : <b>input</b> = entrée (bouton, contact), <b>output</b> = sortie (lampe d'appel, relais).</p><ul><li><b>Mode Force On / Force Off</b> : forcer l'état du trigger.</li><li>Le <b>Pin Mode</b> (Off, Normal, Latching, Toggle, Auto) se règle dans IO Devices › Edit.</li><li>Les Virtual Triggers se créent dans la page web après l'import.</li></ul>`,
   logs: `<h3>System Logs</h3><p>Le journal vient des antennes en fonctionnement : rien à voir hors ligne.</p>`,
   plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name et ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
+  matrix: `<h3>Matrice de routage</h3><p>Vue d'ensemble : une ligne par profil (et par beltpack si tu l'actives), une colonne par Partyline et par canal NSA.</p>
+    <h4>Utilisation</h4><ul><li>Clic sur une case : choisis la fonction (Talk - Always Listen, Talk, Talk &amp; Listen, Listen, Monitor). La première touche libre (Key 1 → 6) est utilisée.</li><li>Clic sur une case remplie : changer la fonction, ou <b>Retirer</b>.</li><li>« 2·TAL » = Key 2 en Talk - Always Listen.</li></ul>
+    <h4>Bon à savoir</h4><p>Comme dans la page web, modifier un profil l'applique à tous ses beltpacks. Pour choisir précisément la touche ou le mode, passe par <b>Profiles › Edit › Keys</b>.</p>`,
+  sheet: `<h3>Fiche de config</h3><p>Récapitulatif à imprimer ou à enregistrer en PDF : Partylines, touches de chaque profil, NSA, beltpacks, plan d'appairage et contrôle de cohérence.</p><p>Bouton <b>Imprimer / Enregistrer en PDF</b>, puis « Enregistrer au format PDF » dans la fenêtre d'impression.</p>`,
   guide: `<h3>Après l'import</h3><p>Suis les étapes dans l'ordre. Pense à sauvegarder la config existante des antennes (<b>Save Net Config</b>) avant d'importer : l'import écrase la config sans confirmation.</p>`,
 };
 function renderTuto() { $('#tuto').innerHTML = '<button class="x" title="Fermer le tuto" id="tutoX">✕</button>' + (TUTO[cfg ? tab : 'welcome'] || ''); $('#tutoX').onclick = () => setTuto(false); }

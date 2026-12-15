@@ -670,6 +670,136 @@
   }
   function ipToStr(b) { return b[0] + '.' + b[1] + '.' + b[2] + '.' + b[3]; }
 
+  // ---------------------------------------------------------------- texte lisible d'une touche (fiche, comparaison)
+  function destName(cfg, d) {
+    if (!d || !d.type) return '';
+    if (d.type === DEST.PARTYLINE) { const p = cfg.partylines && cfg.partylines.list.find((x) => x.id === d.id); return p ? p.name : 'PL ' + d.id; }
+    if (d.type === DEST.BELTPACK) { const b = cfg.beltpacks && cfg.beltpacks.list.find((x) => x.slot === d.id); return b ? b.name : 'BP ' + d.id; }
+    const c = cfg.audio && cfg.audio.list.find((x) => x.type === d.type && ((x.dev << 8) | x.ch) === d.id);
+    return c ? c.name : (DEST_LABEL[d.type] || 'Type ' + d.type) + ' ' + (d.id >> 8) + '/' + ((d.id & 0xff) + 1);
+  }
+  function keyText(cfg, k) {
+    const fi = funcInfo(cfg, k.func);
+    if (fi.id === 'none') return '';
+    const label = fi.raw ? fi.label.replace(' (conservée)', '') : fi.label;
+    const dests = k.dests.filter((d) => d.type).map((d) => destName(cfg, d));
+    return dests.length ? label + ' › ' + dests.join(', ') : label;
+  }
+
+  // ---------------------------------------------------------------- importer depuis un autre fichier
+  // sel = { partylines:[id], profiles:[id], io:[id] }. Les Partylines et IO Devices utilisés par les profils importés
+  // sont repris automatiquement (Partylines rapprochées par nom). Retourne un compte rendu.
+  function importFrom(cfg, src, sel) {
+    const rep = { partylines: [], profiles: [], io: [], cleared: [] };
+    const plMap = new Map(), audioMap = new Map();
+    const plFor = (srcId) => {
+      if (plMap.has(srcId)) return plMap.get(srcId);
+      const sp = src.partylines.list.find((p) => p.id === srcId); if (!sp) return null;
+      let tp = cfg.partylines.list.find((p) => p.name.trim().toUpperCase() === sp.name.trim().toUpperCase());
+      if (!tp) {
+        if (cfg.partylines.list.length >= 12) { plMap.set(srcId, null); return null; }
+        tp = addPartyline(cfg, sp.name); tp.enabled = sp.enabled; tp.showOnReply = sp.showOnReply; rep.partylines.push(sp.name);
+      }
+      plMap.set(srcId, tp.id); return tp.id;
+    };
+    const ioFor = (srcDev) => {
+      const se = src.io && src.io.list.find((x) => x.id === srcDev); if (!se || !cfg.io || !cfg.audio || !cfg.triggers) return null;
+      if (rep.io.some((x) => x.src === srcDev)) return rep.io.find((x) => x.src === srcDev).dst;
+      const e = addIoDevice(cfg, se.name); e.description = se.description || '';
+      const ip = ipToStr(se.stream1);
+      if (!cfg.io.list.some((x) => x !== e && ipToStr(x.stream1) === ip)) for (let i = 0; i < 4; i++) { e.stream1[i] = se.stream1[i]; e.stream2[i] = se.stream2[i]; }
+      se.pairs.forEach((p, i) => { if (p.mode) setPairMode(cfg, e.id, i, p.mode); });
+      for (const c of src.audio.list.filter((x) => x.dev === srcDev)) {
+        const t = cfg.audio.list.find((x) => x.dev === e.id && x.ch === c.ch && x.type === c.type);
+        if (t) { t.name = c.name; t.settings = c.settings.slice(); audioMap.set(c.type + ':' + ((srcDev << 8) | c.ch), (e.id << 8) | c.ch); }
+      }
+      e.trigIn = se.trigIn.slice(0, e.trigIn.length).concat(e.trigIn.slice(se.trigIn.length));
+      e.trigOut = se.trigOut.slice(0, e.trigOut.length).concat(e.trigOut.slice(se.trigOut.length));
+      for (const t of (src.triggers ? src.triggers.list : []).filter((x) => x.dev === srcDev)) {
+        const tt = cfg.triggers.list.find((x) => x.dev === e.id && x.type === t.type && x.idx === t.idx);
+        if (tt) { tt.name = t.name; tt.enabled = t.enabled; tt.force = t.force; }
+      }
+      rep.io.push({ src: srcDev, dst: e.id, name: se.name });
+      return e.id;
+    };
+    for (const id of sel.partylines || []) plFor(id);
+    for (const id of sel.io || []) ioFor(id);
+    for (const id of sel.profiles || []) {
+      const sp = src.profiles.list.find((p) => p.id === id && p.ok); if (!sp) continue;
+      if (src.v11 !== cfg.v11) throw new Error('Profils : les deux fichiers ne viennent pas de la même génération de firmware, import des profils impossible.');
+      let name = sp.name; let n = 2; while (cfg.profiles.list.some((p) => p.name === name)) name = sp.name.slice(0, 20) + ' ' + n++;
+      const p = addProfile(cfg, name, 0);
+      p.bpName = sp.bpName; p.flagA = sp.flagA; p.flagB = sp.flagB; p.rest = sp.rest.slice(); p.tail = sp.tail.slice();
+      const keys = JSON.parse(JSON.stringify(sp.keys));
+      for (const [ki, k] of keys.entries()) {
+        if (!k.func) continue;
+        let ok = true;
+        for (const d of k.dests) {
+          if (!d.type) continue;
+          if (d.type === DEST.PARTYLINE) { const t = plFor(d.id); if (t == null) ok = false; else d.id = t; }
+          else if (d.type === DEST.BELTPACK) ok = false;
+          else if (d.type >= 3 && d.type <= 6) {
+            if (!audioMap.has(d.type + ':' + d.id)) ioFor(d.id >> 8);
+            const t = audioMap.get(d.type + ':' + d.id); if (t == null) ok = false; else d.id = t;
+          } else ok = false;
+        }
+        if (!ok) { keys[ki] = { func: 0, mode: 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] }; rep.cleared.push(name + ' : ' + (ki === 6 ? 'Reply' : 'Key ' + (ki + 1))); }
+      }
+      p.audio = [];
+      setKeys(cfg, p, keys);
+      rep.profiles.push(name);
+    }
+    return rep;
+  }
+
+  // ---------------------------------------------------------------- modèle de départ par services
+  // depts = ['SON','LUMIERE',...] ; crée GENERAL + une Partyline par service, un profil par service
+  // (Key 1 : Talk - Always Listen GENERAL, Key 2 : Talk - Always Listen service) et un profil REGIE qui parle à tous.
+  function starterPack(cfg, depts, regieName = 'REGIE') {
+    const plId = (name) => { const p = cfg.partylines.list.find((x) => x.name.toUpperCase() === name.toUpperCase()); return p ? p.id : addPartyline(cfg, name).id; };
+    const gen = plId('GENERAL');
+    const made = [];
+    const tal = funcCode(cfg, 'tal');
+    const key = (plid, mode = 2) => ({ func: tal, mode, prio: 0, group: 0, dests: [{ type: DEST.PARTYLINE, id: plid }] });
+    const mk = (name, keysFn) => {
+      if (cfg.profiles.list.some((p) => p.name.toUpperCase() === name.toUpperCase())) return;
+      const p = addProfile(cfg, name, 0); const keys = JSON.parse(JSON.stringify(p.keys));
+      keysFn(keys); setKeys(cfg, p, keys); made.push(name);
+    };
+    const ids = depts.map((d) => [d, plId(d)]);
+    for (const [d, id] of ids) mk(d, (k) => { k[0] = key(gen); k[1] = key(id); });
+    if (regieName) mk(regieName, (k) => { k[0] = key(gen); ids.slice(0, 5).forEach(([, id], i) => { k[i + 1] = key(id); }); });
+    return made;
+  }
+
+  // ---------------------------------------------------------------- comparaison de deux configurations
+  function diffConfigs(a, b) {
+    const rows = [];
+    const add = (section, item, va, vb) => { if (String(va) !== String(vb)) rows.push({ section, item, a: va === undefined ? '—' : va, b: vb === undefined ? '—' : vb }); };
+    add('Network Space', 'Name', a.network && a.network.name, b.network && b.network.name);
+    if (a.network && b.network) for (const k of ['dscpPtp', 'dscpRtp', 'dscpControl', 'ttl']) add('Network Space', k, a.network[k], b.network[k]);
+    const byKey = (la, lb, kf, section, label, fields) => {
+      const ma = new Map((la || []).map((x) => [kf(x), x])), mb = new Map((lb || []).map((x) => [kf(x), x]));
+      for (const k of new Set([...ma.keys(), ...mb.keys()])) {
+        const xa = ma.get(k), xb = mb.get(k);
+        if (!xa || !xb) { add(section, label(xa || xb), xa ? 'présent' : 'absent', xb ? 'présent' : 'absent'); continue; }
+        for (const [fname, f] of fields) add(section, label(xa) + ' · ' + fname, f(xa, a), f(xb, b));
+      }
+    };
+    const L = (c, k) => (c[k] ? c[k].list : []);
+    const keysF = (i) => [i === 6 ? 'Reply' : 'Key ' + (i + 1), (x, c) => (x.ok ? keyText(c, x.keys[i]) || 'None' : '(non lisible)')];
+    const K = [0, 1, 2, 3, 4, 5, 6].map(keysF);
+    byKey(L(a, 'partylines'), L(b, 'partylines'), (x) => x.id, 'Partylines', (x) => x.id + ' ' + x.name, [['Name', (x) => x.name], ['Enabled', (x) => (x.enabled ? 'oui' : 'non')], ['Show on Reply', (x) => (x.showOnReply ? 'oui' : 'non')]]);
+    byKey(L(a, 'profiles'), L(b, 'profiles'), (x) => x.id, 'Profiles', (x) => x.name, [['Name', (x) => x.name], ['Name (BP)', (x) => x.bpName], ...K, ['Autres réglages (audio, menus…)', (x) => (x.ok ? 'empreinte ' + hash(x.rest) : '')]]);
+    const prName = (c, id) => { const p = L(c, 'profiles').find((x) => x.id === id); return p ? p.name : id; };
+    byKey(L(a, 'beltpacks'), L(b, 'beltpacks'), (x) => hex(x.dev), 'Beltpacks', (x) => x.name, [['Name', (x) => x.name], ['ID', (x) => x.uid], ['Profile', (x, c) => prName(c, x.profile)], ...K]);
+    byKey(L(a, 'io'), L(b, 'io'), (x) => x.id, 'IO Devices', (x) => x.name, [['Name', (x) => x.name], ['Multicast IP', (x) => ipToStr(x.stream1)], ['Pairs', (x) => x.pairs.map((p) => PAIR_MODES[p.mode] || p.mode).join(' / ')], ['Hardware', (x) => hex(x.hw).toUpperCase()]]);
+    byKey(L(a, 'audio'), L(b, 'audio'), (x) => x.type + ':' + x.dev + ':' + x.ch, 'Audio Channels', (x) => x.name, [['Name', (x) => x.name], ['Réglages', (x) => hex(x.settings)]]);
+    byKey(L(a, 'triggers'), L(b, 'triggers'), (x) => x.type + ':' + x.dev + ':' + x.idx, 'Triggers', (x) => x.name, [['Name', (x) => x.name], ['Enabled', (x) => (x.enabled ? 'oui' : 'non')], ['Mode', (x) => TRIGGER_FORCE[x.force] || x.force]]);
+    return rows;
+  }
+  function hash(bytes) { let h = 2166136261; for (const x of bytes) { h ^= x; h = Math.imul(h, 16777619) >>> 0; } return h.toString(16).padStart(8, '0').slice(0, 6); }
+
   // ---------------------------------------------------------------- nouveau fichier depuis un modèle
   async function newFromTemplate(templateBytes, netName) {
     const cfg = await load(templateBytes);
@@ -696,6 +826,7 @@
     funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
     propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
     emptyKeys, nextFreeId, hex, fromHex, ipToStr, eq, nowTs,
+    destName, keyText, importFrom, starterPack, diffConfigs,
     _internals: { parseBeltpacksImpl, writeBeltpacks },
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
