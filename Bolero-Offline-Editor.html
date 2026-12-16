@@ -199,6 +199,7 @@ ul.checks li.w{background:rgba(217,162,58,.14);color:#8a5a00}ul.checks li.w:befo
 .evtbl{overflow-x:auto}.evk td{padding:4px 4px}.evk .kc{min-width:96px}.evk .kc select{display:block;width:100%;font-size:11px;padding:1px 2px;margin:0 0 2px}.evk select.bad{border-color:#e5484d;color:#e5484d}.evk tr.all td{background:rgba(61,139,253,.08)}
 .evk td.com{background:rgba(61,139,253,.08);color:#3d6fb8;font-size:11px;font-style:italic}.evsc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.evsc span{font-size:12px;font-weight:600}.evsc .btn{font-size:11.5px;padding:4px 9px}
 .evwarn{background:#fff7e6;border:1px solid #f3d19e;color:#7a4b00;border-radius:8px;padding:8px 12px;font-size:12px;line-height:1.5}
+.tt{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0}.tt th,.tt td{border-bottom:1px solid rgba(128,128,128,.25);padding:4px 6px;text-align:left;vertical-align:top}
 .infbox{margin-top:12px;background:#eef4ff;border:1px solid #cfdffb;color:#1f2937;padding:10px 12px;border-radius:8px;font-size:12.5px;line-height:1.5}.infbox a{color:#2563eb}
 .rdbar{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;margin:4px 0 8px}.rdbar label{display:flex;gap:6px;align-items:center}.rdbar select{font-size:12px}
 .rdcols{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.rdc{display:flex;flex-direction:column;gap:3px;border:1px solid #dde2ea;border-radius:7px;padding:6px 8px;min-width:110px;max-width:170px;font-size:12px;background:#fff}.rdc b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rdc i{font-style:normal;color:#778;font-size:11px}.rdc select{font-size:11.5px}.rdc.forced{border-color:#3d8bfd;box-shadow:0 0 0 1px #3d8bfd inset}.rdc.lab0{background:#f4f6fa}
@@ -3490,6 +3491,14 @@ PAGES.audio = () => {
   $('#pAc .plus').onclick = (e) => { e.stopPropagation(); openPop(e.target, [['Copy AudioChannels Config'], ['Reset to Defaults']]); };
 };
 function usageCount(type, id) { return [...L('profiles'), ...L('beltpacks')].filter((e) => e.ok && e.keys.some((k) => k.func && k.dests.some((d) => d.type === type && d.id === id))).length; }
+const AUDIO_TAB_HELP = {
+  ao: '<b>Always-On</b> : jusqu\'à 5 fonctions actives <b>en permanence</b>. Ex. 4-fils du car › Talk - Always Listen › PL REAL (le car est sur la ligne) ; Input CONSOLE › Talk › Output ENCEINTE (relier deux NSA).',
+  trig: '<b>Trigger</b> : fonctions actives <b>tant qu\'un GPI</b> (ou trigger virtuel) est à l\'état haut. Ex. pédale câblée sur la NSA › Talk › PL ORDRE ; contact d\'appel du car › Beep vers la régie.',
+  ot: '<b>On-Talk</b> (Output, 4-Wire) : fonctions actives <b>tant que quelqu\'un parle vers ce canal</b>. Ex. Output ENCEINTE › Set Trigger : un relais coupe la musique ou allume « micro ouvert ».',
+  onb: '<b>On-Notification/Beep</b> (Output, 4-Wire) : fonctions actives <b>tant que quelqu\'un « beep » ce canal</b>. Ex. 4-fils CAR › Set Trigger : la lampe d\'appel du car s\'allume.',
+  ov: '<b>On-Vox</b> : fonctions actives <b>tant que le VOX détecte du son</b> sur ce canal (VOX à activer dans General). Ex. Input du car › Set Trigger : un voyant quand le car parle.',
+};
+const AUDIO_RULES = { 5: 'Input = source : seulement <b>Talk</b>, Set Trigger, Beep (pas d\'écoute).', 6: 'Output = destination : seulement <b>Listen</b>, <b>Monitor</b>, Set Trigger, Beep (pas de Talk).', 3: '4-Wire : toutes les fonctions. Talk - Always Listen et Talk &amp; Listen vers une Partyline uniquement.' };
 function editAudio(i) {
   const A = L('audio');
   dlgEdit({
@@ -3504,17 +3513,17 @@ function editAudio(i) {
         body.innerHTML = grp('Utilisé par', users.length ? `<table class="dt"><tr><th>Type</th><th>Name</th><th>Touches</th></tr>${users.map(([ty, e]) => `<tr><td>${ty}</td><td>${esc(e.name)}</td><td>${e.keys.map((kk, j) => kk.func && kk.dests.some((d) => d.type === c.type && d.id === id) ? (j === 6 ? 'Reply' : 'Key ' + (j + 1)) : '').filter(Boolean).join(', ')}</td></tr>`).join('')}</table>` : '<p class="note">Aucune touche n\'utilise ce canal.</p>');
         return;
       }
-      if (t !== 'g') { body.innerHTML = keepTab(TAB_NAMES[t] || t); return; }
+      if (t !== 'g') { body.innerHTML = `<div class="infbox" style="margin:0 0 12px">${AUDIO_TAB_HELP[t] || ''}<br>${AUDIO_RULES[c.type] || ''} Jusqu'à 5 fonctions, chacune avec priorité (High / Standard / Low) et volume. Listen force le micro de la source à s'ouvrir ; Monitor n'écoute que quand elle parle.</div>` + keepTab(TAB_NAMES[t] || t); return; }
       body.innerHTML = `<div class="cols"><div>
-        ${grp('General', fr('Name', `<input type="text" id="aN" maxlength="24" value="${esc(c.name)}">`) + fr('Type', `<span class="ro">${C.DEST_LABEL[c.type]}</span>`) + fr('Priority Dim (dB)', `<input type="number" id="aD" min="-72" max="0" value="${s8(c.settings[3])}">`))}
-        ${grp('VOX', fr('VOX Mode, Threshold, Hold Time…', '<span class="ro">conservés</span>'))}
+        ${grp('General', fr('Name', `<input type="text" id="aN" maxlength="24" value="${esc(c.name)}">`) + fr('Type', `<span class="ro">${C.DEST_LABEL[c.type]}</span>`) + (c.type !== 5 ? fr('Priority Dim (dB)', `<input type="number" id="aD" min="-72" max="0" value="${s8(c.settings[3])}">`) : ''))}
+        ${c.type !== 6 ? grp('VOX', fr('VOX Mode, Threshold, Hold Time…', '<span class="ro">conservés</span>')) : ''}
       </div><div>
         ${c.type !== 6 ? grp('Input', fr('Input Gain (dB)', `<input type="number" id="aG" min="-12" max="12" value="${s8(c.settings[1])}">`) + fr('Mute Input', '<span class="ro">conservé</span>')) : ''}
         ${c.type !== 5 ? grp('Output', fr('Output Gain / Mute Output', '<span class="ro">conservés</span>')) : ''}
-        <p class="note">Input Gain : -12 à +12 dB. Priority Dim : atténuation quand un appel prioritaire arrive (défaut -20 dB).</p>
+        <p class="note">${c.type !== 6 ? 'Input Gain : -12 à +12 dB (niveau de ce qui entre). VOX : Off pour un programme ou de la musique, Standard pour un 4-fils (coupe le souffle). ' : ''}${c.type !== 5 ? 'Priority Dim : de combien baisse le reste quand un appel en priorité High arrive sur ce canal (Mute, -72 à 0 dB, défaut -20 ; 0 = rien ne baisse). Output Gain : Mute, -60 à +12 dB.' : ''}</p>
       </div></div>`;
       $('#aN', body).oninput = (e) => { c.name = e.target.value; mark(); };
-      $('#aD', body).onchange = (e) => { const v = Math.max(-72, Math.min(0, parseInt(e.target.value) || 0)); e.target.value = v; c.settings[3] = u8(v); mark(); };
+      if ($('#aD', body)) $('#aD', body).onchange = (e) => { const v = Math.max(-72, Math.min(0, parseInt(e.target.value) || 0)); e.target.value = v; c.settings[3] = u8(v); mark(); };
       const g = $('#aG', body); if (g) g.onchange = (e) => { const v = Math.max(-12, Math.min(12, parseInt(e.target.value) || 0)); e.target.value = v; c.settings[1] = u8(v); mark(); };
     },
   });
@@ -3982,9 +3991,25 @@ const TUTO = {
     <h4>Audio Channels › Pair 1…6 › Type</h4><ul><li><b>Unused</b> : paire désactivée.</li><li><b>4-Wire</b> : entrée + sortie liées (liaison vers une matrice, un autre intercom, mix-minus).</li><li><b>4-Wire split</b> : entrée et sortie routables séparément (crée une Input et une Output).</li><li><b>Input only</b> : ex. retour programme (PRGM) à écouter.</li><li><b>Output only</b> : ex. oreillette, ordre vers un HP.</li></ul>
     <h4>Ensuite</h4><p>Les canaux créés deviennent des destinations dans les <b>Keys</b> des profils (Talk vers une Output ou un 4-Wire, Listen sur une Input).</p>
     <h4>Audio Multicast IP</h4><p>Unique pour chaque configuration (le flux AES67).</p>`,
-  audio: `<h3>Audio Channels</h3><p>Chaque paire active d'un NSA crée un ou deux canaux. Ils se créent dans <b>IO Devices</b>. Ici tu règles le nom et les niveaux.</p>
-    <h4>Edit Audio Channel › General</h4><ul><li><b>Input Gain</b> : -12 à +12 dB.</li><li><b>Priority Dim</b> : atténuation quand un appel prioritaire arrive (défaut -20 dB).</li></ul>
-    <h4>Audio Usage</h4><p>Montre quels profils et beltpacks utilisent ce canal.</p>`,
+  audio: `<h3>Audio Channels</h3><p>Chaque paire active d'une NSA crée un ou deux canaux (créés dans <b>IO Devices</b>) :</p>
+    <ul><li><b>Input</b> : du son qui <b>entre</b> dans Bolero (console, programme, car régie). C'est une <b>source</b>.</li><li><b>Output</b> : du son qui <b>sort</b> de Bolero (enceinte, IEM, enregistreur, car). C'est une <b>destination</b>.</li><li><b>4-Wire</b> : les deux à la fois (liaison avec une matrice ou un car).</li></ul>
+    <h4>Qui peut faire quoi</h4><p>Une <b>Input</b> ne peut que <b>parler</b> (Talk) : elle n'a pas d'oreille. Une <b>Output</b> ne peut qu'<b>écouter</b> (Listen, Monitor) : elle n'a pas de micro. Un <b>4-Wire</b> peut tout. <b>Talk - Always Listen</b> et <b>Talk &amp; Listen</b> vont uniquement vers une Partyline.</p>
+    <h4>General</h4><ul><li><b>Enabled</b> : canal actif ou non.</li><li><b>Priority Dim</b> (Output, 4-Wire) : de combien baisse le reste quand un appel en priorité <b>High</b> arrive sur ce canal. Mute, -72 à 0 dB, -20 par défaut. <b>0</b> = on ne baisse rien.</li><li><b>VOX</b> (Input, 4-Wire) : le son ne passe que s'il dépasse le seuil (<b>Threshold</b>), avec <b>Hold</b> (temps de maintien dans les pauses) et <b>Release</b> (temps de fermeture). <b>Off</b> = le son passe toujours. À mettre en <b>Standard</b> sur un 4-fils (coupe le souffle de ligne), en <b>Off</b> sur un programme ou de la musique (sinon les passages doux sont coupés).</li><li><b>Input Gain</b> -12 à +12 dB et <b>Mute Input</b> (Input, 4-Wire). <b>Output Gain</b> Mute, -60 à +12 dB et <b>Mute Output</b> (Output, 4-Wire).</li></ul>
+    <h4>Les 4 onglets « fonctions automatiques »</h4><p>Always-On, Trigger, On-Talk, On-Notification/Beep et On-Vox marchent pareil : jusqu'à <b>5 fonctions</b> chacun, avec une <b>destination</b>, une <b>priorité</b> et un <b>volume</b>. Seul change <b>quand</b> elles s'activent :</p>
+    <table class="tt"><tr><th>Onglet</th><th>Actif…</th><th>Exemple</th></tr>
+    <tr><td><b>Always-On</b></td><td>en permanence</td><td>4-fils du car › <i>Talk - Always Listen</i> › PL REAL : le car est sur la ligne. Input CONSOLE › <i>Talk</i> › Output ENCEINTE : la console sort sur l'enceinte de l'autre NSA.</td></tr>
+    <tr><td><b>Trigger</b></td><td>tant qu'un GPI (ou trigger virtuel) est à l'état haut</td><td>Pédale ou bouton câblé sur la NSA › <i>Talk</i> › PL ORDRE. Contact d'appel du car › <i>Beep</i> vers les beltpacks régie.</td></tr>
+    <tr><td><b>On-Talk</b></td><td>tant que <b>quelqu'un parle vers</b> ce canal (Output, 4-Wire)</td><td>Output ENCEINTE › <i>Set Trigger</i> GPO : un relais coupe la musique ou allume « micro ouvert » pendant qu'on parle dans l'enceinte.</td></tr>
+    <tr><td><b>On-Notification/Beep</b></td><td>tant que <b>quelqu'un « beep »</b> ce canal (Output, 4-Wire)</td><td>4-fils CAR › <i>Set Trigger</i> GPO : la lampe d'appel du car clignote quand un beltpack l'appelle.</td></tr>
+    <tr><td><b>On-Vox</b></td><td>tant que le <b>VOX</b> de ce canal détecte du son (VOX activé dans General)</td><td>Input du car › <i>Set Trigger</i> : un voyant s'allume quand le car parle. Input › <i>Talk</i> › PL : n'envoyer dans la ligne que quand il y a du son.</td></tr></table>
+    <h4>Les subtilités</h4><ul><li><b>Listen ≠ Monitor</b>. <b>Listen</b> <u>force le micro</u> de la source à s'ouvrir (Listen vers un beltpack = on l'entend même s'il n'appuie pas). <b>Monitor</b> n'entend la source que quand elle parle d'elle-même.</li>
+      <li><b>Talk</b> envoie sans écouter. <b>Talk - Always Listen</b> parle et écoute la Partyline en permanence. <b>Talk &amp; Listen</b> parle et écoute seulement pendant que la fonction est active.</li>
+      <li><b>Priority</b> : <b>High</b> baisse (Priority Dim) tout ce qui est moins prioritaire chez celui qui reçoit. <b>Low</b> est baissé dès qu'arrive plus prioritaire. <b>Standard</b> entre les deux. Ex. un ordre HP en High qui coupe le programme sur l'enceinte.</li>
+      <li><b>Volume</b> : réglage par fonction (absent pour un Talk vers une Output).</li>
+      <li><b>Set Trigger</b> pilote une sortie GPIO (physique sur la NSA, ou virtuelle) : lampes, relais, tally.</li>
+      <li><b>Notification/Beep</b> envoie un bip ou une notification vocale vers une Partyline, un beltpack ou un canal.</li></ul>
+    <h4>Audio Usage</h4><p>Dans la page web : la liste des sources que ce canal reçoit, avec un <b>volume</b> et un <b>Mute</b> par source (un petit mixeur). Dans l'outil : la liste des profils et beltpacks qui ont une touche vers ce canal.</p>
+    <h4>Dans l'outil</h4><p>Modifiables : <b>Name</b>, <b>Priority Dim</b>, <b>Input Gain</b>. Les autres réglages et onglets sont <b>conservés</b> tels quels dans le .bol : à régler dans la page web après l'import (leur format n'est pas encore décodé).</p>`,
   triggers: `<h3>Triggers</h3><p>Les GPIO du NSA : <b>input</b> = entrée (bouton, contact), <b>output</b> = sortie (lampe d'appel, relais).</p><ul><li><b>Mode Force On / Force Off</b> : forcer l'état du trigger.</li><li>Le <b>Pin Mode</b> (Off, Normal, Latching, Toggle, Auto) se règle dans IO Devices › Edit.</li><li>Les Virtual Triggers se créent dans la page web après l'import.</li></ul>`,
   logs: `<h3>System Logs</h3><p>Le journal vient des antennes en fonctionnement : rien à voir hors ligne.</p>`,
   plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name et ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><h4>Beaucoup de beltpacks ?</h4><p>Enregistre-les tous dans l'ordre du plan, fais <b>Save Net Config</b>, ouvre ce fichier ici puis <b>Appliquer aux beltpacks enregistrés</b> : chacun reçoit son Name, son ID et son Profile (association par n° de série, nom, ID, sinon ordre d'enregistrement ; modifiable ligne par ligne). Ensuite Enregistrer et <b>Upload Net Config</b>.</p><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
