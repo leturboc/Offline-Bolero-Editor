@@ -4,9 +4,19 @@ Outil **non officiel** pour créer ou modifier hors ligne les fichiers de config
 
 On prépare la config au bureau (Partylines, Profiles et touches, NSA-002A 4-wire/split/input/output, Triggers, plan d'appairage), puis on l'importe sur place avec **Settings ⚙ › Upload Net Config** dans la page web des antennes.
 
+> ## 👉 Le seul fichier dont tu as besoin : [`Bolero-Offline-Editor.html`](Bolero-Offline-Editor.html)
+>
+> **Tout l'outil tient dans cette page HTML.** Pas d'installation, pas d'internet : tu la télécharges et tu l'ouvres dans ton navigateur (double-clic).
+>
+> **Pour la télécharger** : dans [Releases](https://github.com/leturboc/Offline-Bolero-Editor/releases), prends `Bolero-Offline-Editor.html` dans la dernière version. Ou ouvre [le fichier](Bolero-Offline-Editor.html) ici, puis le bouton **⬇ Download raw file** en haut à droite.
+>
+> Garde-la sur ton ordi (ou une clé USB) : elle marche sur place, sans réseau.
+>
+> Le reste du dépôt (`src/`, `test/`, `build.mjs`…) est le code source, utile seulement pour modifier l'outil.
+
 ## Utilisation
 
-1. Télécharger **`Bolero-Offline-Editor.html`**.
+1. Télécharger **`Bolero-Offline-Editor.html`** (voir l'encadré ci-dessus).
 2. L'ouvrir dans Chrome, Edge, Firefox ou Safari (récents). Aucune installation, aucun réseau nécessaire.
 3. **Nouveau** (modèle vierge) ou **Ouvrir .bol** (un fichier sauvegardé avec *Save Net Config*).
 4. **Enregistrer .bol** : le fichier est relu et vérifié avant d'être téléchargé.
