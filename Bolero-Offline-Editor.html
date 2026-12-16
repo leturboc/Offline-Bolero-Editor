@@ -3492,11 +3492,11 @@ PAGES.audio = () => {
 };
 function usageCount(type, id) { return [...L('profiles'), ...L('beltpacks')].filter((e) => e.ok && e.keys.some((k) => k.func && k.dests.some((d) => d.type === type && d.id === id))).length; }
 const AUDIO_TAB_HELP = {
-  ao: '<b>Always-On</b> : jusqu\'à 5 fonctions actives <b>en permanence</b>. Ex. 4-fils du car › Talk - Always Listen › PL REAL (le car est sur la ligne) ; Input CONSOLE › Talk › Output ENCEINTE (relier deux NSA).',
-  trig: '<b>Trigger</b> : fonctions actives <b>tant qu\'un GPI</b> (ou trigger virtuel) est à l\'état haut. Ex. pédale câblée sur la NSA › Talk › PL ORDRE ; contact d\'appel du car › Beep vers la régie.',
-  ot: '<b>On-Talk</b> (Output, 4-Wire) : fonctions actives <b>tant que quelqu\'un parle vers ce canal</b>. Ex. Output ENCEINTE › Set Trigger : un relais coupe la musique ou allume « micro ouvert ».',
-  onb: '<b>On-Notification/Beep</b> (Output, 4-Wire) : fonctions actives <b>tant que quelqu\'un « beep » ce canal</b>. Ex. 4-fils CAR › Set Trigger : la lampe d\'appel du car s\'allume.',
-  ov: '<b>On-Vox</b> : fonctions actives <b>tant que le VOX détecte du son</b> sur ce canal (VOX à activer dans General). Ex. Input du car › Set Trigger : un voyant quand le car parle.',
+  ao: '<b>Always-On</b> : la « touche » du canal est enfoncée <b>tout le temps</b>. Ex. 4-fils du car › Talk - Always Listen › PL REAL (le car est sur la ligne) ; Input CONSOLE › Talk › Output ENCEINTE (relier deux NSA) ; Output REC › Listen › PL ALL (enregistrer une ligne).',
+  trig: '<b>Trigger</b> : actif <b>tant qu\'un contact est fermé</b> (GPI de la NSA ou trigger virtuel). Ex. pédale du présentateur › Talk › PL REGIE ; contact d\'appel du car › Beep vers le réal. Le Pin Mode du GPI (IO Devices) décide : Normal = tant qu\'on appuie, Latching/Toggle = un appui on, un appui off.',
+  ot: '<b>On-Talk</b> (Output, 4-Wire) : actif <b>tant que quelqu\'un parle vers ce canal</b>. Ex. Output IEM PRES › Set Trigger : un voyant s\'allume quand la régie parle au présentateur ; Output ENCEINTE › Set Trigger : couper la musique pendant une annonce.',
+  onb: '<b>On-Notification/Beep</b> (Output, 4-Wire) : actif <b>tant que quelqu\'un appelle (beep) ce canal</b>, sans forcément parler. Ex. 4-fils CAR › Set Trigger : la lampe d\'appel du car clignote.',
+  ov: '<b>On-Vox</b> : actif <b>tant que du son arrive</b> au-dessus du seuil VOX (VOX = Standard dans General). Ex. 4-fils CAR › Set Trigger : voyant « le car parle » ; Input ORDRE › Beep › DT. Attention au seuil : trop bas, le bruit de fond déclenche tout le temps.',
 };
 const AUDIO_RULES = { 5: 'Input = source : seulement <b>Talk</b>, Set Trigger, Beep (pas d\'écoute).', 6: 'Output = destination : seulement <b>Listen</b>, <b>Monitor</b>, Set Trigger, Beep (pas de Talk).', 3: '4-Wire : toutes les fonctions. Talk - Always Listen et Talk &amp; Listen vers une Partyline uniquement.' };
 function editAudio(i) {
@@ -3995,19 +3995,45 @@ const TUTO = {
     <ul><li><b>Input</b> : du son qui <b>entre</b> dans Bolero (console, programme, car régie). C'est une <b>source</b>.</li><li><b>Output</b> : du son qui <b>sort</b> de Bolero (enceinte, IEM, enregistreur, car). C'est une <b>destination</b>.</li><li><b>4-Wire</b> : les deux à la fois (liaison avec une matrice ou un car).</li></ul>
     <h4>Qui peut faire quoi</h4><p>Une <b>Input</b> ne peut que <b>parler</b> (Talk) : elle n'a pas d'oreille. Une <b>Output</b> ne peut qu'<b>écouter</b> (Listen, Monitor) : elle n'a pas de micro. Un <b>4-Wire</b> peut tout. <b>Talk - Always Listen</b> et <b>Talk &amp; Listen</b> vont uniquement vers une Partyline.</p>
     <h4>General</h4><ul><li><b>Enabled</b> : canal actif ou non.</li><li><b>Priority Dim</b> (Output, 4-Wire) : de combien baisse le reste quand un appel en priorité <b>High</b> arrive sur ce canal. Mute, -72 à 0 dB, -20 par défaut. <b>0</b> = on ne baisse rien.</li><li><b>VOX</b> (Input, 4-Wire) : le son ne passe que s'il dépasse le seuil (<b>Threshold</b>), avec <b>Hold</b> (temps de maintien dans les pauses) et <b>Release</b> (temps de fermeture). <b>Off</b> = le son passe toujours. À mettre en <b>Standard</b> sur un 4-fils (coupe le souffle de ligne), en <b>Off</b> sur un programme ou de la musique (sinon les passages doux sont coupés).</li><li><b>Input Gain</b> -12 à +12 dB et <b>Mute Input</b> (Input, 4-Wire). <b>Output Gain</b> Mute, -60 à +12 dB et <b>Mute Output</b> (Output, 4-Wire).</li></ul>
-    <h4>Les 4 onglets « fonctions automatiques »</h4><p>Always-On, Trigger, On-Talk, On-Notification/Beep et On-Vox marchent pareil : jusqu'à <b>5 fonctions</b> chacun, avec une <b>destination</b>, une <b>priorité</b> et un <b>volume</b>. Seul change <b>quand</b> elles s'activent :</p>
-    <table class="tt"><tr><th>Onglet</th><th>Actif…</th><th>Exemple</th></tr>
-    <tr><td><b>Always-On</b></td><td>en permanence</td><td>4-fils du car › <i>Talk - Always Listen</i> › PL REAL : le car est sur la ligne. Input CONSOLE › <i>Talk</i> › Output ENCEINTE : la console sort sur l'enceinte de l'autre NSA.</td></tr>
-    <tr><td><b>Trigger</b></td><td>tant qu'un GPI (ou trigger virtuel) est à l'état haut</td><td>Pédale ou bouton câblé sur la NSA › <i>Talk</i> › PL ORDRE. Contact d'appel du car › <i>Beep</i> vers les beltpacks régie.</td></tr>
-    <tr><td><b>On-Talk</b></td><td>tant que <b>quelqu'un parle vers</b> ce canal (Output, 4-Wire)</td><td>Output ENCEINTE › <i>Set Trigger</i> GPO : un relais coupe la musique ou allume « micro ouvert » pendant qu'on parle dans l'enceinte.</td></tr>
-    <tr><td><b>On-Notification/Beep</b></td><td>tant que <b>quelqu'un « beep »</b> ce canal (Output, 4-Wire)</td><td>4-fils CAR › <i>Set Trigger</i> GPO : la lampe d'appel du car clignote quand un beltpack l'appelle.</td></tr>
-    <tr><td><b>On-Vox</b></td><td>tant que le <b>VOX</b> de ce canal détecte du son (VOX activé dans General)</td><td>Input du car › <i>Set Trigger</i> : un voyant s'allume quand le car parle. Input › <i>Talk</i> › PL : n'envoyer dans la ligne que quand il y a du son.</td></tr></table>
-    <h4>Les subtilités</h4><ul><li><b>Listen ≠ Monitor</b>. <b>Listen</b> <u>force le micro</u> de la source à s'ouvrir (Listen vers un beltpack = on l'entend même s'il n'appuie pas). <b>Monitor</b> n'entend la source que quand elle parle d'elle-même.</li>
-      <li><b>Talk</b> envoie sans écouter. <b>Talk - Always Listen</b> parle et écoute la Partyline en permanence. <b>Talk &amp; Listen</b> parle et écoute seulement pendant que la fonction est active.</li>
-      <li><b>Priority</b> : <b>High</b> baisse (Priority Dim) tout ce qui est moins prioritaire chez celui qui reçoit. <b>Low</b> est baissé dès qu'arrive plus prioritaire. <b>Standard</b> entre les deux. Ex. un ordre HP en High qui coupe le programme sur l'enceinte.</li>
-      <li><b>Volume</b> : réglage par fonction (absent pour un Talk vers une Output).</li>
-      <li><b>Set Trigger</b> pilote une sortie GPIO (physique sur la NSA, ou virtuelle) : lampes, relais, tally.</li>
-      <li><b>Notification/Beep</b> envoie un bip ou une notification vocale vers une Partyline, un beltpack ou un canal.</li></ul>
+    <h4>Les 5 onglets de fonctions : l'idée</h4><p>Un canal audio, c'est comme un <b>beltpack sans mains</b> : il ne peut appuyer sur aucune touche. Ces onglets disent <b>sur quoi il appuie</b> (la fonction et sa destination) et <b>quand</b>. Seul le « quand » change d'un onglet à l'autre :</p>
+    <table class="tt"><tr><th>Onglet</th><th>La « touche » est enfoncée…</th></tr>
+    <tr><td><b>Always-On</b></td><td>tout le temps</td></tr>
+    <tr><td><b>Trigger</b></td><td>tant qu'un <b>contact</b> (GPI de la NSA, ou trigger virtuel) est fermé</td></tr>
+    <tr><td><b>On-Talk</b></td><td>tant que <b>quelqu'un parle vers</b> ce canal</td></tr>
+    <tr><td><b>On-Notification/Beep</b></td><td>tant que <b>quelqu'un appelle</b> (beep) ce canal</td></tr>
+    <tr><td><b>On-Vox</b></td><td>tant que <b>du son arrive</b> sur l'entrée du canal (au-dessus du seuil VOX)</td></tr></table>
+    <p>Dans chaque onglet : jusqu'à <b>5 fonctions</b>, chacune = fonction + destination + priorité + volume. Les profils de beltpacks ont les mêmes onglets, avec la même logique.</p>
+    <h4>Les fonctions (ce sur quoi il « appuie »)</h4><ul>
+      <li><b>Talk</b> : envoie son son vers la destination (partyline, beltpack, canal). N'écoute pas.</li>
+      <li><b>Talk - Always Listen</b> : parle dans une partyline et l'écoute en permanence (comme un membre de la ligne).</li>
+      <li><b>Talk &amp; Listen</b> : parle et écoute une partyline, seulement pendant que c'est actif.</li>
+      <li><b>Listen</b> : écoute la source <u>en ouvrant son micro de force</u>. <b>Monitor</b> : écoute la source seulement quand elle parle d'elle-même.</li>
+      <li><b>Set Trigger</b> : ferme une sortie GPIO (relais, lampe, tally) ou un trigger virtuel.</li>
+      <li><b>Notification/Beep</b> : envoie un bip d'appel (pas dans Always-On).</li></ul>
+    <p>Rappel : une <b>Input</b> ne fait que Talk (+ Set Trigger, Beep) ; une <b>Output</b> que Listen / Monitor (+ Set Trigger, Beep) ; un <b>4-Wire</b> tout.</p>
+    <h4>Always-On : brancher en dur</h4><ul>
+      <li><b>Car régie dans une ligne</b> : 4-Wire CAR › <i>Talk - Always Listen</i> › PL REAL. Le car parle et entend la ligne comme un beltpack.</li>
+      <li><b>Console vers une enceinte déportée</b> : Input CONSOLE (NSA 1) › <i>Talk</i> › Output ENCEINTE (NSA 2).</li>
+      <li><b>Ligne vers un enregistreur</b> : Output REC › <i>Listen</i> › PL ALL.</li>
+      <li>⚠ Une Input en Talk permanent envoie aussi son <b>souffle</b> en continu : VOX en Standard si c'est une ligne de parole. Ne reliez jamais deux partylines dans les deux sens par deux canaux : boucle, donc écho.</li></ul>
+    <h4>Trigger : un bouton ou un contact câblé</h4><ul>
+      <li><b>Pédale du présentateur</b> : son micro arrive sur une Input, une pédale sur un GPI › <i>Talk</i> › PL REGIE. Il parle à la régie tant qu'il appuie.</li>
+      <li><b>Appel du car</b> : contact d'appel du car sur un GPI › <i>Notification/Beep</i> › beltpack du réal.</li>
+      <li>Le <b>Pin Mode</b> du GPI (IO Devices) change le comportement : <b>Normal</b> = tant qu'on appuie, <b>Latching / Toggle</b> = un appui allume, un appui éteint.</li>
+      <li>Un <b>trigger virtuel</b> sert de relais : une touche de beltpack en <i>Set Trigger</i> l'active, et l'onglet Trigger d'un canal réagit.</li></ul>
+    <h4>On-Talk : réagir quand on lui parle (Output, 4-Wire)</h4><ul>
+      <li><b>Voyant dans l'oreille du présentateur</b> : Output IEM PRES › <i>Set Trigger</i> GPO : une lampe s'allume quand la régie lui parle.</li>
+      <li><b>Couper la musique</b> : Output ENCEINTE › <i>Set Trigger</i> : le GPO coupe la musique (via la console) pendant une annonce.</li>
+      <li><b>« Le car est appelé »</b> : 4-Wire CAR › <i>Set Trigger</i> : leur lampe s'allume quand un beltpack leur parle.</li></ul>
+    <h4>On-Notification/Beep : réagir à un appel (Output, 4-Wire)</h4><ul>
+      <li>Un beltpack « beep » le canal CAR › <i>Set Trigger</i> : la lampe d'appel du car clignote, même si personne n'écoute le casque.</li>
+      <li>Différence avec On-Talk : ici on <b>appelle</b> (bip) sans forcément parler.</li></ul>
+    <h4>On-Vox : réagir quand du son arrive (Input, 4-Wire)</h4><ul>
+      <li>Il faut <b>VOX = Standard</b> dans General (seuil, Hold, Release).</li>
+      <li><b>Voyant « le car parle »</b> : 4-Wire CAR › <i>Set Trigger</i>.</li>
+      <li><b>Prévenir la régie</b> : Input ORDRE › <i>Notification/Beep</i> › beltpack du DT dès que quelqu'un parle dans le micro d'ordre.</li>
+      <li>⚠ Seuil trop bas : le bruit de fond déclenche tout le temps. Hold trop court : ça clignote entre les mots.</li></ul>
+    <h4>Priorité et volume</h4><ul><li><b>High</b> : quand c'est actif, tout ce qui est moins prioritaire baisse chez celui qui reçoit (de la valeur <b>Priority Dim</b> de la sortie). Ex. un ordre HP en High qui baisse le programme sur l'enceinte.</li><li><b>Low</b> : est baissé dès qu'arrive plus prioritaire (ex. un programme d'ambiance). <b>Standard</b> : entre les deux.</li><li><b>Volume</b> : niveau propre à chaque fonction (absent pour un Talk vers une Output).</li></ul>
     <h4>Audio Usage</h4><p>Dans la page web : la liste des sources que ce canal reçoit, avec un <b>volume</b> et un <b>Mute</b> par source (un petit mixeur). Dans l'outil : la liste des profils et beltpacks qui ont une touche vers ce canal.</p>
     <h4>Dans l'outil</h4><p>Modifiables : <b>Name</b>, <b>Priority Dim</b>, <b>Input Gain</b>. Les autres réglages et onglets sont <b>conservés</b> tels quels dans le .bol : à régler dans la page web après l'import (leur format n'est pas encore décodé).</p>`,
   triggers: `<h3>Triggers</h3><p>Les GPIO du NSA : <b>input</b> = entrée (bouton, contact), <b>output</b> = sortie (lampe d'appel, relais).</p><ul><li><b>Mode Force On / Force Off</b> : forcer l'état du trigger.</li><li>Le <b>Pin Mode</b> (Off, Normal, Latching, Toggle, Auto) se règle dans IO Devices › Edit.</li><li>Les Virtual Triggers se créent dans la page web après l'import.</li></ul>`,
