@@ -1432,7 +1432,7 @@ PAGES.matrix = () => {
   const groups = []; cols.forEach((c) => { const g = groups[groups.length - 1]; if (g && g.name === c.grp) g.n++; else groups.push({ name: c.grp, n: 1 }); });
   $('#page').innerHTML = warnBanner() + `
     <div class="panel" id="pMx"><div class="ptop"><span class="title">Matrice de routage — ${rows.length} ligne(s) × ${cols.length} destination(s)</span><span class="sp"></span><span class="lab">Afficher les beltpacks : ${sw('id="mxb"', mxBp)}</span><button class="qm" data-help>?</button></div>
-      <p class="sub2">Clique sur une case pour choisir la fonction. La touche libre suivante (Key 1 → 6) est utilisée. Une modification de profil est appliquée à ses beltpacks, comme dans la page web.</p>
+      <p class="sub2">Clique sur une case : choisis la fonction, puis la touche (Auto = la touche actuelle ou la 1re libre). Une case remplie peut changer de touche (Déplacer) ou être retirée. Une modification de profil est appliquée à ses beltpacks, comme dans la page web.</p>
       ${cols.length ? `<div class="mxwrap"><table class="mx"><thead><tr><th rowspan="2" class="rh">Profil / Beltpack</th>${groups.map((g) => `<th colspan="${g.n}" class="gh">${esc(g.name)}</th>`).join('')}</tr>
         <tr>${cols.map((c) => `<th class="ch ${c.off ? 'off' : ''}" title="${esc(c.name)}"><span>${esc(c.name)}</span></th>`).join('')}</tr></thead><tbody>
         ${rows.map((r, ri) => `<tr><th class="rh">${r.kind === 'b' ? '<span class="bpt">BP</span> ' : ''}${esc(r.e.name)}</th>${cols.map((c, ci) => `<td data-r="${ri}" data-c="${ci}">${cell(r.e, c)}</td>`).join('')}</tr>`).join('')}
@@ -1444,22 +1444,35 @@ PAGES.matrix = () => {
   $$('#pMx td[data-r]').forEach((td) => td.onclick = (ev) => {
     ev.stopPropagation();
     const r = rows[+td.dataset.r], c = cols[+td.dataset.c], e = r.e;
-    const has = e.keys.some((k) => k.func && k.dests.some((d) => d.type === c.type && d.id === c.id));
-    const setF = (fid) => () => {
-      const keys = JSON.parse(JSON.stringify(e.keys));
-      let i = keys.findIndex((k, j) => j < 6 && k.func && k.dests.some((d) => d.type === c.type && d.id === c.id));
-      if (fid === 'none') { keys.forEach((k, j) => { if (j < 6 && k.dests.some((d) => d.type === c.type && d.id === c.id)) keys[j] = { func: 0, mode: 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] }; }); }
-      else {
-        if (i < 0) i = keys.findIndex((k, j) => j < 6 && !k.func);
-        if (i < 0) { alert(`Plus de touche libre sur « ${e.name} » (Key 1 à 6 déjà utilisées). Libère une touche d'abord.`); return; }
-        keys[i] = { func: C.funcCode(cfg, fid), mode: fid === 'tal' ? 2 : (keys[i].func ? keys[i].mode : 0), prio: keys[i].prio || 0, group: keys[i].group || 0, dests: [{ type: c.type, id: c.id }] };
-      }
+    const isHere = (k) => k.func && k.dests.some((d) => d.type === c.type && d.id === c.id);
+    const cur = e.keys.findIndex((k, j) => j < 6 && isHere(k));
+    const blank = () => ({ func: 0, mode: 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] });
+    const commit = (keys) => {
       C.setKeys(cfg, e, keys);
       if (r.kind === 'p') { e.ts = C.nowTs(); const n = C.propagateProfile(cfg, e); if (n) toast(`Profil « ${e.name} » : appliqué à ${n} beltpack(s)`); }
       setDirty(); render();
     };
-    const items = C.SAFE_FUNCS.filter((f) => f.dest && destAllowed(f.id, c.type)).map((f) => [f.label, setF(f.id)]);
-    if (has) items.push('-', ['Retirer (touche vidée)', setF('none')]);
+    // pose la fonction fid sur la touche i (la touche qui allait déjà vers cette destination est vidée)
+    const put = (fid, i) => {
+      const keys = JSON.parse(JSON.stringify(e.keys));
+      const old = cur >= 0 ? keys[cur] : null;
+      if (cur >= 0 && cur !== i) keys[cur] = blank();
+      const keepMode = old && C.funcInfo(cfg, old.func).id === fid ? old.mode : null;
+      keys[i] = { func: C.funcCode(cfg, fid), mode: keepMode ?? (fid === 'tal' ? 2 : 0), prio: (old || keys[i]).prio || 0, group: (old || keys[i]).group || 0, dests: [{ type: c.type, id: c.id }] };
+      commit(keys);
+    };
+    const keyName = (j) => { const k = e.keys[j]; if (!k.func) return 'libre'; const t = C.keyText(cfg, k); return t.length > 34 ? t.slice(0, 33) + '…' : t; };
+    // 2e étape : choisir la touche
+    const chooseKey = (fid) => () => {
+      const free = e.keys.findIndex((k, j) => j < 6 && !k.func);
+      const auto = cur >= 0 ? cur : free;
+      const items = [[`Auto (${auto >= 0 ? 'Key ' + (auto + 1) : 'aucune libre'})`, auto >= 0 ? () => put(fid, auto) : null, 'Key 1 à 6 déjà utilisées : choisis une touche à remplacer'], '-'];
+      for (let j = 0; j < 6; j++) items.push([`Key ${j + 1} — ${j === cur ? 'actuelle' : keyName(j)}${e.keys[j].func && j !== cur ? ' (remplacer)' : ''}`, () => put(fid, j)]);
+      setTimeout(() => openPop(td, items), 0);
+    };
+    const curF = cur >= 0 ? C.funcInfo(cfg, e.keys[cur].func).id : null;
+    const items = C.SAFE_FUNCS.filter((f) => f.dest && destAllowed(f.id, c.type)).map((f) => [f.label + (f.id === curF ? ' ✓' : '') + ' ›', chooseKey(f.id)]);
+    if (cur >= 0) items.push('-', [`Déplacer sur une autre touche (actuellement Key ${cur + 1}) ›`, chooseKey(curF)], ['Retirer (touche vidée)', () => { const keys = JSON.parse(JSON.stringify(e.keys)); keys.forEach((k, j) => { if (j < 6 && isHere(k)) keys[j] = blank(); }); commit(keys); }]);
     openPop(td, items);
   });
 };
@@ -1697,8 +1710,8 @@ const TUTO = {
   plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name et ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><h4>Beaucoup de beltpacks ?</h4><p>Enregistre-les tous dans l'ordre du plan, fais <b>Save Net Config</b>, ouvre ce fichier ici puis <b>Appliquer aux beltpacks enregistrés</b> : chacun reçoit son Name, son ID et son Profile (association par n° de série, nom, ID, sinon ordre d'enregistrement ; modifiable ligne par ligne). Ensuite Enregistrer et <b>Upload Net Config</b>.</p><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
   sheetio: '',
   matrix: `<h3>Matrice de routage</h3><p>Vue d'ensemble : une ligne par profil (et par beltpack si tu l'actives), une colonne par Partyline et par canal NSA.</p>
-    <h4>Utilisation</h4><ul><li>Clic sur une case : choisis la fonction (Talk - Always Listen, Talk, Talk &amp; Listen, Listen, Monitor). La première touche libre (Key 1 → 6) est utilisée.</li><li>Clic sur une case remplie : changer la fonction, ou <b>Retirer</b>.</li><li>« 2·TAL » = Key 2 en Talk - Always Listen.</li></ul>
-    <h4>Bon à savoir</h4><p>Comme dans la page web, modifier un profil l'applique à tous ses beltpacks. Pour choisir précisément la touche ou le mode, passe par <b>Profiles › Edit › Keys</b>.</p>`,
+    <h4>Utilisation</h4><ul><li>Clic sur une case : choisis la fonction (Talk - Always Listen, Talk, Talk &amp; Listen, Listen, Monitor), puis <b>la touche</b> : Auto (la touche actuelle ou la 1re libre) ou Key 1 à 6. Une touche déjà prise est remplacée (son contenu est affiché).</li><li>Clic sur une case remplie : changer la fonction, <b>Déplacer sur une autre touche</b>, ou <b>Retirer</b>.</li><li>« 2·TAL » = Key 2 en Talk - Always Listen.</li></ul>
+    <h4>Bon à savoir</h4><p>Comme dans la page web, modifier un profil l'applique à tous ses beltpacks. Pour régler le mode (Momentary, Latching, Auto) ou la priorité, passe par <b>Profiles › Edit › Keys</b>.</p>`,
   sheet: `<h3>Fiche de config</h3><p>Récapitulatif à imprimer ou à enregistrer en PDF : Partylines, touches de chaque profil, NSA, beltpacks, plan d'appairage et contrôle de cohérence.</p><p>Bouton <b>Imprimer / Enregistrer en PDF</b>, puis « Enregistrer au format PDF » dans la fenêtre d'impression.</p>`,
   guide: `<h3>Après l'import</h3><p>Suis les étapes dans l'ordre. Pense à sauvegarder la config existante des antennes (<b>Save Net Config</b>) avant d'importer : l'import écrase la config sans confirmation.</p>`,
 };
