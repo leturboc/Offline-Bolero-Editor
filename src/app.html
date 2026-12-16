@@ -271,6 +271,9 @@ table.rt.keys td{font-size:12px}
 /*__PDF__*/
 </script>
 <script>
+/*__EVENT__*/
+</script>
+<script>
 'use strict';
 const C = window.BolCore;
 const SX = window.SheetIO;
@@ -337,6 +340,7 @@ $('#gear').onclick = (e) => {
     ['Upload Net Config (ouvrir un .bol)', () => $('#btnOpen').click()],
     ['Save Net Config (enregistrer le .bol)', cfg ? saveFile : null, 'Ouvre d\'abord une configuration'],
     ['Nouveau Network Space (config vierge)', () => $('#btnNew').click()],
+    ['Assistant événement (captation, conférence…)', () => eventDlg()],
     '-',
     ['Firmware Manager'], ['License Manager'], ['Logout'],
     '-',
@@ -409,6 +413,52 @@ function newDialog() {
     fileName = ''; dirty = true; tab = 'antennas'; for (const k in sel) delete sel[k]; render();
   }, 'Create');
   setTimeout(() => $('#nNet').select(), 50);
+}
+
+// ------------------------------------------------------------------ assistant événement
+function eventDlg() {
+  const E = window.EventPreset; const o = Object.assign({}, E.DEFAULTS);
+  if (cfg && cfg.network) o.name = cfg.network.name;
+  const num = (id, label, max = 99) => `<div class="fr"><label>${label}</label><input type="number" data-ev="${id}" min="0" max="${max}" value="${o[id]}" style="width:70px"></div>`;
+  const chk = (id, label) => `<label class="lab" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" data-ev="${id}" ${o[id] ? 'checked' : ''}> ${label}</label>`;
+  dlgSimple('Assistant événement', `
+    <div style="display:grid;grid-template-columns:minmax(260px,320px) 1fr;gap:18px;align-items:start">
+      <div>
+        <div class="grp"><h5>Network Space</h5><div class="fr"><label>Name:</label><input type="text" data-ev="name" maxlength="32" value="${esc(o.name)}"></div>
+          ${cfg ? '<label class="lab" style="display:flex;gap:8px;align-items:center;margin:6px 0 0"><input type="checkbox" id="evInto"> Ajouter à la config ouverte (garde ses beltpacks)</label>' : ''}</div>
+        <div class="grp"><h5>Régie / captation</h5>${chk('real', 'Réal')}${chk('top', 'Top (assistant réal)')}${chk('vision', 'Vision')}${num('cams', 'Cadreurs :')}</div>
+        <div class="grp"><h5>Services</h5>${num('son', 'Son :')}${num('light', 'Light :')}${num('video', 'Vidéo :')}${num('plateau', 'Régie plateau :')}${chk('dirtech', 'Direction technique')}</div>
+        <div class="grp"><h5>IEM présentateur (NSA Output only)</h5>${num('iem', 'Nombre d\'IEM :', E.MAX_IEM)}<div class="note" style="margin:4px 0">Touche Talk (momentanée) vers l'IEM pour :</div>${chk('iemReal', 'Réal')}${chk('iemTop', 'Top')}${chk('iemPlateau', 'Régie plateau')}</div>
+      </div>
+      <div id="evPrev"></div>
+    </div>`, async () => {
+    const req = E.build(o);
+    const into = !!(cfg && $('#evInto') && $('#evInto').checked);
+    if (into && (!cfg.partylines || !cfg.profiles)) { alert('Partylines ou profils non lisibles dans la config ouverte.'); return false; }
+    if (!into && !confirmLose()) return false;
+    if (!into) cfg = await C.newFromTemplate(b64ToBytes(TEMPLATE_B64), req.network.name);
+    else req.network = null;
+    const rep = SX.applyRequest(C, cfg, req);
+    const plan = into ? loadPlan() : [];
+    for (const r of rep.plan) { const i = plan.findIndex((x) => x.name === r.name); if (i >= 0) plan[i] = Object.assign(plan[i], r); else plan.push(r); }
+    savePlan(plan);
+    if (!into) { fileName = ''; for (const k in sel) delete sel[k]; }
+    tab = 'profiles'; setDirty(); render();
+    toast(`${rep.created.length} élément(s) créé(s)${rep.errors.length ? ' · ' + rep.errors.length + ' erreur(s) : ' + rep.errors.join(' ; ') : ''}. Plan d'appairage rempli (${rep.plan.length} beltpacks).`, 6000);
+  }, 'Créer');
+  $('#dlg').style.width = 'min(1060px,96vw)';
+  const draw = () => {
+    const req = E.build(o); const n = E.count(o);
+    const short = (k) => (k === 'None' ? '' : esc(k.replace(/^TAL /, '').replace(/^Talk (.*) \(momentary\)$/, '🎧 $1')));
+    const per = new Map(); req.beltpacks.forEach((b) => per.set(b.profile, (per.get(b.profile) || 0) + 1));
+    $('#evPrev').innerHTML = `<div class="infbox" style="margin-top:0"><b>${n} beltpack(s)</b> · ${req.partylines.length} partylines (${req.partylines.map((p) => esc(p.name)).join(', ')})${req.nsa.length ? ` · NSA IEM : ${req.nsa.map((x) => esc(x.nameA)).join(', ')}` : ''}</div>
+      <table class="inf"><tr><th>Profil</th><th>BP</th>${[1, 2, 3, 4, 5, 6].map((k) => `<th>Key ${k}</th>`).join('')}</tr>
+      ${req.profiles.map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${per.get(p.name) || 0}</td>${p.keys.map((k) => `<td>${short(k)}</td>`).join('')}</tr>`).join('')}</table>
+      <p class="note">Touches partyline en <b>Talk - Always Listen</b> (Auto) ; 🎧 = Talk momentané vers l'IEM. Tout reste modifiable ensuite (Profiles, Matrice, Plan d'appairage).</p>
+      ${req.warnings.map((w) => `<p class="note" style="color:#f0b429">⚠ ${esc(w)}</p>`).join('')}`;
+  };
+  $$('#dlg [data-ev]').forEach((el) => { el.oninput = el.onchange = () => { const k = el.dataset.ev; o[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (parseInt(el.value, 10) || 0) : el.value; draw(); }; });
+  draw();
 }
 
 function validate() {
@@ -617,6 +667,7 @@ PAGES.welcome = () => {
     <div class="choices">
       <div class="choice" id="wNew"><h3>Nouveau Network Space</h3><p>Part d'une config vierge. Tu crées Partylines, Profiles, IO Devices (NSA)… Les beltpacks s'appairent après l'import.</p></div>
       <div class="choice" id="wOpen"><h3>Upload Net Config (.bol)</h3><p>Modifie une config sauvegardée (Save Net Config). Les beltpacks déjà enregistrés sur ce réseau restent appairés.</p></div>
+      <div class="choice wide" id="wEvent"><h3>Assistant événement (captation, conférence, spectacle…)</h3><p>Indique le nombre de postes par service (réal, top, vision, cadreurs, son, light, vidéo, plateau) et les IEM présentateur : partylines, profils et touches, NSA et plan d'appairage sont créés d'un coup.</p></div>
       <div class="choice wide" id="wSheet"><h3>Depuis une demande intercom (tableur)</h3><p>Importe un fichier Excel, LibreOffice, Google Sheets, CSV ou même PDF. Tableau utilisateurs × partylines, simple matrice « qui parle à qui » suffit : les partylines, les profils et leurs touches, les NSA et le plan d'appairage sont déduits automatiquement. <a href="#" id="wMx">Modèle matrice</a> · <a href="#" id="wTpl">Modèle détaillé</a></p></div>
     </div>
     <div class="notice inf">Mode <b>Standalone</b> (AES67 ou Link) uniquement : en Integrated/Artist, les touches se configurent dans Director.</div>
@@ -624,6 +675,7 @@ PAGES.welcome = () => {
   </div>`;
   $('#wNew').onclick = () => newDialog();
   $('#wOpen').onclick = () => $('#fileInput').click();
+  $('#wEvent').onclick = () => eventDlg();
   $('#wSheet').onclick = (e) => { if (e.target.id === 'wTpl') { e.preventDefault(); sheetTemplate(); } else if (e.target.id === 'wMx') { e.preventDefault(); matrixTemplate(); } else sheetImport(); };
 };
 

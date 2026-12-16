@@ -18,6 +18,17 @@ Le bandeau du haut (propre à l'outil) contient Nouveau / Ouvrir / Enregistrer, 
 
 Si une partie d'un fichier n'est pas reconnue (firmware plus récent par exemple), elle est signalée par un bandeau jaune, conservée telle quelle et réécrite à l'identique ; le reste reste modifiable. *⚙ › Copier le diagnostic* donne un résumé technique sans noms ni clés.
 
+## Assistant événement (captation, conférence, spectacle…)
+
+Accueil (ou ⚙) › **Assistant événement** : on coche Réal / Top / Vision / Direction technique, on indique le nombre de cadreurs, son, light, vidéo, régie plateau et d'IEM présentateur. L'outil crée :
+
+- les partylines GENERAL, CAPTA, SON, LIGHT, VIDEO, PLATEAU (seulement celles utiles) ;
+- un profil par poste, touches en Talk - Always Listen (Auto), 6 au maximum, dans l'ordre d'importance ;
+- une NSA « NSA IEM » avec une paire Output only par IEM, et une touche Talk **momentanée** vers l'IEM pour la réal, le top et/ou la régie plateau ;
+- le plan d'appairage (un beltpack par personne, IDs 1…N).
+
+L'aperçu se met à jour en direct. On peut aussi l'ajouter à une config ouverte (ses beltpacks sont gardés). Tout reste modifiable ensuite.
+
 ## Depuis une demande client (tableur ou PDF)
 
 **Tableur › Importer** lit Excel (.xlsx), LibreOffice (.ods), Google Sheets (téléchargé en .xlsx ou .ods), CSV et **PDF** (tableur exporté en PDF, même si le tableau est coupé sur deux pages ; un PDF scanné ou protégé par mot de passe n'est pas lisible).
@@ -69,6 +80,7 @@ Tous les réglages non gérés (audio des beltpacks, luminosité, quick menu, VO
   - `node test/roundtrip.mjs dossier/` : relecture/réécriture à l'identique.
   - `node test/consistency.mjs dossier/` : recalculs + modifications + relecture.
   - `node test/fuzz-core.cjs 1 fichiers.bol` : milliers de modifications au hasard, enregistrées et relues.
+- `node test/event-preset.cjs 1` : assistant événement, 200 combinaisons au hasard ; chaque config doit se relire sans avertissement.
 - `node test/fuzz-infer.cjs 1` : matrices au hasard ; vérifie que personne n'entend qui il ne doit pas et que tout est couvert ou signalé.
 
 Le format est décrit dans [FORMAT.md](FORMAT.md).
