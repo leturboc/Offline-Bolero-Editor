@@ -366,6 +366,9 @@ table.rt.keys td{font-size:12px}
 
   async function packContainer(raw, containerVersion = 2) {
     const z = await deflate(raw);
+    // en-tête zlib identique à celui des antennes (78 01). L'octet FLEVEL est purement informatif (RFC 1950) :
+    // les données compressées et la somme Adler-32 ne changent pas, (0x78 << 8 | 0x01) % 31 === 0 reste valide.
+    if (z[0] === 0x78 && !(z[1] & 0x20)) z[1] = 0x01;
     const out = new Uint8Array(7 + z.length);
     out[2] = containerVersion;
     out[3] = (raw.length >>> 24) & 0xff; out[4] = (raw.length >>> 16) & 0xff; out[5] = (raw.length >>> 8) & 0xff; out[6] = raw.length & 0xff;

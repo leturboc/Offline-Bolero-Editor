@@ -1,5 +1,9 @@
 # Notes de version
 
+## Prochaine version
+
+- Fichier enregistré : en-tête de compression zlib identique à celui des antennes (`78 01`). Purement cosmétique : les données et leur somme de contrôle ne changent pas.
+
 ## 0.1.3
 
 #### Nouveautés
