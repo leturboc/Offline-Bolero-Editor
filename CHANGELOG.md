@@ -1,12 +1,45 @@
 # Notes de version
 
-## Prochaine version
+## 0.1.3
 
-- **Matrice de routage** : après la fonction, on choisit la touche (Auto, ou Key 1 à 6 avec son contenu actuel affiché, remplacée si prise) ; une case remplie peut être déplacée sur une autre touche.
-- **Tuto Audio Channels** : rôle de chaque onglet (General, Always-On, Trigger, On-Talk, On-Notification/Beep, On-Vox, Audio Usage), ce que peut faire une Input, une Output ou un 4-Wire, Listen vs Monitor, priorités, VOX, exemples (car régie, enceinte déportée, lampe d'appel). Aide affichée aussi dans chaque onglet de l'édition. Priority Dim, VOX et Input Gain n'apparaissent que sur les canaux concernés.
-- **Créateur de config (modèles)** (accueil ou ⚙) : modèles *Captation / conférence* et *Congrès (régie ITC)*, ou un modèle tiré de la config ouverte. Tout est modifiable : partylines, canaux NSA, profils, chaque touche (fonction, destination, mode), Reply, nombre de beltpacks ; **touches communes** enregistrées dans le modèle (ex. Key 6 = Listen PRGM sur tous les profils, y compris ajoutés plus tard), destination « son service » (partyline au nom du profil) et boutons raccourcis ; renommer une partyline met à jour les touches. Modèles enregistrables dans le navigateur et exportables / importables en .json. Problèmes listés avant création. Remplit le plan d'appairage.
-- **Plan d'appairage › Appliquer aux beltpacks enregistrés** : sur place, on enregistre tous les beltpacks à la chaîne, on fait Save Net Config, on ouvre le fichier dans l'outil et un clic donne à chacun son Name, son ID, son Profile et ses touches. Association par n° de série noté dans le plan, même nom, même ID, sinon ordre d'enregistrement ; chaque ligne reste modifiable. Puis Enregistrer et Upload Net Config.
-- Rappel : un beltpack ne se crée pas hors ligne, sa clé d'appairage est donnée par l'antenne à l'enregistrement (OTA/NFC).
+#### Nouveautés
+
+**Créateur de config (accueil ou ⚙)**
+- Part d'un modèle et tout se modifie : partylines, canaux NSA (paire, type, nom), profils (nom, nom des beltpacks, nombre), chaque touche (fonction, destination, mode) et Reply.
+- Modèles fournis : *Captation / conférence* (réal, top, vision, cadreurs, son, light, vidéo, plateau, IEM présentateur via NSA) et *Congrès (régie ITC)*.
+- **Depuis la config ouverte** : un `.bol` existant devient un modèle (partylines, NSA, profils, touches et modes).
+- **Touches communes** enregistrées avec le modèle : par exemple Key 6 = Listen PRGM sur tous les profils, y compris ceux ajoutés ensuite. Destination « son service » (la partyline qui porte le nom du profil).
+- Boutons raccourcis : Key 1 = 1re partyline partout, Key 2 = son service, une partyline par profil, Key 6 = Listen de la 1re entrée NSA, Reply partout.
+- Renommer une partyline ou un canal met à jour les touches qui y vont.
+- Mes modèles : enregistrés dans le navigateur, exportables et importables en `.json`.
+- Les problèmes (destination absente, fonction impossible vers ce canal, paire NSA en double, plus de 12 partylines) sont listés avant la création. Le plan d'appairage est rempli (un beltpack par poste).
+- Crée une nouvelle config, ou s'ajoute à la config ouverte (ses beltpacks sont gardés).
+
+**Plan d'appairage › Appliquer aux beltpacks enregistrés**
+- Sur place : enregistrer tous les beltpacks à la chaîne, Save Net Config, ouvrir le fichier dans l'outil, puis un clic donne à chacun son Name, son ID, son Profile et ses touches.
+- Association par n° de série noté dans le plan, même nom, même ID, sinon ordre d'enregistrement. Chaque ligne reste modifiable avant d'appliquer.
+- Rappel : un beltpack ne se crée pas hors ligne. Sa clé d'appairage est donnée par l'antenne à l'enregistrement (OTA ou NFC).
+
+**Matrice de routage**
+- Après la fonction, on choisit la touche : Auto (la touche actuelle ou la 1re libre) ou Key 1 à 6, avec son contenu actuel affiché. Une touche prise est remplacée.
+- Une case remplie peut être déplacée sur une autre touche.
+
+**Tuto Audio Channels**
+- Ce que peut faire une Input, une Output, un 4-Wire.
+- Les 5 onglets de fonctions (Always-On, Trigger, On-Talk, On-Notification/Beep, On-Vox) : quand chacun s'active, exemples concrets (car régie dans une ligne, console vers une enceinte déportée, pédale, lampe d'appel, voyant) et pièges (boucles, souffle, seuil VOX).
+- Listen et Monitor, priorités High / Standard / Low, Priority Dim, VOX.
+- Une aide courte s'affiche aussi dans chaque onglet de l'édition d'un canal.
+
+#### Correctifs
+- Édition d'un canal audio : Priority Dim n'apparaît plus sur une entrée, ni VOX et Input Gain sur une sortie.
+
+#### Fiabilité
+- `test/event-preset.cjs` : les modèles fournis et 200 modèles au hasard. Chaque config se relit sans avertissement et redonne les mêmes touches.
+
+#### Toujours en lecture seule
+Les onglets de fonctions des canaux audio (Always-On, Trigger…), le VOX, l'Output Gain, l'audio et la priorité des touches des profils : conservés tels quels à l'enregistrement, pas encore modifiables (décodage en cours).
+
+**Full Changelog**: https://github.com/leturboc/Offline-Bolero-Editor/compare/v0.1.2...v0.1.3
 
 ## 0.1.2
 
