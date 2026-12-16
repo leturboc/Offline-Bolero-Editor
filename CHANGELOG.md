@@ -2,7 +2,7 @@
 
 ## Prochaine version
 
-- **Assistant événement** (accueil ou ⚙) : nombre de postes par service (réal, top, vision, cadreurs, son, light, vidéo, régie plateau, direction technique) et IEM présentateur → partylines, profils et touches, NSA Output only pour les IEM (Talk momentané depuis la réal / le top / le plateau) et plan d'appairage, avec aperçu en direct. Peut aussi s'ajouter à une config ouverte.
+- **Créateur de config (modèles)** (accueil ou ⚙) : modèles *Captation / conférence* et *Congrès (régie ITC)*, ou un modèle tiré de la config ouverte. Tout est modifiable : partylines, canaux NSA, profils, chaque touche (fonction, destination, mode), Reply, nombre de beltpacks ; **touches communes** enregistrées dans le modèle (ex. Key 6 = Listen PRGM sur tous les profils, y compris ajoutés plus tard), destination « son service » (partyline au nom du profil) et boutons raccourcis ; renommer une partyline met à jour les touches. Modèles enregistrables dans le navigateur et exportables / importables en .json. Problèmes listés avant création. Remplit le plan d'appairage.
 - **Plan d'appairage › Appliquer aux beltpacks enregistrés** : sur place, on enregistre tous les beltpacks à la chaîne, on fait Save Net Config, on ouvre le fichier dans l'outil et un clic donne à chacun son Name, son ID, son Profile et ses touches. Association par n° de série noté dans le plan, même nom, même ID, sinon ordre d'enregistrement ; chaque ligne reste modifiable. Puis Enregistrer et Upload Net Config.
 - Rappel : un beltpack ne se crée pas hors ligne, sa clé d'appairage est donnée par l'antenne à l'enregistrement (OTA/NFC).
 

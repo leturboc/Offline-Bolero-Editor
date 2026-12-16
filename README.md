@@ -18,16 +18,18 @@ Le bandeau du haut (propre à l'outil) contient Nouveau / Ouvrir / Enregistrer, 
 
 Si une partie d'un fichier n'est pas reconnue (firmware plus récent par exemple), elle est signalée par un bandeau jaune, conservée telle quelle et réécrite à l'identique ; le reste reste modifiable. *⚙ › Copier le diagnostic* donne un résumé technique sans noms ni clés.
 
-## Assistant événement (captation, conférence, spectacle…)
+## Créateur de config (modèles)
 
-Accueil (ou ⚙) › **Assistant événement** : on coche Réal / Top / Vision / Direction technique, on indique le nombre de cadreurs, son, light, vidéo, régie plateau et d'IEM présentateur. L'outil crée :
+Accueil (ou ⚙) › **Créateur de config** : on part d'un modèle et on modifie tout, puis **Créer la config**.
 
-- les partylines GENERAL, CAPTA, SON, LIGHT, VIDEO, PLATEAU (seulement celles utiles) ;
-- un profil par poste, touches en Talk - Always Listen (Auto), 6 au maximum, dans l'ordre d'importance ;
-- une NSA « NSA IEM » avec une paire Output only par IEM, et une touche Talk **momentanée** vers l'IEM pour la réal, le top et/ou la régie plateau ;
-- le plan d'appairage (un beltpack par personne, IDs 1…N).
-
-L'aperçu se met à jour en direct. On peut aussi l'ajouter à une config ouverte (ses beltpacks sont gardés). Tout reste modifiable ensuite.
+- **Modèles fournis** : *Captation / conférence* (réal, top, vision, cadreurs, son, light, vidéo, plateau, IEM présentateur via NSA) et *Congrès (régie ITC)* (ALL en Key 1, service en Key 2, ligne ITC en Key 5, Listen PRGM en Key 6, NSA PRGM en entrée et retour présentateur en sortie).
+- **Depuis la config ouverte** : ouvre un .bol qui te sert de base (un congrès précédent, par exemple), le créateur en fait un modèle : partylines, canaux NSA, profils, touches et modes.
+- **Tout se modifie** : partylines (renommer une partyline renomme aussi les touches qui y vont), canaux NSA (paire, type, nom), profils (nom, nom des beltpacks, nombre), chaque touche (fonction, destination, mode) et Reply. 
+- **Touches communes** (ligne bleue) : une touche posée là vaut pour tous les profils, même ceux ajoutés ensuite, et elle est enregistrée avec le modèle (ex. Key 6 = Listen PRGM partout, Key 5 = T&L ITC partout). Destination spéciale **« son service »** : la partyline qui porte le nom du profil (SON → SON, LIGHT → LIGHT…). Boutons **raccourcis** : Key 1 = 1re partyline partout, Key 2 = son service, une partyline par profil, Key 6 = Listen de la 1re entrée NSA, Reply partout. Depuis un .bol, les touches identiques sur tous les profils deviennent des touches communes.
+- **Mes modèles** : *Enregistrer le modèle* le garde dans le navigateur ; *Exporter / Importer .json* pour le garder ou le partager.
+- Les problèmes (destination inexistante, fonction impossible vers ce type de canal, paire NSA en double, plus de 12 partylines…) sont listés avant la création.
+- Crée une nouvelle config, ou s'ajoute à la config ouverte (ses beltpacks sont gardés). Le plan d'appairage est rempli (un beltpack par poste).
+- Non repris d'un .bol : les réglages audio et menus des profils (ils partent du Default Profile), les touches vers un beltpack précis, les fonctions avancées non décodées.
 
 ## Depuis une demande client (tableur ou PDF)
 
@@ -80,7 +82,7 @@ Tous les réglages non gérés (audio des beltpacks, luminosité, quick menu, VO
   - `node test/roundtrip.mjs dossier/` : relecture/réécriture à l'identique.
   - `node test/consistency.mjs dossier/` : recalculs + modifications + relecture.
   - `node test/fuzz-core.cjs 1 fichiers.bol` : milliers de modifications au hasard, enregistrées et relues.
-- `node test/event-preset.cjs 1` : assistant événement, 200 combinaisons au hasard ; chaque config doit se relire sans avertissement.
+- `node test/event-preset.cjs 1` : créateur de config, modèles fournis + 200 modèles au hasard ; chaque config doit se relire sans avertissement et redonner les mêmes touches.
 - `node test/fuzz-infer.cjs 1` : matrices au hasard ; vérifie que personne n'entend qui il ne doit pas et que tout est couvert ou signalé.
 
 Le format est décrit dans [FORMAT.md](FORMAT.md).

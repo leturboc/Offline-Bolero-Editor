@@ -192,6 +192,13 @@ ul.checks li.w{background:rgba(217,162,58,.14);color:#8a5a00}ul.checks li.w:befo
 #page ul.checks li.e{color:#ffb3ad}#page ul.checks li.w{color:#f0d9a6}
 .ok-line{color:var(--ok);font-weight:600}
 .inf{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0 10px}.inf th{text-align:left;font-weight:600;color:var(--mut,#667);font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:5px 8px;border-bottom:1px solid #dde2ea}.inf td{padding:5px 8px;border-bottom:1px solid #eef1f5;vertical-align:top}.inf td.k{white-space:nowrap}.inf .x{color:#c0392b}.inf b{font-weight:600}
+.evbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.evbar label{font-size:12px;font-weight:600}.evbar select{min-width:220px}
+.evrow{display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:center;margin:0 0 10px}.evrow .fr{margin:0;grid-template-columns:auto 1fr}
+.evcols{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:14px}.evcols .grp{margin:0 0 14px}
+.evpl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.evpl .chip{display:inline-flex;align-items:center;gap:2px}.evpl input{width:110px}
+.evtbl{overflow-x:auto}.evk td{padding:4px 4px}.evk .kc{min-width:96px}.evk .kc select{display:block;width:100%;font-size:11px;padding:1px 2px;margin:0 0 2px}.evk select.bad{border-color:#e5484d;color:#e5484d}.evk tr.all td{background:rgba(61,139,253,.08)}
+.evk td.com{background:rgba(61,139,253,.08);color:#3d6fb8;font-size:11px;font-style:italic}.evsc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.evsc span{font-size:12px;font-weight:600}.evsc .btn{font-size:11.5px;padding:4px 9px}
+.evwarn{background:#fff7e6;border:1px solid #f3d19e;color:#7a4b00;border-radius:8px;padding:8px 12px;font-size:12px;line-height:1.5}
 .infbox{margin-top:12px;background:#eef4ff;border:1px solid #cfdffb;color:#1f2937;padding:10px 12px;border-radius:8px;font-size:12.5px;line-height:1.5}.infbox a{color:#2563eb}
 .rdbar{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;margin:4px 0 8px}.rdbar label{display:flex;gap:6px;align-items:center}.rdbar select{font-size:12px}
 .rdcols{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.rdc{display:flex;flex-direction:column;gap:3px;border:1px solid #dde2ea;border-radius:7px;padding:6px 8px;min-width:110px;max-width:170px;font-size:12px;background:#fff}.rdc b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rdc i{font-style:normal;color:#778;font-size:11px}.rdc select{font-size:11.5px}.rdc.forced{border-color:#3d8bfd;box-shadow:0 0 0 1px #3d8bfd inset}.rdc.lab0{background:#f4f6fa}
@@ -2362,86 +2369,256 @@ table.rt.keys td{font-size:12px}
 </script>
 <script>
 /*
- * Bolero Offline Editor — assistant « événement » (captation, conférence, spectacle…)
- * Fabrique une demande (même format que l'import tableur) à partir de quelques chiffres :
- * nombre de postes par service, réal / top / vision, IEM présentateur via NSA.
- * La demande est ensuite appliquée avec SheetIO.applyRequest (partylines, profils, NSA, plan d'appairage).
+ * Bolero Offline Editor — créateur de config par modèles (captation, conférence, congrès ITC…)
+ *
+ * Un modèle décrit une config type, entièrement modifiable :
+ *   { title, network, partylines:[{name}], nsa:[{nsa, pair, type, name, out}],
+ *     profiles:[{name, bpName, count, keys:[7 × {f, d, m}]}] }
+ *   f = '' | tal | talk | tl | listen | monitor | reply | beep ; d = destination (nom) ; m = null (défaut) | 0 Momentary | 1 Latching | 2 Auto
+ * toRequest() le transforme en demande (même format que l'import tableur), appliquée par SheetIO.applyRequest.
  */
 (function (root) {
   'use strict';
 
-  const DEFAULTS = {
-    name: 'CONFERENCE',
-    real: true, top: true, vision: true, dirtech: true,
-    cams: 4, son: 2, light: 2, video: 2, plateau: 1,
-    iem: 1, iemReal: true, iemTop: true, iemPlateau: false,
-  };
   const MAX_KEYS = 6, MAX_PL = 12, MAX_IEM = 6;
+  const FUNCS = ['', 'tal', 'talk', 'tl', 'listen', 'monitor', 'reply', 'beep'];
+  const FUNC_LABEL = { '': '—', tal: 'TAL', talk: 'Talk', tl: 'T&L', listen: 'Listen', monitor: 'Monitor', reply: 'Reply', beep: 'Beep' };
+  const FUNC_LONG = { '': 'None', tal: 'Talk - Always Listen', talk: 'Talk', tl: 'Talk & Listen', listen: 'Listen', monitor: 'Monitor', reply: 'Reply', beep: 'Notification / Beep' };
+  const NO_DEST = { '': 1, reply: 1, beep: 1 };
+  const MODES = ['momentary', 'latching', 'auto'];
+  const PAIR_TYPES = ['Input only', 'Output only', '4-Wire', '4-Wire split'];
+  const defMode = (f) => (f === 'tal' ? 2 : 0);
 
-  // nombre de beltpacks demandés
-  function count(o) {
-    return (o.real ? 1 : 0) + (o.top ? 1 : 0) + (o.vision ? 1 : 0) + (o.dirtech ? 1 : 0) + (+o.cams || 0) + (+o.son || 0) + (+o.light || 0) + (+o.video || 0) + (+o.plateau || 0);
+  const K = (f = '', d = '', m = null) => ({ f, d, m });
+  // destination spéciale des touches communes : la partyline qui porte le nom du profil (ou de ses beltpacks)
+  const SERVICE = '@service';
+  const blankCommon = () => [K(), K(), K(), K(), K(), K(), K()];
+  const blankKeys = () => [K(), K(), K(), K(), K(), K(), K('reply')];
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const up = (s) => String(s || '').trim().toUpperCase();
+
+  // ------------------------------------------------------------ demande (format import) <- modèle
+  function cell(k) {
+    if (!k || !k.f) return 'None';
+    if (NO_DEST[k.f]) return k.f === 'reply' ? 'Reply' : 'Beep';
+    if (!String(k.d || '').trim()) return 'None';
+    const m = k.m == null ? null : +k.m;
+    return FUNC_LABEL[k.f] + ' ' + String(k.d).trim() + (m != null && m !== defMode(k.f) ? ' (' + MODES[m] + ')' : '');
   }
-
-  function build(opts) {
-    const o = Object.assign({}, DEFAULTS, opts || {});
-    for (const k of ['cams', 'son', 'light', 'video', 'plateau']) o[k] = Math.max(0, Math.min(99, parseInt(o[k], 10) || 0));
-    o.iem = Math.max(0, Math.min(MAX_IEM, parseInt(o.iem, 10) || 0));
-    const warnings = [];
-    const req = { network: { name: String(o.name || 'EVENEMENT').trim().slice(0, 32) || 'EVENEMENT' }, partylines: [], profiles: [], nsa: [], beltpacks: [], ignored: [], warnings };
-
-    // ---- partylines : GENERAL + une par service présent
-    const capta = o.cams > 0 || o.vision || o.real || o.top;
-    const PL = { GENERAL: true, CAPTA: capta, SON: o.son > 0, LIGHT: o.light > 0, VIDEO: o.video > 0, PLATEAU: o.plateau > 0 };
-    for (const n of Object.keys(PL)) if (PL[n]) req.partylines.push({ name: n, enabled: true, showOnReply: true, ref: 'Assistant' });
-    if (req.partylines.length > MAX_PL) warnings.push('Plus de 12 partylines : les dernières ne seront pas créées.');
-
-    // ---- NSA : IEM présentateur en Output only (une NSA-002A = 6 paires)
-    const iemNames = [];
-    for (let i = 0; i < o.iem; i++) {
-      const n = o.iem === 1 ? 'IEM PRES' : 'IEM PRES ' + (i + 1);
-      iemNames.push(n);
-      req.nsa.push({ name: 'NSA IEM', ip: '', pair: i + 1, type: 'Output only', nameA: n, nameB: '', ref: 'Assistant, NSA IEM paire ' + (i + 1) });
+  // touches réelles d'un profil : touches communes du modèle par-dessus, « son service » résolu
+  function serviceOf(t, p) {
+    const pl = t.partylines.find((x) => up(x.name) && (up(x.name) === up(p.name) || (up(p.bpName) && up(x.name) === up(p.bpName))));
+    return pl ? pl.name.trim() : '';
+  }
+  function effKeys(t, p) {
+    const com = t.common || [];
+    return p.keys.map((k, i) => {
+      const c = com[i] && com[i].f ? com[i] : k;
+      if (c.d !== SERVICE) return c;
+      const d = serviceOf(t, p); return d ? K(c.f, d, c.m) : K();
+    });
+  }
+  function plan(t) {
+    const rows = []; let uid = 1;
+    for (const p of t.profiles) {
+      const n = Math.max(0, parseInt(p.count, 10) || 0); const base = String(p.bpName || p.name).trim() || p.name;
+      for (let i = 0; i < n; i++) rows.push({ name: (n > 1 ? base + ' ' + (i + 1) : base).slice(0, 24), uid: uid++, profile: p.name });
     }
-    const iemKeys = iemNames.map((n) => 'Talk ' + n + ' (momentary)');
-
-    // ---- profils : touches par ordre d'importance, coupées à 6
-    const tal = (n) => (PL[n] ? ['TAL ' + n] : []);
-    const prof = [];
-    const add = (name, wanted, n) => {
-      if (!n) return;
-      const keys = wanted.flat().filter(Boolean);
-      if (keys.length > MAX_KEYS) warnings.push(`Profil ${name} : ${keys.length} touches voulues, 6 max — sans touche : ${keys.slice(MAX_KEYS).map((k) => k.replace(/^(TAL|Talk) /, '').replace(/ \(momentary\)$/, '')).join(', ')}.`);
-      prof.push({ name, keys: keys.slice(0, MAX_KEYS), n });
-    };
-    add('REAL', [tal('CAPTA'), tal('GENERAL'), o.iemReal ? iemKeys : [], tal('SON'), tal('LIGHT'), tal('VIDEO'), o.top ? [] : tal('PLATEAU')], o.real ? 1 : 0);
-    add('TOP', [tal('CAPTA'), tal('GENERAL'), o.iemTop ? iemKeys : [], tal('PLATEAU'), tal('SON'), tal('VIDEO'), o.real ? [] : tal('LIGHT')], o.top ? 1 : 0);
-    add('VISION', [tal('CAPTA'), tal('GENERAL'), tal('LIGHT'), tal('VIDEO')], o.vision ? 1 : 0);
-    add('CADREUR', [tal('CAPTA'), tal('GENERAL')], o.cams);
-    add('SON', [tal('SON'), tal('GENERAL'), tal('PLATEAU')], o.son);
-    add('LIGHT', [tal('LIGHT'), tal('GENERAL'), tal('PLATEAU')], o.light);
-    add('VIDEO', [tal('VIDEO'), tal('GENERAL'), tal('PLATEAU')], o.video);
-    add('PLATEAU', [tal('PLATEAU'), tal('GENERAL'), o.iemPlateau ? iemKeys : [], tal('SON'), tal('LIGHT'), tal('VIDEO')], o.plateau);
-    add('DIR TECH', [tal('GENERAL'), tal('CAPTA'), tal('SON'), tal('LIGHT'), tal('VIDEO'), tal('PLATEAU')], o.dirtech ? 1 : 0);
-    if (o.iem && !o.iemReal && !o.iemTop && !o.iemPlateau) warnings.push('IEM présentateur : personne n\'a de touche pour lui parler.');
-    for (const p of prof) {
-      const keys = p.keys.concat(Array(MAX_KEYS - p.keys.length).fill('None'));
-      req.profiles.push({ name: p.name, bpName: '', keys, reply: null, ref: 'Assistant, profil ' + p.name, cols: [] });
+    return rows;
+  }
+  function toRequest(t) {
+    const req = { network: { name: String(t.network || 'EVENEMENT').trim().slice(0, 32) || 'EVENEMENT' }, partylines: [], profiles: [], nsa: [], beltpacks: [], ignored: [], warnings: check(t) };
+    for (const p of t.partylines) if (String(p.name || '').trim()) req.partylines.push({ name: p.name.trim(), enabled: p.enabled !== false, showOnReply: p.showOnReply !== false, ref: 'Modèle, Partyline ' + p.name });
+    for (const x of t.nsa) if (String(x.nsa || '').trim()) req.nsa.push({ name: x.nsa.trim(), ip: '', pair: +x.pair, type: x.type, nameA: x.name || '', nameB: x.out || '', ref: `Modèle, ${x.nsa} paire ${x.pair}` });
+    for (const p of t.profiles) {
+      if (!String(p.name || '').trim()) continue;
+      const ek = effKeys(t, p);
+      req.profiles.push({ name: p.name.trim(), bpName: String(p.bpName || '').trim(), keys: ek.slice(0, MAX_KEYS).map(cell), reply: cell(ek[6]), ref: 'Modèle, profil ' + p.name, cols: [] });
     }
-
-    // ---- plan d'appairage : un beltpack par personne, IDs 1..N dans l'ordre
-    let uid = 1;
-    for (const p of prof) {
-      const base = p.name === 'CADREUR' ? 'CAM' : p.name;
-      for (let i = 0; i < p.n; i++) {
-        const name = p.name === 'CADREUR' || p.n > 1 ? base + ' ' + (i + 1) : base;
-        req.beltpacks.push({ name, uid: uid++, profile: p.name, serial: '', note: '', ref: 'Assistant, ' + name });
-      }
-    }
+    for (const r of plan(t)) req.beltpacks.push({ name: r.name, uid: r.uid, profile: r.profile, serial: '', note: '', ref: 'Modèle, ' + r.name });
     return req;
   }
+  // destinations proposées : partylines puis canaux NSA (avec leur sens)
+  function destinations(t) {
+    const out = t.partylines.filter((p) => String(p.name || '').trim()).map((p) => ({ name: p.name.trim(), kind: 'Partyline' }));
+    for (const x of t.nsa) {
+      if (x.type === 'Input only' && x.name) out.push({ name: x.name, kind: 'Input' });
+      else if (x.type === 'Output only' && x.name) out.push({ name: x.name, kind: 'Output' });
+      else if (x.type === '4-Wire' && x.name) out.push({ name: x.name, kind: '4-Wire' });
+      else if (x.type === '4-Wire split') { if (x.name) out.push({ name: x.name, kind: 'Input' }); if (x.out) out.push({ name: x.out, kind: 'Output' }); }
+    }
+    return out;
+  }
+  const ALLOWED = { tal: ['Partyline'], talk: ['Partyline', '4-Wire', 'Output'], tl: ['Partyline', '4-Wire'], listen: ['Partyline', '4-Wire', 'Input'], monitor: ['Partyline', '4-Wire', 'Input'] };
+  // contrôles avant création (en clair, par ligne)
+  function check(t) {
+    const w = [];
+    const pls = t.partylines.map((p) => up(p.name)).filter(Boolean);
+    if (pls.length > MAX_PL) w.push(`${pls.length} partylines : 12 maximum.`);
+    [...new Set(pls.filter((n, i) => pls.indexOf(n) !== i))].forEach((n) => w.push(`Partyline « ${n} » en double.`));
+    const seen = new Set();
+    for (const x of t.nsa) {
+      const k = up(x.nsa) + '#' + x.pair;
+      if (!up(x.nsa)) { w.push('Une ligne NSA sans nom.'); continue; }
+      if (!(x.pair >= 1 && x.pair <= MAX_IEM)) w.push(`${x.nsa} : paire ${x.pair} (1 à 6).`);
+      if (seen.has(k)) w.push(`${x.nsa} : paire ${x.pair} utilisée deux fois.`); seen.add(k);
+      if (!String(x.name || '').trim()) w.push(`${x.nsa} paire ${x.pair} : canal sans nom.`);
+    }
+    const dests = destinations(t); const names = new Set(t.profiles.map((p) => up(p.name)));
+    if (names.size !== t.profiles.filter((p) => up(p.name)).length) w.push('Deux profils ont le même nom.');
+    for (const p of t.profiles) {
+      if (!up(p.name)) { w.push('Un profil sans nom.'); continue; }
+      effKeys(t, p).forEach((k, i) => {
+        if (!k.f || NO_DEST[k.f]) return;
+        const where = `${p.name}, ${i === 6 ? 'Reply' : 'Key ' + (i + 1)}`;
+        if (i === 6) { w.push(`${where} : seulement Reply, Beep ou rien.`); return; }
+        if (!String(k.d || '').trim()) { w.push(`${where} : choisis une destination.`); return; }
+        const ds = dests.filter((d) => up(d.name) === up(k.d));
+        if (!ds.length) w.push(`${where} : « ${k.d} » n'existe pas (ni partyline ni canal NSA).`);
+        else if (!ds.some((d) => ALLOWED[k.f].includes(d.kind))) w.push(`${where} : ${FUNC_LONG[k.f]} impossible vers ${ds[0].kind} « ${k.d} ».`);
+      });
+    }
+    (t.common || []).forEach((k, i) => {
+      if (!k.f || NO_DEST[k.f]) return;
+      const where = `Touches communes, ${i === 6 ? 'Reply' : 'Key ' + (i + 1)}`;
+      if (i === 6) w.push(`${where} : seulement Reply, Beep ou rien.`);
+      else if (!String(k.d || '').trim()) w.push(`${where} : choisis une destination.`);
+    });
+    const n = plan(t).length; if (n > 999) w.push('Plus de 999 beltpacks.');
+    return w;
+  }
+  // informations (pas des erreurs) : profils sans partyline de service
+  function infos(t) {
+    const out = [];
+    (t.common || []).forEach((k, i) => {
+      if (k.d !== SERVICE || !k.f) return;
+      const none = t.profiles.filter((p) => up(p.name) && !serviceOf(t, p)).map((p) => p.name);
+      if (none.length) out.push(`Key ${i + 1} « son service » : pas de partyline à leur nom pour ${none.join(', ')} (touche vide).`);
+    });
+    return out;
+  }
+  // une partyline par profil (pour la touche « son service »)
+  function addServicePartylines(t) {
+    let n = 0;
+    for (const p of t.profiles) {
+      if (!up(p.name) || serviceOf(t, p) || t.partylines.filter((x) => up(x.name)).length >= MAX_PL) continue;
+      t.partylines.push({ name: p.name.trim() }); n++;
+    }
+    return n;
+  }
+  // renommer une partyline / un canal : les touches suivent
+  function renameDest(t, from, to) {
+    if (!up(from) || up(from) === up(to)) return;
+    for (const k of [].concat(...t.profiles.map((p) => p.keys), t.common || [])) if (k.d !== SERVICE && up(k.d) === up(from)) k.d = to;
+  }
 
-  const api = { DEFAULTS, build, count, MAX_IEM };
+  // ------------------------------------------------------------ modèle <- config ouverte (.bol)
+  function fromConfig(C, cfg, planRows = []) {
+    const L = (k) => (cfg[k] ? cfg[k].list : []);
+    const t = { title: (cfg.network ? cfg.network.name : 'Modèle'), network: cfg.network ? cfg.network.name : '', partylines: [], nsa: [], profiles: [], common: blankCommon(), skipped: [] };
+    for (const p of L('partylines')) t.partylines.push({ name: p.name, enabled: !!p.enabled, showOnReply: !!p.showOnReply });
+    for (const n of L('io')) n.pairs.forEach((pr, i) => {
+      if (!pr.mode) return;
+      const ch = L('audio').filter((c) => c.dev === n.id && c.ch === i); const nm = (ty) => (ch.find((c) => c.type === ty) || {}).name || '';
+      const type = C.PAIR_MODES[pr.mode];
+      const name = pr.mode === 1 ? nm(5) : pr.mode === 2 ? nm(3) : pr.mode === 3 ? nm(5) : nm(6);
+      t.nsa.push({ nsa: n.name, pair: i + 1, type, name, out: pr.mode === 1 ? nm(6) : '' });
+    });
+    const bps = L('beltpacks');
+    for (const p of L('profiles')) {
+      if (!p.ok) { t.skipped.push(`profil ${p.name} (non lisible)`); continue; }
+      const used = p.keys.slice(0, 6).some((k) => C.funcInfo(cfg, k.func).id !== 'none' && C.funcInfo(cfg, k.func).id !== 'reply');
+      if (p.id === 0 && !used) continue; // Default Profile vide : déjà dans le modèle vierge
+      const nBp = bps.filter((b) => b.profile === p.id).length || planRows.filter((r) => up(r.profile) === up(p.name)).length;
+      const keys = p.keys.slice(0, 7).map((k, i) => {
+        const fi = C.funcInfo(cfg, k.func);
+        if (fi.id === 'none') return K();
+        if (fi.raw || !FUNCS.includes(fi.id)) { t.skipped.push(`${p.name} ${i === 6 ? 'Reply' : 'Key ' + (i + 1)} (${C.keyText(cfg, k)})`); return K(); }
+        if (NO_DEST[fi.id]) return K(fi.id, '', k.mode === 0 ? null : k.mode);
+        const d = k.dests.find((x) => x.type); if (!d) return K();
+        if (d.type === 1) { t.skipped.push(`${p.name} Key ${i + 1} → beltpack (propre au réseau)`); return K(); }
+        return K(fi.id, C.destName(cfg, d), k.mode === defMode(fi.id) ? null : k.mode);
+      });
+      while (keys.length < 7) keys.push(K());
+      t.profiles.push({ name: p.name, bpName: p.bpName && up(p.bpName) !== up(p.name) ? p.bpName : '', count: nBp || 1, keys });
+    }
+    detectCommon(t);
+    return t;
+  }
+  // touches identiques sur tous les profils -> touches communes (dont « son service »)
+  function detectCommon(t) {
+    t.common = blankCommon();
+    const P = t.profiles; if (P.length < 2) return t;
+    for (let i = 0; i < 7; i++) {
+      const k0 = P[0].keys[i]; if (!k0.f) continue;
+      if (P.every((p) => cell(p.keys[i]) === cell(k0) && p.keys[i].f === k0.f)) { t.common[i] = clone(k0); continue; }
+      if (!NO_DEST[k0.f] && P.every((p) => p.keys[i].f === k0.f && p.keys[i].m === k0.m && serviceOf(t, p) && up(p.keys[i].d) === up(serviceOf(t, p)))) t.common[i] = K(k0.f, SERVICE, k0.m);
+    }
+    return t;
+  }
+
+  // ------------------------------------------------------------ modèles fournis
+  function captation() {
+    const tal = (d, m = null) => K('tal', d, m);
+    const P = (name, count, keys) => ({ name, bpName: name === 'CADREUR' ? 'CAM' : '', count, keys: keys.concat(Array(6 - keys.length).fill(0).map(() => K())).concat([K('reply')]) });
+    return {
+      title: 'Captation / conférence', network: 'CONFERENCE', common: blankCommon(),
+      partylines: ['GENERAL', 'CAPTA', 'SON', 'LIGHT', 'VIDEO', 'PLATEAU'].map((name) => ({ name })),
+      nsa: [{ nsa: 'NSA IEM', pair: 1, type: 'Output only', name: 'IEM PRES', out: '' }],
+      profiles: [
+        P('REAL', 1, [tal('CAPTA'), tal('GENERAL'), K('talk', 'IEM PRES'), tal('SON'), tal('LIGHT'), tal('VIDEO')]),
+        P('TOP', 1, [tal('CAPTA'), tal('GENERAL'), K('talk', 'IEM PRES'), tal('PLATEAU'), tal('SON'), tal('VIDEO')]),
+        P('VISION', 1, [tal('CAPTA'), tal('GENERAL'), tal('LIGHT'), tal('VIDEO')]),
+        P('CADREUR', 4, [tal('CAPTA'), tal('GENERAL')]),
+        P('SON', 2, [tal('SON'), tal('GENERAL'), tal('PLATEAU')]),
+        P('LIGHT', 2, [tal('LIGHT'), tal('GENERAL'), tal('PLATEAU')]),
+        P('VIDEO', 2, [tal('VIDEO'), tal('GENERAL'), tal('PLATEAU')]),
+        P('PLATEAU', 1, [tal('PLATEAU'), tal('GENERAL'), tal('SON'), tal('LIGHT'), tal('VIDEO')]),
+        P('DIR TECH', 1, [tal('GENERAL'), tal('CAPTA'), tal('SON'), tal('LIGHT'), tal('VIDEO'), tal('PLATEAU')]),
+      ],
+    };
+  }
+  // congrès avec régie ITC : ALL en Key 1, service en Key 2, ligne ITC en Key 5, retour PRGM en Key 6
+  function congres() {
+    const tal = (d, m = null) => K('tal', d, m);
+    const tail = () => [K('tl', 'ITC'), K('listen', 'PRGM'), K('reply')];
+    const P = (name, count, k1to4) => ({ name, bpName: '', count, keys: k1to4.concat(Array(4 - k1to4.length).fill(0).map(() => K())).concat(tail()) });
+    return {
+      title: 'Congrès (régie ITC)', network: 'CONGRES', common: [K(), K(), K(), K(), K('tl', 'ITC'), K('listen', 'PRGM'), K('reply')],
+      partylines: ['ALL', 'SON', 'LIGHT', 'VIDEO', 'REAL', 'TOP', 'CAMERA', 'POURSUITE', 'ITC'].map((name) => ({ name })),
+      nsa: [{ nsa: 'REGIE', pair: 1, type: 'Input only', name: 'PRGM', out: '' }, { nsa: 'REGIE', pair: 2, type: 'Output only', name: 'TO PRESENTATEUR', out: '' }],
+      profiles: [
+        P('ITC', 1, [tal('ALL'), tal('SON'), tal('LIGHT'), tal('VIDEO')]),
+        P('SON', 2, [tal('ALL', 0), tal('SON')]),
+        P('LIGHT', 2, [tal('ALL', 0), tal('LIGHT')]),
+        P('VIDEO', 2, [tal('ALL', 0), tal('VIDEO')]),
+        P('PROD', 1, [tal('ALL')]),
+        P('REAL', 1, [tal('ALL', 0), tal('CAMERA'), tal('TOP'), K('talk', 'TO PRESENTATEUR')]),
+        P('TOP', 1, [tal('ALL', 0), tal('TOP'), K(), K('talk', 'TO PRESENTATEUR')]),
+        P('CAMERA', 3, [tal('ALL'), tal('CAMERA')]),
+        P('POURSUITE', 2, [tal('ALL'), tal('POURSUITE')]),
+      ],
+    };
+  }
+  const BUILTINS = [captation, congres];
+  function empty() { return { title: 'Nouveau modèle', network: 'EVENEMENT', common: blankCommon(), partylines: [{ name: 'GENERAL' }], nsa: [], profiles: [{ name: 'POSTE', bpName: '', count: 1, keys: [K('tal', 'GENERAL')].concat([K(), K(), K(), K(), K(), K('reply')]) }] }; }
+
+  // nettoie un modèle importé (fichier .json) : champs manquants, types
+  function sanitize(x) {
+    if (!x || typeof x !== 'object' || !Array.isArray(x.profiles)) throw new Error('Ce fichier n\'est pas un modèle Bolero Offline Editor.');
+    const s = (v, n = 32) => String(v ?? '').slice(0, n);
+    const key = (k) => { k = k || {}; const f = FUNCS.includes(k.f) ? k.f : ''; const m = k.m == null || k.m === '' ? null : Math.max(0, Math.min(2, parseInt(k.m, 10) || 0)); return K(f, s(k.d), m); };
+    return {
+      title: s(x.title || 'Modèle importé', 60), network: s(x.network || 'EVENEMENT'),
+      common: (() => { const c = (Array.isArray(x.common) ? x.common : []).slice(0, 7).map(key); while (c.length < 7) c.push(K()); return c; })(),
+      partylines: (x.partylines || []).slice(0, 32).map((p) => ({ name: s(p && p.name) })),
+      nsa: (x.nsa || []).slice(0, 60).map((n) => ({ nsa: s(n.nsa, 24), pair: Math.max(1, Math.min(6, parseInt(n.pair, 10) || 1)), type: PAIR_TYPES.includes(n.type) ? n.type : 'Output only', name: s(n.name, 24), out: s(n.out, 24) })),
+      profiles: x.profiles.slice(0, 60).map((p) => { const keys = (Array.isArray(p.keys) ? p.keys : []).slice(0, 7).map(key); while (keys.length < 7) keys.push(K()); return { name: s(p.name, 24), bpName: s(p.bpName, 24), count: Math.max(0, Math.min(999, parseInt(p.count, 10) || 0)), keys }; }),
+    };
+  }
+  const count = (t) => plan(t).length;
+
+  const api = { SERVICE, blankCommon, effKeys, serviceOf, infos, addServicePartylines, detectCommon, MAX_KEYS, MAX_PL, MAX_IEM, FUNCS, FUNC_LABEL, FUNC_LONG, NO_DEST, MODES, PAIR_TYPES, defMode, K, blankKeys, clone, toRequest, plan, count, check, destinations, renameDest, fromConfig, BUILTINS, empty, sanitize, cell, ALLOWED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.EventPreset = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -2514,7 +2691,7 @@ $('#gear').onclick = (e) => {
     ['Upload Net Config (ouvrir un .bol)', () => $('#btnOpen').click()],
     ['Save Net Config (enregistrer le .bol)', cfg ? saveFile : null, 'Ouvre d\'abord une configuration'],
     ['Nouveau Network Space (config vierge)', () => $('#btnNew').click()],
-    ['Assistant événement (captation, conférence…)', () => eventDlg()],
+    ['Créateur de config (modèles)…', () => eventDlg()],
     '-',
     ['Firmware Manager'], ['License Manager'], ['Logout'],
     '-',
@@ -2589,24 +2766,132 @@ function newDialog() {
   setTimeout(() => $('#nNet').select(), 50);
 }
 
-// ------------------------------------------------------------------ assistant événement
+// ------------------------------------------------------------------ créateur de config (modèles modifiables)
+const TPL_KEY = 'bolero:modeles';
+function userTemplates() { try { const a = JSON.parse(localStorage.getItem(TPL_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function saveUserTemplates(a) { try { localStorage.setItem(TPL_KEY, JSON.stringify(a)); return true; } catch (e) { alert('Impossible d\'enregistrer dans ce navigateur (stockage plein ou bloqué). Exporte le modèle en .json.'); return false; } }
 function eventDlg() {
-  const E = window.EventPreset; const o = Object.assign({}, E.DEFAULTS);
-  if (cfg && cfg.network) o.name = cfg.network.name;
-  const num = (id, label, max = 99) => `<div class="fr"><label>${label}</label><input type="number" data-ev="${id}" min="0" max="${max}" value="${o[id]}" style="width:70px"></div>`;
-  const chk = (id, label) => `<label class="lab" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" data-ev="${id}" ${o[id] ? 'checked' : ''}> ${label}</label>`;
-  dlgSimple('Assistant événement', `
-    <div style="display:grid;grid-template-columns:minmax(260px,320px) 1fr;gap:18px;align-items:start">
-      <div>
-        <div class="grp"><h5>Network Space</h5><div class="fr"><label>Name:</label><input type="text" data-ev="name" maxlength="32" value="${esc(o.name)}"></div>
-          ${cfg ? '<label class="lab" style="display:flex;gap:8px;align-items:center;margin:6px 0 0"><input type="checkbox" id="evInto"> Ajouter à la config ouverte (garde ses beltpacks)</label>' : ''}</div>
-        <div class="grp"><h5>Régie / captation</h5>${chk('real', 'Réal')}${chk('top', 'Top (assistant réal)')}${chk('vision', 'Vision')}${num('cams', 'Cadreurs :')}</div>
-        <div class="grp"><h5>Services</h5>${num('son', 'Son :')}${num('light', 'Light :')}${num('video', 'Vidéo :')}${num('plateau', 'Régie plateau :')}${chk('dirtech', 'Direction technique')}</div>
-        <div class="grp"><h5>IEM présentateur (NSA Output only)</h5>${num('iem', 'Nombre d\'IEM :', E.MAX_IEM)}<div class="note" style="margin:4px 0">Touche Talk (momentanée) vers l'IEM pour :</div>${chk('iemReal', 'Réal')}${chk('iemTop', 'Top')}${chk('iemPlateau', 'Régie plateau')}</div>
+  const E = window.EventPreset;
+  let src = 'b:0'; let t = E.BUILTINS[0]();
+  if (cfg && cfg.network) t.network = cfg.network.name;
+  const kindOf = (name) => { const d = E.destinations(t).filter((x) => x.name.toUpperCase() === String(name || '').trim().toUpperCase()); return d; };
+  const SVC = E.SERVICE;
+  const keyLabel = (k) => (!k.f ? '—' : E.FUNC_LABEL[k.f] + (k.d ? ' ' + (k.d === SVC ? 'son service' : k.d) : '') + (k.f && k.m != null && +k.m !== E.defMode(k.f) ? ' · ' + ['Mom.', 'Latch', 'Auto'][k.m] : ''));
+  const keyCell = (k, i, rowAttr, common) => {
+    const dests = E.destinations(t); const okKinds = E.ALLOWED[k.f] || [];
+    const opts = dests.filter((d) => okKinds.includes(d.kind));
+    const svcOk = common && okKinds.includes('Partyline');
+    const known = opts.some((d) => d.name.toUpperCase() === String(k.d || '').toUpperCase()) || (svcOk && k.d === SVC);
+    const funcs = i === 6 ? ['', 'reply', 'beep'] : E.FUNCS;
+    const m = k.m == null ? E.defMode(k.f) : +k.m;
+    return `<td class="kc"><select ${rowAttr} data-k="${i}" data-p="f" title="${esc(E.FUNC_LONG[k.f] || '')}">${funcs.map((f) => `<option value="${f}" ${f === k.f ? 'selected' : ''}>${E.FUNC_LABEL[f]}</option>`).join('')}</select>
+      ${k.f && !E.NO_DEST[k.f] ? `<select ${rowAttr} data-k="${i}" data-p="d" class="${known ? '' : 'bad'}"><option value=""></option>${svcOk ? `<option value="${SVC}" ${k.d === SVC ? 'selected' : ''}>« son service »</option>` : ''}${k.d && !known ? `<option selected value="${esc(k.d)}">⚠ ${esc(k.d)}</option>` : ''}${opts.map((d) => `<option value="${esc(d.name)}" ${known && k.d !== SVC && d.name.toUpperCase() === String(k.d).toUpperCase() ? 'selected' : ''}>${esc(d.name)}${d.kind !== 'Partyline' ? ' (' + d.kind + ')' : ''}</option>`).join('')}</select>` : ''}
+      ${k.f ? `<select ${rowAttr} data-k="${i}" data-p="m">${E.MODES.map((x, j) => `<option value="${j}" ${j === m ? 'selected' : ''}>${['Mom.', 'Latch', 'Auto'][j]}</option>`).join('')}</select>` : ''}</td>`;
+  };
+  const tplOptions = () => {
+    const u = userTemplates();
+    return `<optgroup label="Fournis">${E.BUILTINS.map((b, i) => `<option value="b:${i}" ${src === 'b:' + i ? 'selected' : ''}>${esc(b().title)}</option>`).join('')}</optgroup>`
+      + (u.length ? `<optgroup label="Mes modèles">${u.map((x, i) => `<option value="u:${i}" ${src === 'u:' + i ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</optgroup>` : '')
+      + `<optgroup label="Autre"><option value="new" ${src === 'new' ? 'selected' : ''}>Modèle vide</option>${src === 'cfg' ? '<option value="cfg" selected>Depuis la config ouverte</option>' : ''}${src === 'file' ? '<option value="file" selected>Importé (.json)</option>' : ''}</optgroup>`;
+  };
+  const draw = () => {
+    const warns = E.check(t); const n = E.count(t); const info = E.infos(t);
+    const com = t.common; const firstPl = (t.partylines.find((x) => x.name.trim()) || {}).name; const firstIn = E.destinations(t).find((d) => d.kind === 'Input');
+    const proCell = (p, k, i, r) => (com[i].f ? `<td class="kc com" title="Touche commune (ligne bleue)">${esc(keyLabel(E.effKeys(t, p)[i]))}</td>` : keyCell(k, i, `data-row="${r}"`));
+    $('#dlg .dbody').innerHTML = `
+      <div class="evbar"><label>Modèle</label><select id="evTpl">${tplOptions()}</select>
+        <button class="btn" id="evSave">Enregistrer le modèle…</button>${src.startsWith('u:') ? '<button class="btn ghost" id="evDel">Supprimer</button>' : ''}
+        <span style="flex:1"></span>${cfg ? '<button class="btn" id="evFromCfg" title="Partir de la config ouverte (partylines, NSA, profils et touches)">Depuis la config ouverte</button>' : ''}
+        <button class="btn" id="evImp">Importer .json</button><button class="btn" id="evExp">Exporter .json</button></div>
+      <div class="evrow"><div class="fr"><label>Nom du modèle :</label><input type="text" data-t="title" maxlength="60" value="${esc(t.title)}"></div>
+        <div class="fr"><label>Network Space :</label><input type="text" data-t="network" maxlength="32" value="${esc(t.network)}"></div>
+        ${cfg ? '<label class="lab" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="evInto"> Ajouter à la config ouverte (garde ses beltpacks)</label>' : ''}</div>
+      <div class="evcols">
+        <div class="grp"><h5>Partylines (${t.partylines.length}/12)</h5><div class="evpl">${t.partylines.map((p, i) => `<span class="chip"><input type="text" data-pl="${i}" maxlength="24" value="${esc(p.name)}"><button class="ib" data-pldel="${i}" title="Supprimer">✕</button></span>`).join('')}<button class="btn" id="evPlAdd" ${t.partylines.length >= 12 ? 'disabled' : ''}>+ Partyline</button></div></div>
+        <div class="grp"><h5>NSA (canaux audio)</h5><table class="inf"><tr><th>NSA</th><th>Paire</th><th>Type</th><th>Nom</th><th>Nom sortie (split)</th><th></th></tr>
+          ${t.nsa.map((x, i) => `<tr><td><input type="text" data-nsa="${i}" data-f="nsa" maxlength="24" value="${esc(x.nsa)}" style="width:110px"></td><td><input type="number" data-nsa="${i}" data-f="pair" min="1" max="6" value="${x.pair}" style="width:50px"></td>
+            <td><select data-nsa="${i}" data-f="type">${E.PAIR_TYPES.map((y) => `<option ${y === x.type ? 'selected' : ''}>${y}</option>`).join('')}</select></td>
+            <td><input type="text" data-nsa="${i}" data-f="name" maxlength="24" value="${esc(x.name)}" style="width:130px"></td><td>${x.type === '4-Wire split' ? `<input type="text" data-nsa="${i}" data-f="out" maxlength="24" value="${esc(x.out)}" style="width:120px">` : ''}</td><td><button class="ib" data-nsadel="${i}">✕</button></td></tr>`).join('')}
+          </table><button class="btn" id="evNsaAdd">+ Canal NSA</button></div>
       </div>
-      <div id="evPrev"></div>
-    </div>`, async () => {
-    const req = E.build(o);
+      <div class="grp"><h5>Profils et touches — ${n} beltpack(s)</h5>
+        <div class="evsc"><span>Raccourcis :</span>${firstPl ? `<button class="btn" data-sc="k1">Key 1 = ${esc(firstPl)} partout</button>` : ''}<button class="btn" data-sc="svc">Key 2 = son service partout</button><button class="btn" data-sc="mkpl" title="Ajoute les partylines manquantes au nom de chaque profil">+ une partyline par profil</button>${firstIn ? `<button class="btn" data-sc="k6">Key 6 = Listen ${esc(firstIn.name)} partout</button>` : ''}<button class="btn" data-sc="reply">Reply partout</button>${com.some((k) => k.f) ? '<button class="btn ghost" data-sc="clear">Retirer les touches communes</button>' : ''}</div>
+        <div class="evtbl"><table class="inf evk"><tr><th>Profil</th><th>Nom BP</th><th>Nb</th>${[1, 2, 3, 4, 5, 6].map((k) => `<th>Key ${k}</th>`).join('')}<th>Reply</th><th></th></tr>
+        <tr class="all"><td colspan="3"><b>Touches communes</b><div class="note">Posées sur tous les profils, même ajoutés plus tard. Enregistrées avec le modèle.</div></td>${com.map((k, i) => keyCell(k, i, 'data-all="1"', true)).join('')}<td></td></tr>
+        ${t.profiles.map((p, r) => `<tr><td><input type="text" data-pr="${r}" data-f="name" maxlength="24" value="${esc(p.name)}" style="width:96px"></td><td><input type="text" data-pr="${r}" data-f="bpName" maxlength="24" value="${esc(p.bpName)}" placeholder="${esc(p.name)}" style="width:80px"></td><td><input type="number" data-pr="${r}" data-f="count" min="0" max="999" value="${p.count}" style="width:52px"></td>
+          ${p.keys.map((k, i) => proCell(p, k, i, r)).join('')}<td style="white-space:nowrap"><button class="ib" data-prup="${r}" title="Monter" ${r ? '' : 'disabled'}>↑</button><button class="ib" data-prdup="${r}" title="Dupliquer">⧉</button><button class="ib" data-prdel="${r}" title="Supprimer">✕</button></td></tr>`).join('')}
+        </table></div><button class="btn" id="evPrAdd">+ Profil</button></div>
+      ${info.length ? `<p class="note">ℹ ${info.map(esc).join('<br>ℹ ')}</p>` : ''}
+      ${warns.length ? `<div class="evwarn">${warns.map((w) => '⚠ ' + esc(w)).join('<br>')}</div>` : '<p class="note">TAL = Talk - Always Listen (Auto par défaut) · T&L = Talk & Listen · Mom. = momentané. Le plan d\'appairage est rempli avec un beltpack par poste (Nom BP + numéro).</p>'}`;
+    bind();
+  };
+  const set = (k, p, v) => { if (p === 'f') { k.f = v; if (E.NO_DEST[v]) k.d = ''; k.m = null; } else if (p === 'd') k.d = v; else if (p === 'm') k.m = +v === E.defMode(k.f) ? null : +v; };
+  const load = (v) => {
+    if (v.startsWith('b:')) t = E.BUILTINS[+v.slice(2)]();
+    else if (v.startsWith('u:')) t = E.sanitize(userTemplates()[+v.slice(2)]);
+    else if (v === 'new') t = E.empty();
+    src = v; if (!t.common) t.common = E.blankCommon();
+  };
+  const bind = () => {
+    const D = $('#dlg');
+    $('#evTpl', D).onchange = (e) => { load(e.target.value); draw(); };
+    $$('[data-t]', D).forEach((el) => el.onchange = () => { t[el.dataset.t] = el.value; });
+    $$('[data-pl]', D).forEach((el) => el.onchange = () => { const p = t.partylines[+el.dataset.pl]; E.renameDest(t, p.name, el.value.trim()); p.name = el.value.trim(); draw(); });
+    $$('[data-pldel]', D).forEach((b) => b.onclick = () => { t.partylines.splice(+b.dataset.pldel, 1); draw(); });
+    $('#evPlAdd', D).onclick = () => { t.partylines.push({ name: 'PL ' + (t.partylines.length + 1) }); draw(); setTimeout(() => { const l = $$('[data-pl]', D); l[l.length - 1].select(); }, 20); };
+    $$('[data-nsa]', D).forEach((el) => el.onchange = () => {
+      const x = t.nsa[+el.dataset.nsa]; const f = el.dataset.f;
+      if (f === 'name' || f === 'out') E.renameDest(t, x[f], el.value.trim());
+      x[f] = f === 'pair' ? Math.max(1, Math.min(6, +el.value || 1)) : el.value.trim(); draw();
+    });
+    $$('[data-nsadel]', D).forEach((b) => b.onclick = () => { t.nsa.splice(+b.dataset.nsadel, 1); draw(); });
+    $('#evNsaAdd', D).onclick = () => { const last = t.nsa[t.nsa.length - 1]; const nsa = last ? last.nsa : 'NSA 1'; const used = t.nsa.filter((x) => x.nsa === nsa).map((x) => x.pair); let pair = 1; while (used.includes(pair)) pair++; if (pair > 6) { t.nsa.push({ nsa: nsa + ' B', pair: 1, type: 'Output only', name: 'OUT ' + (t.nsa.length + 1), out: '' }); } else t.nsa.push({ nsa, pair, type: 'Output only', name: 'OUT ' + (t.nsa.length + 1), out: '' }); draw(); };
+    $$('[data-pr]', D).forEach((el) => el.onchange = () => {
+      const p = t.profiles[+el.dataset.pr]; const f = el.dataset.f;
+      p[f] = f === 'count' ? Math.max(0, Math.min(999, parseInt(el.value, 10) || 0)) : el.value.trim(); draw();
+    });
+    $$('[data-row]', D).forEach((el) => el.onchange = () => { set(t.profiles[+el.dataset.row].keys[+el.dataset.k], el.dataset.p, el.value); draw(); });
+    $$('[data-all]', D).forEach((el) => el.onchange = () => { set(t.common[+el.dataset.k], el.dataset.p, el.value); draw(); });
+    $$('[data-sc]', D).forEach((b) => b.onclick = () => {
+      const fp = (t.partylines.find((x) => x.name.trim()) || {}).name; const fi = E.destinations(t).find((d) => d.kind === 'Input');
+      const a = b.dataset.sc;
+      if (a === 'k1') t.common[0] = E.K('tal', fp);
+      else if (a === 'svc') { t.common[1] = E.K('tal', SVC); if (E.infos(t).length && confirm('Certains profils n\'ont pas de partyline à leur nom. Les créer ?')) E.addServicePartylines(t); }
+      else if (a === 'mkpl') { const k = E.addServicePartylines(t); toast(k ? k + ' partyline(s) ajoutée(s)' : 'Rien à ajouter (ou 12 partylines atteintes)'); }
+      else if (a === 'k6') t.common[5] = E.K('listen', fi.name);
+      else if (a === 'reply') t.common[6] = E.K('reply');
+      else if (a === 'clear') { if (!confirm('Retirer les touches communes ? Chaque profil reprend ses propres touches.')) return; t.common = E.blankCommon(); }
+      draw();
+    });
+    $$('[data-prdel]', D).forEach((b) => b.onclick = () => { t.profiles.splice(+b.dataset.prdel, 1); draw(); });
+    $$('[data-prdup]', D).forEach((b) => b.onclick = () => { const r = +b.dataset.prdup; const c = E.clone(t.profiles[r]); c.name = (c.name + ' 2').slice(0, 24); t.profiles.splice(r + 1, 0, c); draw(); });
+    $$('[data-prup]', D).forEach((b) => b.onclick = () => { const r = +b.dataset.prup; if (r) { const [x] = t.profiles.splice(r, 1); t.profiles.splice(r - 1, 0, x); draw(); } });
+    $('#evPrAdd', D).onclick = () => { t.profiles.push({ name: 'POSTE ' + (t.profiles.length + 1), bpName: '', count: 1, keys: E.blankKeys() }); draw(); };
+    $('#evSave', D).onclick = () => {
+      const name = prompt('Nom du modèle :', t.title); if (!name || !name.trim()) return;
+      t.title = name.trim().slice(0, 60); const u = userTemplates(); const i = u.findIndex((x) => x.title.toUpperCase() === t.title.toUpperCase());
+      if (i >= 0 && !confirm(`Remplacer le modèle « ${u[i].title} » ?`)) return;
+      const copy = E.clone(t); delete copy.skipped;
+      if (i >= 0) u[i] = copy; else u.push(copy);
+      if (saveUserTemplates(u)) { src = 'u:' + (i >= 0 ? i : u.length - 1); toast('Modèle enregistré dans ce navigateur. Exporte-le en .json pour le garder ou le partager.', 4000); draw(); }
+    };
+    if ($('#evDel', D)) $('#evDel', D).onclick = () => { const u = userTemplates(); const i = +src.slice(2); if (!confirm(`Supprimer le modèle « ${u[i].title} » ?`)) return; u.splice(i, 1); saveUserTemplates(u); load('b:0'); draw(); };
+    if ($('#evFromCfg', D)) $('#evFromCfg', D).onclick = () => {
+      t = E.fromConfig(C, cfg, loadPlan()); src = 'cfg';
+      if (t.skipped.length) alert('Non repris dans le modèle :\n• ' + t.skipped.join('\n• '));
+      draw();
+    };
+    $('#evExp', D).onclick = () => { const copy = E.clone(t); delete copy.skipped; copy.format = 'bolero-offline-modele/1'; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(copy, null, 1)], { type: 'application/json' })); a.download = (t.title || 'modele').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') + '.bolmodele.json'; a.click(); };
+    $('#evImp', D).onclick = () => {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+      inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { t = E.sanitize(JSON.parse(await f.text())); src = 'file'; draw(); } catch (e) { alert('Modèle illisible : ' + e.message); } };
+      inp.click();
+    };
+  };
+  dlgSimple('Créateur de config', '', async () => {
+    const warns = E.check(t);
+    if (warns.length && !confirm(`${warns.length} point(s) à vérifier :\n• ${warns.slice(0, 8).join('\n• ')}\n\nCréer quand même ?`)) return false;
+    const req = E.toRequest(t);
     const into = !!(cfg && $('#evInto') && $('#evInto').checked);
     if (into && (!cfg.partylines || !cfg.profiles)) { alert('Partylines ou profils non lisibles dans la config ouverte.'); return false; }
     if (!into && !confirmLose()) return false;
@@ -2619,19 +2904,8 @@ function eventDlg() {
     if (!into) { fileName = ''; for (const k in sel) delete sel[k]; }
     tab = 'profiles'; setDirty(); render();
     toast(`${rep.created.length} élément(s) créé(s)${rep.errors.length ? ' · ' + rep.errors.length + ' erreur(s) : ' + rep.errors.join(' ; ') : ''}. Plan d'appairage rempli (${rep.plan.length} beltpacks).`, 6000);
-  }, 'Créer');
-  $('#dlg').style.width = 'min(1060px,96vw)';
-  const draw = () => {
-    const req = E.build(o); const n = E.count(o);
-    const short = (k) => (k === 'None' ? '' : esc(k.replace(/^TAL /, '').replace(/^Talk (.*) \(momentary\)$/, '🎧 $1')));
-    const per = new Map(); req.beltpacks.forEach((b) => per.set(b.profile, (per.get(b.profile) || 0) + 1));
-    $('#evPrev').innerHTML = `<div class="infbox" style="margin-top:0"><b>${n} beltpack(s)</b> · ${req.partylines.length} partylines (${req.partylines.map((p) => esc(p.name)).join(', ')})${req.nsa.length ? ` · NSA IEM : ${req.nsa.map((x) => esc(x.nameA)).join(', ')}` : ''}</div>
-      <table class="inf"><tr><th>Profil</th><th>BP</th>${[1, 2, 3, 4, 5, 6].map((k) => `<th>Key ${k}</th>`).join('')}</tr>
-      ${req.profiles.map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${per.get(p.name) || 0}</td>${p.keys.map((k) => `<td>${short(k)}</td>`).join('')}</tr>`).join('')}</table>
-      <p class="note">Touches partyline en <b>Talk - Always Listen</b> (Auto) ; 🎧 = Talk momentané vers l'IEM. Tout reste modifiable ensuite (Profiles, Matrice, Plan d'appairage).</p>
-      ${req.warnings.map((w) => `<p class="note" style="color:#f0b429">⚠ ${esc(w)}</p>`).join('')}`;
-  };
-  $$('#dlg [data-ev]').forEach((el) => { el.oninput = el.onchange = () => { const k = el.dataset.ev; o[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (parseInt(el.value, 10) || 0) : el.value; draw(); }; });
+  }, 'Créer la config');
+  $('#dlg').style.width = 'min(1320px,97vw)';
   draw();
 }
 
@@ -2841,7 +3115,7 @@ PAGES.welcome = () => {
     <div class="choices">
       <div class="choice" id="wNew"><h3>Nouveau Network Space</h3><p>Part d'une config vierge. Tu crées Partylines, Profiles, IO Devices (NSA)… Les beltpacks s'appairent après l'import.</p></div>
       <div class="choice" id="wOpen"><h3>Upload Net Config (.bol)</h3><p>Modifie une config sauvegardée (Save Net Config). Les beltpacks déjà enregistrés sur ce réseau restent appairés.</p></div>
-      <div class="choice wide" id="wEvent"><h3>Assistant événement (captation, conférence, spectacle…)</h3><p>Indique le nombre de postes par service (réal, top, vision, cadreurs, son, light, vidéo, plateau) et les IEM présentateur : partylines, profils et touches, NSA et plan d'appairage sont créés d'un coup.</p></div>
+      <div class="choice wide" id="wEvent"><h3>Créateur de config (modèles)</h3><p>Pars d'un modèle (captation, congrès ITC, ou un de tes .bol) et modifie tout : partylines, canaux NSA, profils, touches et modes, nombre de beltpacks. Enregistre tes propres modèles et partage-les en .json.</p></div>
       <div class="choice wide" id="wSheet"><h3>Depuis une demande intercom (tableur)</h3><p>Importe un fichier Excel, LibreOffice, Google Sheets, CSV ou même PDF. Tableau utilisateurs × partylines, simple matrice « qui parle à qui » suffit : les partylines, les profils et leurs touches, les NSA et le plan d'appairage sont déduits automatiquement. <a href="#" id="wMx">Modèle matrice</a> · <a href="#" id="wTpl">Modèle détaillé</a></p></div>
     </div>
     <div class="notice inf">Mode <b>Standalone</b> (AES67 ou Link) uniquement : en Integrated/Artist, les touches se configurent dans Director.</div>
