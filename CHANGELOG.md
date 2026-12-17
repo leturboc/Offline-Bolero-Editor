@@ -1,10 +1,25 @@
 # Notes de version
 
-## En cours
+## 0.1.8
 
+Suivi du matériel et préparation du jour J. Le numéro de version est affiché en haut de l'outil.
+
+**Parc : suivi des beltpacks et NSA (nouvelle page, bouton Parc en haut, marche sans config ouverte)**
+- Ajoute des .bol sauvegardés sur l'antenne (plusieurs à la fois) : chaque beltpack est reconnu par son ID matériel du .bol, le même d'un réseau à l'autre. Il garde son dernier nom, son ID, sa config et son historique.
+- À compléter : **serial de l'étiquette** (il n'est pas dans le .bol), n° d'inventaire, état (OK, À vérifier, En réparation, HS, Prêté, Perdu) et note.
+- **Importer un inventaire** existant (xlsx, ods, csv) : colonnes ID (.bol), Serial, N° inventaire, État, Note reconnues automatiquement. Les lignes sans ID reçoivent un champ à remplir, et se fusionnent avec le beltpack déjà connu.
+- **Fiche prestation** : choisis un .bol dans la liste pour voir le matériel de cette prestation, avec les noms de ce jour-là et des cases **Départ / Retour** (gardées, et imprimables).
+- Recherche, filtres, impression, export CSV, sauvegarde / restauration .json (avec fusion). Rien n'est écrit dans le .bol.
+
+**Jour J (page Plan d'appairage)**
+- **Étiquettes** : planche A4 à imprimer, une étiquette par beltpack (Name en gros, ID, Profile, réseau, serial). Formats 24, 10 ou 40 par page, depuis les beltpacks enregistrés ou le plan. « Sauter » pour reprendre une planche entamée.
+- **Contrôler** : après le Save Net Config sur place, compare le plan aux beltpacks enregistrés : conformes, à corriger (nom, ID ou profil différent), pas enregistrés, hors plan, ID en double.
+
+**Affichage**
 - **Fenêtres en mode sombre**, comme le reste de l'outil (fenêtres, menus déroulants, messages).
 - **Fenêtres d'édition revues** (profils surtout) : unités (dB, ms) et cases Mute / Off alignées sur la même ligne que le champ, onglets sur une seule ligne, taille de fenêtre fixe (plus de saut en changeant d'onglet), onglets en lecture seule grisés de façon cohérente (Audio modifiable sur un profil).
-- **Nouvelle page Parc** (bouton en haut, marche sans config ouverte) : suivi des beltpacks et NSA par numéro de série. On y ajoute des .bol sauvegardés sur l'antenne (plusieurs à la fois) ; chaque serial garde son dernier nom, son ID, sa config et son historique. Chaque beltpack est reconnu par son ID matériel du .bol (le même d'un réseau à l'autre). Serial de l'étiquette (pas dans le .bol), n° d'inventaire, état et note à compléter. Recherche, filtres, impression, export CSV, sauvegarde / restauration .json (avec fusion). Rien n'est écrit dans le .bol.
+
+**Réglages (suite des tests sur antenne)**
 - **Quick Menu** : la liste est lue et affichée (profils et beltpacks).
 - **Correction** : l'onglet Audio des profils plaçait mal les réglages VOX quand le Quick Menu n'a pas 5 entrées. Les positions suivent maintenant la longueur du Quick Menu. Sur un firmware dont la mise en page n'est pas reconnue, l'onglet Audio reste conservé tel quel, sans rien modifier.
 - **Audio Usage** : quand plusieurs touches visent la même destination, le compteur est mis à jour comme sur l'antenne (2 touches TaL vers la même partyline = 2).

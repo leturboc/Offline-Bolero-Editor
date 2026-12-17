@@ -179,6 +179,13 @@ body.notuto #tuto{display:none}
 .welcome .choice h3{margin:0 0 8px;font-size:15px;font-weight:600}
 .welcome .choice p{margin:0;color:var(--mute);line-height:1.55}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+.lblpage{width:210mm;height:297mm;box-sizing:border-box;margin:0 auto 18px;background:#fff;color:#111;display:grid;grid-template-columns:repeat(var(--c),1fr);grid-template-rows:repeat(var(--r),var(--h));align-content:start;box-shadow:0 6px 24px rgba(0,0,0,.4);page:lbl;break-after:page;font-family:inherit}
+.lbl{border:1px dashed #c9cdd2;padding:2.2mm 3.5mm;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;min-width:0}.lbl.empty{border-color:#eee;background:repeating-linear-gradient(45deg,#fafafa 0 6px,#f2f2f2 6px 12px)}
+.lbl .ln{font-weight:800;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
+.lbl .lm{display:flex;gap:2.5mm;align-items:center;font-size:calc(var(--h) * .12);white-space:nowrap;overflow:hidden}.lbl .lid{font-weight:800;border:.35mm solid #111;border-radius:1mm;padding:0 1.3mm}
+.lbl .ls{display:flex;justify-content:space-between;gap:2mm;font-size:calc(var(--h) * .085);color:#555;white-space:nowrap;overflow:hidden}
+@page lbl{size:A4 portrait;margin:0}
+@media print{.lblpage{margin:0;box-shadow:none}.lbl{border-color:transparent}.lbl.empty{background:none}}
 .pronly{display:none}.pcbar input,.pcbar select{background:#2a2e33;border:1px solid var(--line2);color:var(--text);border-radius:6px;height:30px;padding:0 8px;outline:none}.pcwrap{overflow-x:auto}.pcwrap td.nw{white-space:nowrap}.pcwrap td .note{display:block;font-size:11.5px}.pcstats{display:flex;gap:18px;flex-wrap:wrap;margin:2px 0 6px;font-size:13px}.pcstats b{font-size:16px}
 tr.pcin td{background:rgba(80,160,255,.08)}.pk{padding:1px 6px;border-radius:8px;font-size:12px}.pk1{background:#6a5a1a}.pk2{background:#7a4a10}.pk3{background:#7a2020}.pk4{background:#1d4a7a}.pk5{background:#555}
 @media print{#toast{display:none!important}.pcwrap tr:hover td{background:none!important}.pcwrap [data-pch]{color:#000!important;background:none;border:none}.pronly{display:inline}td input[data-pc],td select[data-pc]{display:none}.pk{background:none!important;color:#000;border:1px solid #999}tr.pcin td{background:none}}
@@ -248,7 +255,7 @@ table.rt.keys td{font-size:12px}
 </head>
 <body>
 <div id="strip">
-  <span class="brand">Bolero Offline Editor</span><span class="tag">non officiel · hors ligne</span><span class="sep"></span><span id="sFile"></span><span id="sDirty"></span>
+  <span class="brand">Bolero Offline Editor</span><span class="tag">non officiel · hors ligne · v0.1.8</span><span class="sep"></span><span id="sFile"></span><span id="sDirty"></span>
   <span class="sp"></span>
   <button id="btnNew" class="ghost" title="Nouveau Network Space"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 9h-2v3H8v2h3v3h2v-3h3v-2h-3v-3zm0-7.5L18.5 9H13V3.5z"/></svg>Nouveau</button>
   <button id="btnOpen" class="ghost" title="Ouvrir un .bol"><svg viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 12H4V8h16v10z"/></svg>Ouvrir</button>
@@ -4110,7 +4117,7 @@ PAGES.plan = () => {
   $('#page').innerHTML = `
     <div class="panel"><div class="ptop"><span class="title"><b>Plan d'appairage</b> — ${esc(netName)}</span><span class="sp"></span><button class="qm" data-help>?</button></div>
       <p class="sub2 noprint">Qui reçoit quel beltpack : Name, ID et Profile à appliquer après l'enregistrement. Imprime-le pour le jour J. (Page propre à l'outil, pas dans la page web Riedel.)</p>
-      <div class="noprint toolbar" id="plBar"><button class="btn primary" id="plAdd">+ Ajouter une ligne</button><button class="btn" id="plFill">Ajouter N lignes…</button><button class="btn" id="plApply" title="Sur place, après l'enregistrement des beltpacks et un Save Net Config">Appliquer aux beltpacks enregistrés…</button><span class="sp" style="flex:1"></span><button class="btn" id="plPrint">Imprimer</button><button class="btn" id="plCsv">Exporter CSV</button><button class="btn ghost" id="plClear">Vider</button></div>
+      <div class="noprint toolbar" id="plBar"><button class="btn primary" id="plAdd">+ Ajouter une ligne</button><button class="btn" id="plFill">Ajouter N lignes…</button><button class="btn" id="plApply" title="Sur place, après l'enregistrement des beltpacks et un Save Net Config">Appliquer aux beltpacks enregistrés…</button><button class="btn" id="plCheck" title="Après Save Net Config sur place : écarts entre le plan et les beltpacks enregistrés">Contrôler…</button><button class="btn" id="plLbl">Étiquettes…</button><span class="sp" style="flex:1"></span><button class="btn" id="plPrint">Imprimer</button><button class="btn" id="plCsv">Exporter CSV</button><button class="btn ghost" id="plClear">Vider</button></div>
       <table class="rt"><thead><tr><th>#</th><th class="l">Name (personne / poste)</th><th>ID</th><th>Profile</th><th>Serial</th><th class="l">Note</th><th class="noprint"></th><th>✓</th></tr></thead><tbody>
       ${plan.map((r, i) => `<tr><td>${i + 1}</td><td class="l"><input type="text" data-pr="${i}" data-f="name" value="${esc(r.name)}" maxlength="24" style="width:220px"></td>
         <td><input type="number" data-pr="${i}" data-f="uid" value="${r.uid ?? ''}" min="0" max="999" style="width:64px"></td>
@@ -4124,6 +4131,8 @@ PAGES.plan = () => {
   $('#plFill').onclick = () => { const k = parseInt(prompt('Combien de beltpacks ?', '10')); if (!k) return; const p = loadPlan(); let n = 1; const used = new Set(p.map((x) => +x.uid)); for (let i = 0; i < k; i++) { while (used.has(n)) n++; used.add(n); p.push({ name: 'BP ' + n, uid: n, profile: '', serial: '', note: '' }); } savePlan(p); render(); };
   $('#plPrint').onclick = () => window.print();
   $('#plApply').onclick = planApplyDlg;
+  $('#plCheck').onclick = planCheckDlg;
+  $('#plLbl').onclick = () => go('labels');
   $('#plCsv').onclick = () => {
     const rows = [['#', 'Name', 'ID', 'Profile', 'Serial', 'Note']].concat(loadPlan().map((r, i) => [i + 1, r.name, r.uid, r.profile, r.serial, r.note]));
     const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
@@ -4232,33 +4241,40 @@ function parcAdd(p, c, file, date) {
   }
   return { added, updated };
 }
-let parcFilter = { q: '', etat: '', type: '' };
+let parcFilter = { q: '', etat: '', type: '', presta: '' };
 PAGES.parc = () => {
-  const p = loadParc(); const items = Object.values(p.items);
+  const p = loadParc(); const items = Object.values(p.items); const keyOf = new Map(Object.entries(p.items).map(([k, v]) => [v, k]));
   const inCfg = new Set(cfg ? parcDetect(cfg).map((d) => d.type + ':' + d.serial) : []);
   const newInCfg = cfg ? parcDetect(cfg).filter((d) => !p.items[d.type + ':' + d.serial]).length : 0;
   const K = (s) => String(s ?? '').toLowerCase();
   const f = parcFilter;
-  const list = items.filter((it) => (!f.etat || it.etat === f.etat) && (!f.type || it.type === f.type)
+  // prestations = fichiers .bol ajoutés (clé fichier|date)
+  const prestas = new Map(); items.forEach((it) => it.seen.forEach((x) => { const k = x.file + '|' + x.date; if (!prestas.has(k)) prestas.set(k, x); }));
+  if (f.presta && !prestas.has(f.presta)) f.presta = '';
+  const PR = f.presta ? prestas.get(f.presta) : null;
+  const sv = (it) => (PR ? it.seen.find((x) => x.file + '|' + x.date === f.presta) : null);
+  const list = items.filter((it) => (!PR || sv(it)) && (!f.etat || it.etat === f.etat) && (!f.type || it.type === f.type)
     && (!f.q || [it.serial, it.lab, it.inv, it.name, it.uid, it.net, it.file, it.note, it.profile].some((v) => K(v).includes(K(f.q)))))
-    .sort((a, b) => a.type.localeCompare(b.type) || (!a.inv - !b.inv) || String(a.inv).localeCompare(String(b.inv), 'fr', { numeric: true }) || a.serial.localeCompare(b.serial));
+    .sort((a, b) => a.type.localeCompare(b.type) || (PR ? (+sv(a).uid || 0) - (+sv(b).uid || 0) : 0) || (!a.inv - !b.inv) || String(a.inv).localeCompare(String(b.inv), 'fr', { numeric: true }) || a.serial.localeCompare(b.serial));
   const count = (fn) => items.filter(fn).length;
   const badge = (e) => `<span class="pk pk${PARC_ETATS.indexOf(e)}">${esc(e)}</span>`;
   $('#page').innerHTML = `
-    <div class="panel"><div class="ptop"><span class="title"><b>Parc</b> — suivi du matériel par numéro de série</span><span class="sp"></span></div>
+    <div class="panel"><div class="ptop"><span class="title">${PR ? `<b>Fiche prestation</b> — ${esc(PR.net || '')} · ${esc(PR.date.slice(0, 10))} <span class="note">(${esc(PR.file)})</span>` : '<b>Parc</b> — suivi du matériel par numéro de série'}</span><span class="sp"></span></div>
       <p class="sub2 noprint">Les serials des beltpacks enregistrés (et des boîtiers NSA assignés) sont lus dans les .bol sauvegardés sur l'antenne (Settings › Save Net Config). Ajoute tes fichiers au fil des prestations : tu sais quel beltpack est passé où, sous quel nom. (Page propre à l'outil, rien n'est écrit dans le .bol.)</p>
-      <div class="noprint toolbar"><button class="btn primary" id="pcScan">Ajouter des fichiers .bol…</button>${cfg ? `<button class="btn" id="pcCfg">Ajouter la config ouverte${newInCfg ? ` (${newInCfg} nouveau${newInCfg > 1 ? 'x' : ''})` : ''}</button>` : ''}<button class="btn" id="pcAddM" title="Beltpack pas encore vu dans un .bol">+ Saisir un ID</button>
+      <div class="noprint toolbar"><button class="btn primary" id="pcScan">Ajouter des fichiers .bol…</button>${cfg ? `<button class="btn" id="pcCfg">Ajouter la config ouverte${newInCfg ? ` (${newInCfg} nouveau${newInCfg > 1 ? 'x' : ''})` : ''}</button>` : ''}<button class="btn" id="pcAddM" title="Beltpack pas encore vu dans un .bol">+ Saisir un ID</button><button class="btn" id="pcImp" title="Tableur avec tes serials / n° d'inventaire (xlsx, ods, csv)">Importer un inventaire…</button>
         <span class="sp" style="flex:1"></span><button class="btn" id="pcPrint">Imprimer</button><button class="btn" id="pcCsv">Exporter CSV</button><button class="btn" id="pcSave" title="Fichier .json à garder ou à copier sur un autre PC">Sauvegarder le parc</button><button class="btn" id="pcLoad">Restaurer…</button><button class="btn ghost" id="pcClear">Vider</button></div>
       <div class="pcstats">${[['Beltpacks', count((i) => i.type === 'BP')], ['NSA', count((i) => i.type === 'NSA')]].concat(PARC_ETATS.slice(1).map((e) => [e, count((i) => i.etat === e)]).filter((x) => x[1])).map(([l, n]) => `<span><b>${n}</b> ${esc(l)}</span>`).join('')}${cfg ? `<span><b>${inCfg.size}</b> dans la config ouverte</span>` : ''}</div>
       <div class="noprint toolbar pcbar" style="margin-top:6px"><input type="search" id="pcQ" placeholder="Chercher (ID, serial étiquette, nom, n° inventaire, config…)" value="${esc(f.q)}" style="width:320px">
         <select id="pcT"><option value="">Tous types</option><option ${f.type === 'BP' ? 'selected' : ''} value="BP">Beltpacks</option><option ${f.type === 'NSA' ? 'selected' : ''} value="NSA">NSA</option></select>
+        <select id="pcP" title="Fiche d'une prestation : le matériel d'un .bol, avec cases Départ / Retour"><option value="">Toutes les prestations</option>${[...prestas].sort((a, b) => (a[1].date < b[1].date ? 1 : -1)).map(([k, x]) => `<option value="${esc(k)}" ${f.presta === k ? 'selected' : ''}>${esc(x.date.slice(0, 10))} — ${esc(x.net || '?')} (${esc(x.file)})</option>`).join('')}</select>
         <select id="pcE"><option value="">Tous états</option>${PARC_ETATS.map((e) => `<option ${f.etat === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select><span class="note">${list.length} / ${items.length}</span></div>
-      <div class="pcwrap"><table class="rt"><thead><tr><th>Type</th><th title="Identifiant matériel lu dans le .bol (Beltpacks › Info). Le même d'un réseau à l'autre.">ID (.bol)</th><th>Serial étiquette</th><th>N° inventaire</th><th class="l">Dernier nom</th><th>ID</th><th class="l">Dernière config</th><th>Vu le</th><th>Configs</th><th>État</th><th class="l">Note</th><th class="noprint"></th></tr></thead><tbody>
-      ${list.map((it) => { const k = it.type + ':' + it.serial; return `<tr class="${inCfg.has(k) ? 'pcin' : ''}"><td>${it.type}</td><td class="mono nw">${esc(it.serial)}${inCfg.has(k) ? ' <span title="Dans la config ouverte">●</span>' : ''}</td>
+      <div class="pcwrap"><table class="rt"><thead><tr><th>Type</th><th title="Identifiant matériel lu dans le .bol (Beltpacks › Info). Le même d'un réseau à l'autre.">ID (.bol)</th><th>Serial étiquette</th><th>N° inventaire</th><th class="l">${PR ? 'Nom' : 'Dernier nom'}</th><th>ID</th>${PR ? '<th>Départ</th><th>Retour</th>' : '<th class="l">Dernière config</th><th>Vu le</th>'}<th>Configs</th><th>État</th><th class="l">Note</th><th class="noprint"></th></tr></thead><tbody>
+      ${list.map((it) => { const k = keyOf.get(it), x = sv(it) || it, ck = (it.chk || {})[f.presta] || {}; return `<tr class="${inCfg.has(k) ? 'pcin' : ''}"><td>${it.type}</td><td class="mono nw">${it.serial ? esc(it.serial) : `<input type="text" data-pcid="${esc(k)}" maxlength="${it.type === 'NSA' ? 12 : 6}" placeholder="à remplir" title="ID (.bol) affiché dans Beltpacks › Info" style="width:84px" class="mono">`}${inCfg.has(k) ? ' <span title="Dans la config ouverte">●</span>' : ''}</td>
         <td><input type="text" data-pc="${esc(k)}" data-f="lab" value="${esc(it.lab || '')}" maxlength="20" placeholder="${it.type === 'BP' ? '3300…' : ''}" style="width:130px" class="mono"><span class="pronly mono">${esc(it.lab || '')}</span></td>
         <td><input type="text" data-pc="${esc(k)}" data-f="inv" value="${esc(it.inv)}" maxlength="20" style="width:90px"><span class="pronly">${esc(it.inv)}</span></td>
-        <td class="l">${esc(it.name || '')}${it.profile ? ` <span class="note">(${esc(it.profile)})</span>` : ''}</td><td>${esc(String(it.uid ?? ''))}</td>
-        <td class="l">${esc(it.net || '')}${it.file ? `<div class="note">${esc(it.file)}</div>` : ''}</td><td class="nw" title="1re fois : ${esc((it.first || '').slice(0, 10))}">${esc((it.last || '—').slice(0, 10))}</td>
+        <td class="l">${esc(x.name || '')}${x.profile ? ` <span class="note">(${esc(x.profile)})</span>` : ''}</td><td>${esc(String(x.uid ?? ''))}</td>
+        ${PR ? ['dep', 'ret'].map((w) => `<td><input type="checkbox" data-pck="${esc(k)}" data-w="${w}" ${ck[w] ? 'checked' : ''}><span class="pronly">${ck[w] ? '☑' : '☐'}</span></td>`).join('')
+    : `<td class="l">${esc(it.net || '')}${it.file ? `<div class="note">${esc(it.file)}</div>` : ''}</td><td class="nw" title="1re fois : ${esc((it.first || '').slice(0, 10))}">${esc((it.last || '—').slice(0, 10))}</td>`}
         <td><button class="ib" data-pch="${esc(k)}" title="Historique">${it.seen.length}</button></td>
         <td><select data-pc="${esc(k)}" data-f="etat">${PARC_ETATS.map((e) => `<option ${it.etat === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select><span class="pronly">${badge(it.etat)}</span></td>
         <td class="l"><input type="text" data-pc="${esc(k)}" data-f="note" value="${esc(it.note)}" style="width:100%;min-width:90px"><span class="pronly">${esc(it.note)}</span></td>
@@ -4318,6 +4334,16 @@ PAGES.parc = () => {
   $('#pcQ').oninput = (e) => { parcFilter.q = e.target.value; const pos = e.target.selectionStart; re(); const q = $('#pcQ'); q.focus(); q.setSelectionRange(pos, pos); };
   $('#pcT').onchange = (e) => { parcFilter.type = e.target.value; re(); };
   $('#pcE').onchange = (e) => { parcFilter.etat = e.target.value; re(); };
+  $('#pcP').onchange = (e) => { parcFilter.presta = e.target.value; re(); };
+  $('#pcImp').onclick = parcImportDlg;
+  $$('[data-pck]').forEach((el) => el.onchange = () => { const p2 = loadParc(); const it = p2.items[el.dataset.pck]; if (!it) return; it.chk = it.chk || {}; const c = it.chk[parcFilter.presta] = it.chk[parcFilter.presta] || {}; c[el.dataset.w] = el.checked; saveParc(p2); });
+  $$('[data-pcid]').forEach((el) => el.onchange = () => {
+    const p2 = loadParc(); const it = p2.items[el.dataset.pcid]; if (!it) return;
+    const v = el.value.trim().toUpperCase().replace(/[^0-9A-F]/g, ''), n = it.type === 'NSA' ? 12 : 6;
+    if (v.length !== n) { alert(`L'ID (.bol) ${it.type === 'NSA' ? 'd\'un NSA fait 12' : 'd\'un beltpack fait 6'} caractères (0-9, A-F).`); return; }
+    if (p2.items[it.type + ':' + v] && !confirm('Cet ID est déjà dans le parc : fusionner les deux lignes ?')) return;
+    parcSetId(p2, el.dataset.pcid, v); if (saveParc(p2)) re();
+  });
   $$('[data-pc]').forEach((el) => el.onchange = () => { const p2 = loadParc(); const it = p2.items[el.dataset.pc]; if (!it) return; it[el.dataset.f] = el.value.trim(); saveParc(p2); if (el.dataset.f === 'etat') re(); });
   $$('[data-pcdel]').forEach((b) => b.onclick = () => { if (!confirm('Retirer ' + b.dataset.pcdel + ' du parc ?')) return; const p2 = loadParc(); delete p2.items[b.dataset.pcdel]; saveParc(p2); re(); });
   $$('[data-pch]').forEach((b) => b.onclick = () => {
@@ -4325,6 +4351,166 @@ PAGES.parc = () => {
     dlgSimple('Historique ' + it.type + ' ' + it.serial, it.seen.length ? `<table class="inf"><tr><th>Date</th><th>Config</th><th>Fichier</th><th>Nom</th><th>ID</th><th>Profil</th></tr>${it.seen.slice().reverse().map((s) => `<tr><td>${esc(s.date)}</td><td>${esc(s.net || '')}</td><td class="note">${esc(s.file || '')}</td><td>${esc(s.name || '')}</td><td>${esc(String(s.uid ?? ''))}</td><td>${esc(s.profile || '')}</td></tr>`).join('')}</table>` : '<p class="note">Saisi à la main, pas encore vu dans un .bol.</p>', () => {}, 'Close');
   });
 };
+
+// ------------------------------------------------------------------ Contrôle après enregistrement : le plan comparé aux beltpacks enregistrés
+function planCheckDlg() {
+  const plan = loadPlan(); const bps = L('beltpacks').filter((b) => b.ok);
+  if (!plan.length) { alert('Le plan d\'appairage est vide : rien à comparer.'); return; }
+  if (!bps.length) { alert('Aucun beltpack enregistré dans ce fichier.\nSur place : enregistre les beltpacks, fais Settings › Save Net Config, puis ouvre ce fichier ici.'); return; }
+  const K = (x) => String(x ?? '').trim().toUpperCase();
+  const prName = (id) => (L('profiles').find((p) => p.id === id) || {}).name || '';
+  const { m } = planMatch(plan, bps, false);
+  const byRow = new Map([...m].map(([b, i]) => [i, b]));
+  const rows = plan.map((r, i) => {
+    const b = byRow.get(i); if (!b) return { r, i, st: 'miss', diffs: [] };
+    const diffs = [];
+    if (r.name && K(r.name) !== K(b.name)) diffs.push(`Name « ${b.name} » au lieu de « ${r.name} »`);
+    if (r.uid !== '' && r.uid != null && +r.uid !== b.uid) diffs.push(`ID ${b.uid} au lieu de ${r.uid}`);
+    if (r.profile && K(r.profile) !== K(prName(b.profile))) diffs.push(`Profile « ${prName(b.profile)} » au lieu de « ${r.profile} »`);
+    return { r, i, b, st: diffs.length ? 'diff' : 'ok', diffs };
+  });
+  const extra = bps.filter((b) => !m.has(b));
+  const ids = new Map(); bps.forEach((b) => ids.set(b.uid, (ids.get(b.uid) || []).concat(b.name)));
+  const dup = [...ids].filter(([id, n]) => n.length > 1);
+  const nOk = rows.filter((x) => x.st === 'ok').length, nDiff = rows.filter((x) => x.st === 'diff').length, nMiss = rows.filter((x) => x.st === 'miss').length;
+  const badge = { ok: '<span class="ck y">✓ OK</span>', diff: '<span style="color:var(--warn);font-weight:600">≠ à corriger</span>', miss: '<span style="color:var(--err);font-weight:600">✕ pas enregistré</span>' };
+  dlgSimple('Contrôle : plan d\'appairage / beltpacks enregistrés', `
+    <div class="pcstats"><span><b>${nOk}</b> conformes</span><span><b>${nDiff}</b> à corriger</span><span><b>${nMiss}</b> pas enregistrés</span><span><b>${extra.length}</b> hors plan</span>${dup.length ? `<span style="color:var(--err)"><b>${dup.length}</b> ID en double</span>` : ''}</div>
+    ${dup.length ? `<ul class="checks">${dup.map(([id, n]) => `<li class="e">ID ${id} porté par ${n.map(esc).join(', ')}</li>`).join('')}</ul>` : ''}
+    <table class="inf"><tr><th>#</th><th>Plan : Name</th><th>ID</th><th>Profile</th><th>Beltpack enregistré</th><th>Serial</th><th>État</th></tr>
+    ${rows.map((x) => `<tr><td>${x.i + 1}</td><td><b>${esc(x.r.name || '(sans nom)')}</b></td><td>${esc(String(x.r.uid ?? ''))}</td><td>${esc(x.r.profile || '')}</td>
+      <td>${x.b ? `${esc(x.b.name)} <span class="note">(ID ${x.b.uid}, ${esc(prName(x.b.profile))})</span>` : '—'}</td><td class="k">${x.b ? bpSerial(x.b) : ''}</td>
+      <td>${badge[x.st]}${x.diffs.length ? `<div class="note">${x.diffs.map(esc).join('<br>')}</div>` : ''}</td></tr>`).join('')}
+    ${extra.map((b) => `<tr><td>—</td><td class="note">pas dans le plan</td><td></td><td></td><td>${esc(b.name)} <span class="note">(ID ${b.uid}, ${esc(prName(b.profile))})</span></td><td class="k">${bpSerial(b)}</td><td><span style="color:var(--warn);font-weight:600">hors plan</span></td></tr>`).join('')}
+    </table>
+    <p class="note">Association par n° de série noté dans le plan, puis par nom, puis par ID. Pour corriger d'un coup : <b>Appliquer aux beltpacks enregistrés</b>, puis Enregistrer et <b>Upload Net Config</b>.</p>`, () => {}, 'Close');
+  $('#dlg').style.width = 'min(1100px,96vw)';
+}
+
+// ------------------------------------------------------------------ Étiquettes à imprimer (planche A4)
+const LBL_FORMATS = { 24: { c: 3, r: 8, h: 37, t: '24 par page (70 × 37 mm)' }, 10: { c: 2, r: 5, h: 57, t: '10 par page (105 × 57 mm)' }, 40: { c: 4, r: 10, h: 29.7, t: '40 par page (52,5 × 29,7 mm)' } };
+let lblOpt = { src: '', fmt: 24, serial: true, net: true, skip: 0 };
+PAGES.labels = () => {
+  const prName = (id) => (L('profiles').find((p) => p.id === id) || {}).name || '';
+  const parc = loadParc().items; const bps = L('beltpacks').filter((b) => b.ok); const plan = loadPlan();
+  if (!lblOpt.src) lblOpt.src = bps.length ? 'bp' : 'plan';
+  const net = cfg.network ? cfg.network.name : '';
+  const items = lblOpt.src === 'bp'
+    ? bps.slice().sort((a, b) => a.uid - b.uid).map((b) => { const it = parc['BP:' + bpSerial(b)]; return { name: b.name, uid: b.uid, profile: prName(b.profile), serial: it && it.lab ? it.lab : bpSerial(b) }; })
+    : plan.map((r) => ({ name: r.name, uid: r.uid, profile: r.profile, serial: r.serial || '' }));
+  const F = LBL_FORMATS[lblOpt.fmt]; const per = F.c * F.r;
+  const cells = Array(Math.max(0, Math.min(per - 1, lblOpt.skip | 0))).fill(null).concat(items);
+  const pages = []; for (let i = 0; i < cells.length; i += per) pages.push(cells.slice(i, i + per));
+  const fit = (s) => { const n = String(s || '').length; return n > 18 ? 0.62 : n > 13 ? 0.78 : n > 9 ? 0.9 : 1; };
+  $('#page').innerHTML = `
+    <div class="panel noprint"><div class="ptop"><span class="title"><b>Étiquettes</b> — ${esc(net)}</span><span class="sp"></span></div>
+      <p class="sub2">Une étiquette par beltpack : Name, ID et Profile, à coller sur le boîtier ou la pochette. Imprime à <b>100 %</b> (sans « ajuster à la page ») sur une planche A4.</p>
+      <div class="toolbar pcbar"><select id="lbSrc"><option value="bp" ${lblOpt.src === 'bp' ? 'selected' : ''}>Beltpacks enregistrés (${bps.length})</option><option value="plan" ${lblOpt.src === 'plan' ? 'selected' : ''}>Plan d'appairage (${plan.length})</option></select>
+        <select id="lbFmt">${Object.entries(LBL_FORMATS).map(([k, f]) => `<option value="${k}" ${+k === +lblOpt.fmt ? 'selected' : ''}>${f.t}</option>`).join('')}</select>
+        <label class="lab" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lbSer" ${lblOpt.serial ? 'checked' : ''}> Serial</label>
+        <label class="lab" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lbNet" ${lblOpt.net ? 'checked' : ''}> Nom du réseau</label>
+        <label class="lab" style="display:flex;gap:6px;align-items:center" title="Pour réutiliser une planche entamée">Sauter <input type="number" id="lbSkip" min="0" max="${per - 1}" value="${lblOpt.skip}" style="width:60px"> étiquette(s)</label>
+        <span class="sp" style="flex:1"></span><button class="btn primary" id="lbPrint">Imprimer</button></div>
+      <p class="sub2">${items.length} étiquette(s) · ${pages.length} page(s). ${lblOpt.serial ? 'Serial : celui de l\'étiquette du beltpack s\'il est noté dans le Parc, sinon l\'ID du .bol.' : ''}</p></div>
+    ${items.length ? pages.map((pg) => `<div class="lblpage" style="--c:${F.c};--r:${F.r};--h:${F.h}mm;padding-top:${((297 - F.r * F.h) / 2).toFixed(2)}mm">${pg.map((x) => x ? `<div class="lbl"><div class="ln" style="font-size:calc(var(--h) * ${0.26 * fit(x.name)})">${esc(x.name || '')}</div>
+      <div class="lm"><span class="lid">ID ${esc(String(x.uid ?? ''))}</span>${x.profile ? `<span>${esc(x.profile)}</span>` : ''}</div>
+      <div class="ls">${lblOpt.net && net ? `<span>${esc(net)}</span>` : '<span></span>'}${lblOpt.serial && x.serial ? `<span class="mono">${esc(x.serial)}</span>` : ''}</div></div>` : '<div class="lbl empty"></div>').join('')}</div>`).join('')
+    : '<div class="panel"><p class="empty">Rien à imprimer : enregistre des beltpacks ou remplis le plan d\'appairage.</p></div>'}`;
+  $('#lbSrc').onchange = (e) => { lblOpt.src = e.target.value; render(); };
+  $('#lbFmt').onchange = (e) => { lblOpt.fmt = +e.target.value; lblOpt.skip = 0; render(); };
+  $('#lbSer').onchange = (e) => { lblOpt.serial = e.target.checked; render(); };
+  $('#lbNet').onchange = (e) => { lblOpt.net = e.target.checked; render(); };
+  $('#lbSkip').onchange = (e) => { lblOpt.skip = Math.max(0, Math.min(per - 1, +e.target.value || 0)); render(); };
+  $('#lbPrint').onclick = () => window.print();
+};
+
+// ------------------------------------------------------------------ Parc : import d'un inventaire (xlsx, ods, csv)
+const nrm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function parcEtat(v) {
+  const t = nrm(v); if (!t) return '';
+  if (/hs|hors service|casse|mort/.test(t)) return 'HS';
+  if (/repar|sav/.test(t)) return 'En réparation';
+  if (/pret/.test(t)) return 'Prêté';
+  if (/perdu|vole/.test(t)) return 'Perdu';
+  if (/verif|check|doute/.test(t)) return 'À vérifier';
+  if (/^ok|bon|fonctionne|dispo/.test(t)) return 'OK';
+  return '';
+}
+// lignes d'inventaire reconnues dans les feuilles : [{ id, type, lab, inv, etat, note }]
+function parcRowsFromSheets(sheets) {
+  const out = [];
+  const isId = (v) => /^[0-9a-f]{6}$/i.test(String(v).trim()), isHw = (v) => /^[0-9a-f]{12}$/i.test(String(v).replace(/[:\-\s]/g, ''));
+  const isLab = (v) => /^\d{10,16}$/.test(String(v).replace(/\s/g, ''));
+  for (const sh of sheets) {
+    const rows = (sh.rows || []).map((r) => (r || []).map((c) => String(c ?? '').trim()));
+    let h = -1, col = {};
+    for (let i = 0; i < Math.min(rows.length, 15) && h < 0; i++) {
+      const c = {};
+      rows[i].forEach((v, j) => {
+        const t = nrm(v); if (!t) return;
+        if (c.id == null && (/bol|materiel|hardware|device|\bhw\b|radio/.test(t))) c.id = j;
+        else if (c.lab == null && /seri|s\/n|^sn\b|etiquette|label/.test(t)) c.lab = j;
+        else if (c.inv == null && /invent|asset|parc|n° ?interne|numero interne|^inv/.test(t)) c.inv = j;
+        else if (c.etat == null && /^etat|statut|status|state/.test(t)) c.etat = j;
+        else if (c.note == null && /note|remarque|comment|obs/.test(t)) c.note = j;
+        else if (c.type == null && /^type|modele|model/.test(t)) c.type = j;
+      });
+      if (Object.keys(c).length >= 2 || (c.id != null || c.lab != null)) { h = i; col = c; }
+    }
+    // sans en-tête reconnu : on devine les colonnes d'après les valeurs
+    const body = rows.slice(h + 1);
+    const guess = (test) => { const n = Math.max(0, ...body.map((r) => r.length)); let best = -1, bs = 0; for (let j = 0; j < n; j++) { const s = body.filter((r) => r[j] && test(r[j])).length; if (s > bs) { bs = s; best = j; } } return bs >= Math.max(1, body.length * 0.3) ? best : null; };
+    if (col.id == null) { const g = guess(isId); if (g != null && g !== col.lab && g !== col.inv) col.id = g; }
+    if (col.lab == null) { const g = guess(isLab); if (g != null && g !== col.id && g !== col.inv) col.lab = g; }
+    if (col.id == null && col.lab == null && col.inv == null) continue;
+    for (const r of body) {
+      const g = (k) => (col[k] != null ? r[col[k]] || '' : '');
+      let id = g('id').replace(/[:\-\s]/g, '').toUpperCase(), type = 'BP';
+      if (isHw(id)) type = 'NSA'; else if (!isId(id)) id = '';
+      if (/nsa/i.test(g('type'))) type = 'NSA';
+      const lab = g('lab').replace(/\s/g, ''), inv = g('inv');
+      if (!id && !lab && !inv) continue;
+      out.push({ id, type, lab, inv, etat: parcEtat(g('etat')), note: g('note') });
+    }
+  }
+  return out;
+}
+function parcImportRows(p, rows) {
+  let added = 0, updated = 0;
+  const today = parcDate('');
+  for (const x of rows) {
+    let k = x.id ? x.type + ':' + x.id : null;
+    if (!k) k = Object.keys(p.items).find((q) => { const it = p.items[q]; return (x.lab && it.lab === x.lab) || (x.inv && it.inv && nrm(it.inv) === nrm(x.inv)); }) || null;
+    if (!k) k = x.type + '#' + (x.lab || x.inv);
+    let it = p.items[k];
+    if (!it) { it = p.items[k] = { type: x.type, serial: x.id || '', lab: '', inv: '', etat: 'OK', note: '', first: today, last: '', name: '', uid: '', profile: '', net: '', file: '', seen: [] }; added++; } else updated++;
+    if (x.lab) it.lab = x.lab; if (x.inv) it.inv = x.inv; if (x.etat) it.etat = x.etat; if (x.note) it.note = x.note;
+  }
+  return { added, updated };
+}
+// donne un ID (.bol) à un matériel saisi sans ID (import d'inventaire) : fusion si l'ID existe déjà
+function parcSetId(p, k, s) {
+  const it = p.items[k]; if (!it) return false;
+  const nk = it.type + ':' + s;
+  if (p.items[nk] && nk !== k) { const o = p.items[nk]; for (const f of ['lab', 'inv', 'note']) if (!o[f] && it[f]) o[f] = it[f]; if (o.etat === 'OK' && it.etat !== 'OK') o.etat = it.etat; delete p.items[k]; }
+  else { delete p.items[k]; it.serial = s; p.items[nk] = it; }
+  return true;
+}
+function parcImportDlg() {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx,.ods,.csv,.tsv,.txt';
+  i.onchange = async () => {
+    let rows;
+    try { const f = i.files[0]; rows = parcRowsFromSheets(await SX.readSpreadsheet(new Uint8Array(await f.arrayBuffer()), f.name)); } catch (e) { alert('Impossible de lire ce fichier :\n' + e.message); return; }
+    if (!rows.length) { alert('Aucune ligne reconnue.\nIl faut au moins une colonne « ID (.bol) » (6 caractères, ex. 00E895), « Serial » (numéro de l\'étiquette) ou « N° inventaire ».'); return; }
+    const test = JSON.parse(JSON.stringify(loadParc())); const r = parcImportRows(test, rows);
+    const noId = rows.filter((x) => !x.id).length;
+    dlgSimple('Importer un inventaire', `<p>${rows.length} ligne(s) reconnue(s) : <b>${r.added}</b> nouveau(x) matériel(s), <b>${r.updated}</b> mis à jour.</p>
+      ${noId ? `<p class="note">${noId} ligne(s) sans ID (.bol) : elles apparaîtront avec un champ ID à remplir (l'ID s'affiche dans Beltpacks › Info, ou dans le Parc après l'ajout d'un .bol où le beltpack est enregistré).</p>` : ''}
+      <table class="inf"><tr><th>ID (.bol)</th><th>Serial étiquette</th><th>N° inventaire</th><th>État</th><th>Note</th></tr>${rows.slice(0, 12).map((x) => `<tr><td class="k">${esc(x.id || '—')}</td><td class="k">${esc(x.lab)}</td><td>${esc(x.inv)}</td><td>${esc(x.etat)}</td><td>${esc(x.note)}</td></tr>`).join('')}</table>
+      ${rows.length > 12 ? `<p class="note">… et ${rows.length - 12} autre(s).</p>` : ''}`, () => { const p = loadParc(); parcImportRows(p, rows); if (saveParc(p)) { render(); toast(`${r.added} ajouté(s), ${r.updated} mis à jour`); } }, 'Importer');
+  };
+  i.click();
+}
 
 PAGES.guide = () => {
   const hasNsa = L('io').length > 0;
@@ -4429,8 +4615,9 @@ const TUTO = {
     <h4>Dans l’outil</h4><p>Modifiables dans General : <b>Name</b>, <b>Enabled</b>, <b>Priority Dim</b>, <b>Input Gain</b>, <b>Output Gain</b>, <b>Mute Input / Output</b>, <b>VOX</b> (mode, seuil, hold, release). Les fonctions des 5 onglets s’affichent (fonction, destination, priorité, volume) et sont <b>conservées</b> telles quelles : les ajouter ou les modifier se fait encore dans la page web de l’antenne.</p>`,
   triggers: `<h3>Triggers</h3><p>Les GPIO du NSA : <b>input</b> = entrée (bouton, contact), <b>output</b> = sortie (lampe d'appel, relais).</p><ul><li><b>Mode Force On / Force Off</b> : forcer l'état du trigger.</li><li>Le <b>Pin Mode</b> (Off, Normal, Latching, Toggle, Auto) se règle dans IO Devices › Edit.</li><li>Les Virtual Triggers se créent dans la page web après l'import.</li></ul>`,
   logs: `<h3>System Logs</h3><p>Le journal vient des antennes en fonctionnement : rien à voir hors ligne.</p>`,
-  parc: `<h3>Parc</h3><p>Le suivi de tes beltpacks (et boîtiers NSA) par <b>numéro de série</b>, d'une prestation à l'autre.</p><h4>Comment ça marche</h4><ol><li>Sur place, après l'enregistrement des beltpacks : <b>Settings › Save Net Config</b>.</li><li>Ici : <b>Ajouter des fichiers .bol</b> (plusieurs à la fois) ou <b>Ajouter la config ouverte</b>.</li><li>Chaque serial garde son dernier nom, son ID, sa config, et l'historique (bouton du nombre de configs).</li></ol><h4>À toi de compléter</h4><p><b>Serial étiquette</b> (les 13 chiffres collés sur le beltpack : ils ne sont pas dans le .bol), <b>N° inventaire</b> (l'étiquette sur le boîtier), <b>État</b> (OK, en réparation, HS, prêté, perdu) et une <b>Note</b>.</p><p>● = présent dans la config ouverte.</p><h4>Sauvegarde</h4><p>Le parc reste dans ce navigateur, pas dans le .bol. <b>Sauvegarder le parc</b> crée un .json à garder ou à reprendre sur un autre PC avec <b>Restaurer</b> (les deux parcs sont fusionnés).</p>`,
-  plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name et ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><h4>Beaucoup de beltpacks ?</h4><p>Enregistre-les tous dans l'ordre du plan, fais <b>Save Net Config</b>, ouvre ce fichier ici puis <b>Appliquer aux beltpacks enregistrés</b> : chacun reçoit son Name, son ID et son Profile (association par n° de série, nom, ID, sinon ordre d'enregistrement ; modifiable ligne par ligne). Ensuite Enregistrer et <b>Upload Net Config</b>.</p><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
+  labels: `<h3>Étiquettes</h3><p>Une planche A4 d'étiquettes, une par beltpack : <b>Name</b> en gros, <b>ID</b>, <b>Profile</b>, le nom du réseau et le serial.</p><h4>Source</h4><p><b>Beltpacks enregistrés</b> (le .bol sauvegardé sur place) ou <b>Plan d'appairage</b> (avant la prestation).</p><h4>Imprimer</h4><p>Choisis le format de ta planche (24, 10 ou 40 par page), puis imprime à <b>100 %</b>, sans « ajuster à la page ». <b>Sauter</b> permet de reprendre une planche déjà entamée.</p>`,
+  parc: `<h3>Parc</h3><p>Le suivi de tes beltpacks (et boîtiers NSA) par <b>numéro de série</b>, d'une prestation à l'autre.</p><h4>Comment ça marche</h4><ol><li>Sur place, après l'enregistrement des beltpacks : <b>Settings › Save Net Config</b>.</li><li>Ici : <b>Ajouter des fichiers .bol</b> (plusieurs à la fois) ou <b>Ajouter la config ouverte</b>.</li><li>Chaque serial garde son dernier nom, son ID, sa config, et l'historique (bouton du nombre de configs).</li></ol><h4>À toi de compléter</h4><p><b>Serial étiquette</b> (les 13 chiffres collés sur le beltpack : ils ne sont pas dans le .bol), <b>N° inventaire</b> (l'étiquette sur le boîtier), <b>État</b> (OK, en réparation, HS, prêté, perdu) et une <b>Note</b>.</p><p>● = présent dans la config ouverte.</p><h4>Inventaire existant</h4><p><b>Importer un inventaire</b> lit ton tableur (xlsx, ods, csv) : colonnes ID (.bol), Serial, N° inventaire, État, Note. Les lignes sans ID reçoivent un champ à remplir.</p><h4>Fiche prestation</h4><p>Choisis une prestation dans la liste : le matériel de ce .bol, avec les noms de ce jour-là et des cases <b>Départ</b> / <b>Retour</b> à cocher ou à imprimer.</p><h4>Sauvegarde</h4><p>Le parc reste dans ce navigateur, pas dans le .bol. <b>Sauvegarder le parc</b> crée un .json à garder ou à reprendre sur un autre PC avec <b>Restaurer</b> (les deux parcs sont fusionnés).</p>`,
+  plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name et ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><h4>Contrôler</h4><p>Après le <b>Save Net Config</b> sur place, ouvre le fichier puis <b>Contrôler</b> : beltpacks pas enregistrés, nom / ID / profil différents du plan, beltpacks hors plan, ID en double.</p><h4>Beaucoup de beltpacks ?</h4><p>Enregistre-les tous dans l'ordre du plan, fais <b>Save Net Config</b>, ouvre ce fichier ici puis <b>Appliquer aux beltpacks enregistrés</b> : chacun reçoit son Name, son ID et son Profile (association par n° de série, nom, ID, sinon ordre d'enregistrement ; modifiable ligne par ligne). Ensuite Enregistrer et <b>Upload Net Config</b>.</p><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
   sheetio: '',
   matrix: `<h3>Matrice de routage</h3><p>Vue d'ensemble : une ligne par profil (et par beltpack si tu l'actives), une colonne par Partyline et par canal NSA.</p>
     <h4>Utilisation</h4><ul><li>Clic sur une case : choisis la fonction (Talk - Always Listen, Talk, Talk &amp; Listen, Listen, Monitor), puis <b>la touche</b> : Auto (la touche actuelle ou la 1re libre) ou Key 1 à 6. Une touche déjà prise est remplacée (son contenu est affiché).</li><li>Clic sur une case remplie : changer la fonction, <b>Déplacer sur une autre touche</b>, ou <b>Retirer</b>.</li><li>« 2·TAL » = Key 2 en Talk - Always Listen.</li></ul>
