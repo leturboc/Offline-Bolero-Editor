@@ -453,6 +453,15 @@
   function fxJoin(tabs, after) { const w = new Writer(); writeFxTabs(w, tabs); w.bytes(after); return w.out(); }
   // bits de l'Audio Usage posés par les onglets (vus sur antenne : 0x02 Always-On, 0x08 Trigger, 0x40 On-VOX ; 0x10 et 0x20 supposés)
   const FX_BITS = 0x02 | 0x08 | 0x10 | 0x20 | 0x40;
+  // Onglet Audio (profil / beltpack) : positions dans la partie qui suit les onglets de fonctions (antenne 3.4.1).
+  // 16 = Headset (sur un beltpack : volume actuel, non recopié depuis le profil).
+  const PROF_AUDIO_COPY = [17, 18, 19, 20, 21, 24, 25, 26, 27, 28, 29, 31, 32, 63, 82, 83, 86, 87, 88, 89, 90, 91, 92, 95, 96];
+  function copyProfileAudio(p, bp) {
+    const pf = fxSplit(p.rest), bf = fxSplit(bp.rest);
+    if (!pf || !bf || pf.after.length < 100 || bf.after.length < 100) return;
+    const po = p.rest.length - pf.after.length, bo = bp.rest.length - bf.after.length;
+    for (const o of PROF_AUDIO_COPY) bp.rest[bo + o] = p.rest[po + o];
+  }
   // décode les réglages d'un canal ; null si le format n'est pas reconnu
   function chDecode(s) {
     try {
@@ -709,6 +718,7 @@
         bp.audio = [...m.values()];
       }
       bp.audio = rebuildAudioUsage(bp.audio, bp.keys);
+      copyProfileAudio(p, bp);
     }
   }
   function propagateProfile(cfg, profile) {

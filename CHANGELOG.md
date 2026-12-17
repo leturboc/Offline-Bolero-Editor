@@ -1,6 +1,8 @@
 # Notes de version
 
-## Prochaine version
+## 0.1.4
+
+Réglages décodés sur une antenne BL-ANT-1010-19G en firmware 3.4.1, fichier par fichier : l'outil refait à l'octet près ce que fait l'antenne.
 
 **Touches : nouveaux réglages, décodés sur antenne (firmware 3.4.1)**
 - Additional Settings de chaque touche : **Priority** (Standard, High, Low), **Key Group** (Off, 1 à 5) et **Action - Muted Key Pressed** (Keep Mute State, Unmute, Momentary Unmute). Ils sont modifiables, et la comparaison de fichiers les affiche.
@@ -8,7 +10,7 @@
 - Menu Shortcut, Toggle et Volume Increase / Decrease : leur destination est affichée (Audio, Silent Mode, Main…). Ces touches sont conservées telles quelles.
 
 **Canaux audio (NSA) : décodés sur antenne**
-- Onglet General : **Enabled**, **Input Gain**, **Output Gain**, **Mute Input**, **Mute Output**, **Priority Dim** et **VOX** (mode Off / Standard, Threshold, Hold Time, Release Time) sont modifiables. Seul Noise Gate est conservé tel quel.
+- Onglet General : **Enabled**, **Input Gain**, **Output Gain**, **Mute Input**, **Mute Output**, **Priority Dim**, **Noise Gate** et **VOX** (mode Off / Standard, Threshold, Hold Time, Release Time) sont modifiables.
 - Les 5 onglets de fonctions (Always-On, Trigger, On-Incoming Talk, On-Notification/Beep, On-VOX) sont lus et affichés : fonction, destination, priorité, volume. Ils sont conservés tels quels, et leur modification se fait encore dans la page web.
 - Avant, un canal avec une fonction (par exemple un Always-On console › enceinte) rendait toute la page Audio Channels non modifiable. C'est corrigé.
 - Quand on supprime un beltpack, une partyline ou une NSA, les fonctions de canal qui le visaient sont retirées aussi, comme pour les touches.
@@ -18,13 +20,14 @@
 - Quand un profil est appliqué à un beltpack, ses onglets de fonctions et l'Audio Usage correspondant sont recopiés aussi, comme le fait l'antenne. Vérifié octet par octet sur un fichier d'antenne.
 - Supprimer une partyline, un beltpack ou une NSA retire aussi les fonctions de profil qui les visaient.
 
-**Audio du profil (lecture) et Noise Gate**
-- Edit Profile / Edit Beltpack › Audio : les niveaux, les limites, le Speaker Volume, le RSM, le Microphone VOX, le BT/Line Input VOX Dim et le volume Bluetooth s'affichent. Lecture seule pour l'instant.
-- Canaux audio : **Noise Gate** modifiable.
+**Audio des profils**
+- Edit Profile › Audio : les niveaux, les limites, le Speaker Volume, le RSM, le Microphone VOX, le BT/Line Input VOX Dim et le volume Bluetooth sont modifiables. Ils sont appliqués aux beltpacks du profil, comme sur l'antenne, sauf Headset qui reste le volume actuel de chaque beltpack. Dans Edit Beltpack, ces valeurs sont affichées en lecture seule.
+
 
 **Correction importante**
 - Deux cas de beltpack étaient mal relus. Ce sont un beltpack dont une touche a une action « touche mutée » autre que Unmute, et un beltpack appelé directement par un autre (Talk vers un beltpack). Pour ces beltpacks, les touches affichées étaient fausses, et les modifier pouvait écrire un fichier incohérent. C'est corrigé, avec un contrôle de plausibilité de chaque touche à la lecture. Si tu as modifié dans l'outil les touches d'un tel beltpack, refais la manipulation avec cette version.
 
+**Divers**
 - Fichier enregistré : en-tête de compression zlib identique à celui des antennes (`78 01`). Purement cosmétique : les données et leur somme de contrôle ne changent pas.
 
 ## 0.1.3

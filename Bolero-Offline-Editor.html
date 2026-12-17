@@ -722,6 +722,15 @@ table.rt.keys td{font-size:12px}
   function fxJoin(tabs, after) { const w = new Writer(); writeFxTabs(w, tabs); w.bytes(after); return w.out(); }
   // bits de l'Audio Usage posés par les onglets (vus sur antenne : 0x02 Always-On, 0x08 Trigger, 0x40 On-VOX ; 0x10 et 0x20 supposés)
   const FX_BITS = 0x02 | 0x08 | 0x10 | 0x20 | 0x40;
+  // Onglet Audio (profil / beltpack) : positions dans la partie qui suit les onglets de fonctions (antenne 3.4.1).
+  // 16 = Headset (sur un beltpack : volume actuel, non recopié depuis le profil).
+  const PROF_AUDIO_COPY = [17, 18, 19, 20, 21, 24, 25, 26, 27, 28, 29, 31, 32, 63, 82, 83, 86, 87, 88, 89, 90, 91, 92, 95, 96];
+  function copyProfileAudio(p, bp) {
+    const pf = fxSplit(p.rest), bf = fxSplit(bp.rest);
+    if (!pf || !bf || pf.after.length < 100 || bf.after.length < 100) return;
+    const po = p.rest.length - pf.after.length, bo = bp.rest.length - bf.after.length;
+    for (const o of PROF_AUDIO_COPY) bp.rest[bo + o] = p.rest[po + o];
+  }
   // décode les réglages d'un canal ; null si le format n'est pas reconnu
   function chDecode(s) {
     try {
@@ -978,6 +987,7 @@ table.rt.keys td{font-size:12px}
         bp.audio = [...m.values()];
       }
       bp.audio = rebuildAudioUsage(bp.audio, bp.keys);
+      copyProfileAudio(p, bp);
     }
   }
   function propagateProfile(cfg, profile) {
@@ -3486,17 +3496,40 @@ function profAudioHtml(e, isBp) {
   const f = C.fxSplit(e.rest); if (!f || f.after.length < 100) return keepTab(TAB_NAMES.audio);
   const a = f.after, db = (o) => s8(a[o]) + ' dB', lim = (o, z) => (a[o] === 0x80 ? z : s8(a[o]) + ' dB'), u16 = (o) => (a[o] << 8) | a[o + 1];
   const vox = (o) => (a[o] === 0 ? 'Off' : a[o] === 1 ? 'Standard' : 'mode ' + a[o]);
+  const ed = !isBp;
   const row = (l, v) => fr(l, `<span class="ro">${v}</span>`);
-  return `<div class="infbox" style="margin:0 0 12px">Valeurs <b>lues</b> dans le fichier (lecture seule pour l'instant). Compare avec la page web : si tout correspond, ces réglages deviendront modifiables.${isBp ? ' Sur un beltpack, Headset est le volume actuel du casque.' : ''}</div><div class="cols"><div>
-    ${grp('Levels', row('Headset', db(16)) + row('Sidetone', db(18)) + row('Headset Microphone', db(19)) + row('Internal Microphone', db(20)) + row('Line Input', db(21)) + row('Priority Dim', db(28)))}
-    ${grp('Limits', row('Headset Lower Volume Limit', lim(24, 'Mute')) + row('Speaker Lower Volume Limit', lim(26, 'Mute')) + row('Microphone Limiter', lim(27, 'Off')) + row('Headset Limiter', lim(29, 'Off')))}
+  const n = (l, o, min, max) => (ed ? fr(l, `<input type="number" data-pa="${o}" min="${min}" max="${max}" value="${s8(a[o])}" style="width:80px"> dB`) : row(l, db(o)));
+  const nl = (l, o, min, max, z) => (ed ? fr(l, `<input type="number" data-pa="${o}" data-z="1" min="${min}" max="${max}" value="${a[o] === 0x80 ? '' : s8(a[o])}" placeholder="${z}" style="width:80px"> dB <label style="font-size:12px"><input type="checkbox" data-paz="${o}" ${a[o] === 0x80 ? 'checked' : ''}> ${z}</label>`) : row(l, lim(o, z)));
+  const ms = (l, o) => (ed ? fr(l, `<input type="number" data-pm="${o}" min="0" max="5000" value="${u16(o)}" style="width:80px"> ms`) : row(l, u16(o) + ' ms'));
+  const vm = (l, o) => (ed ? fr(l, `<select data-pv="${o}">${[[0, 'Off'], [1, 'Standard']].concat(a[o] > 1 ? [[a[o], 'mode ' + a[o]]] : []).map(([v, t]) => `<option value="${v}" ${a[o] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`) : row(l, vox(o)));
+  const ng = (l, o) => (ed ? fr(l, `<input type="checkbox" data-pb="${o}" ${a[o] ? 'checked' : ''}>`) : row(l, a[o] ? 'ON' : 'OFF'));
+  return `<div class="infbox" style="margin:0 0 12px">${ed ? 'Réglages décodés sur antenne (firmware 3.4.1). Appliqués aux beltpacks de ce profil (sauf Headset, qui est le volume actuel de chaque beltpack).' : 'Sur un beltpack, ces réglages viennent de son profil (lecture seule ici). Headset est le volume actuel du casque.'}</div><div class="cols"><div>
+    ${grp('Levels', n('Headset', 16, -60, 12) + n('Sidetone', 18, -60, 12) + n('Headset Microphone', 19, -20, 30) + n('Internal Microphone', 20, -20, 30) + n('Line Input', 21, -60, 12) + n('Priority Dim', 28, -72, 0))}
+    ${grp('Limits', nl('Headset Lower Volume Limit', 24, -60, 12, 'Mute') + nl('Speaker Lower Volume Limit', 26, -60, 12, 'Mute') + nl('Microphone Limiter', 27, -60, 12, 'Off') + nl('Headset Limiter', 29, -60, 12, 'Off'))}
   </div><div>
-    ${grp('Speaker', row('Volume', db(17)))}
-    ${grp('RSM', row('RSM Volume', db(31)) + row('RSM Headset Delta', db(32)))}
-    ${grp('Microphone VOX', row('VOX Mode', vox(82)) + row('Threshold', db(83)) + row('Hold Time', u16(86) + ' ms') + row('Release Time', u16(88) + ' ms') + row('Noise Gate', a[90] ? 'ON' : 'OFF'))}
-    ${grp('BT/Line Input VOX Dim', row('VOX Mode', vox(91)) + row('Threshold', db(92)) + row('Hold Time', u16(95) + ' ms') + row('Dim Level', lim(63, 'Mute')))}
-    ${grp('Bluetooth', row('Mobile/PC Volume', db(25)))}
+    ${grp('Speaker', n('Volume', 17, -60, 12))}
+    ${grp('RSM', n('RSM Volume', 31, -60, 12) + n('RSM Headset Delta', 32, -60, 12))}
+    ${grp('Microphone VOX', vm('VOX Mode', 82) + n('Threshold', 83, -72, 0) + ms('Hold Time', 86) + ms('Release Time', 88) + ng('Noise Gate', 90))}
+    ${grp('BT/Line Input VOX Dim', vm('VOX Mode', 91) + n('Threshold', 92, -72, 0) + ms('Hold Time', 95) + nl('Dim Level', 63, -72, 0, 'Mute'))}
+    ${grp('Bluetooth', n('Mobile/PC Volume', 25, -60, 12))}
   </div></div><p class="note">Filtres, Echo Suppression, Speaker Enable, Plug/Unplug et BT State sont conservés tels quels (pas encore décodés).</p>`;
+}
+function bindProfAudio(p, body, mark) {
+  const f = C.fxSplit(p.rest); if (!f || f.after.length < 100) return;
+  const base = p.rest.length - f.after.length, R = p.rest;
+  $$('[data-pa]', body).forEach((el) => el.onchange = () => {
+    const o = +el.dataset.pa; if (el.value === '' && el.dataset.z) return;
+    const v = Math.max(+el.min, Math.min(+el.max, parseInt(el.value) || 0)); el.value = v; R[base + o] = u8(v);
+    const z = $(`[data-paz="${o}"]`, body); if (z) z.checked = false; mark();
+  });
+  $$('[data-paz]', body).forEach((el) => el.onchange = () => {
+    const o = +el.dataset.paz, inp = $(`[data-pa="${o}"]`, body);
+    if (el.checked) { R[base + o] = 0x80; inp.value = ''; } else { const v = parseInt(inp.value) || 0; R[base + o] = u8(v); inp.value = v; }
+    mark();
+  });
+  $$('[data-pm]', body).forEach((el) => el.onchange = () => { const o = +el.dataset.pm; const v = Math.max(0, Math.min(5000, parseInt(el.value) || 0)); el.value = v; R[base + o] = v >> 8; R[base + o + 1] = v & 0xff; mark(); });
+  $$('[data-pv]', body).forEach((el) => el.onchange = () => { R[base + +el.dataset.pv] = +el.value; mark(); });
+  $$('[data-pb]', body).forEach((el) => el.onchange = () => { R[base + +el.dataset.pb] = el.checked ? 1 : 0; mark(); });
 }
 const TAB_NAMES = { audio: 'Audio (niveaux, filtres, VOX, Bluetooth)', rot: 'Rotaries', qm: 'Quick Menu', ao: 'Always-On', trig: 'Trigger', ot: 'On-Talk', onb: 'On-Notification/Beep', ov: 'On-VOX', ur: 'User Rights' };
 function editBp(i) {
@@ -3564,8 +3597,8 @@ function editProfile(id) {
   const P = L('profiles');
   dlgEdit({
     title: 'Edit Profile', items: P.filter((p) => p.ok).map((p) => ({ key: p.id, label: p.name })), current: id, tabs: ENTITY_TABS([{ id: 'ur', label: 'User Rights', ro: true }]), tab: 'general',
-    snapshot: (k) => { const p = P.find((x) => x.id === k); return JSON.stringify({ name: p.name, bpName: p.bpName, keys: p.keys, audio: p.audio }); },
-    restore: (k, s) => Object.assign(P.find((x) => x.id === k), JSON.parse(s)),
+    snapshot: (k) => { const p = P.find((x) => x.id === k); return JSON.stringify({ name: p.name, bpName: p.bpName, keys: p.keys, audio: p.audio, rest: [...(p.rest || [])] }); },
+    restore: (k, s) => { const x = JSON.parse(s); x.rest = Uint8Array.from(x.rest); Object.assign(P.find((y) => y.id === k), x); },
     apply: (k) => {
       const p = P.find((x) => x.id === k); if (!p.name.trim()) { alert('Le nom ne peut pas être vide'); return false; }
       p.ts = C.nowTs(); const n = C.propagateProfile(cfg, p); if (n) toast(`Appliqué aux ${n} beltpack(s) qui utilisent ce profil`);
@@ -3575,7 +3608,7 @@ function editProfile(id) {
       if (t === 'keys') return keysTab(p, body, mark, redraw);
       if (t === 'au') return audioUsageTab(p, body);
       if (FX_TAB_IDS.includes(t)) { body.innerHTML = fxTabHtml(p, t); return; }
-      if (t === 'audio' && p.ok) { body.innerHTML = profAudioHtml(p, false); return; }
+      if (t === 'audio' && p.ok) { body.innerHTML = profAudioHtml(p, false); bindProfAudio(p, body, mark); return; }
       if (t !== 'general') { body.innerHTML = keepTab(TAB_NAMES[t]); return; }
       body.innerHTML = `<div class="cols"><div>
         ${grp('General', fr('Profil Name', `<input type="text" id="pN" maxlength="24" value="${esc(p.name)}">`) + fr('Profil Id', `<span class="ro">${p.id}</span>`) + fr('Headset Type, Display Mode, Language…', '<span class="ro">conservés</span>'))}
