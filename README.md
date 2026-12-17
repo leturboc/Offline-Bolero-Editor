@@ -24,7 +24,7 @@ On prépare la config au bureau (Partylines, Profiles et touches, NSA-002A 4-wir
 
 L'écran reprend la page web des antennes (manuel Bolero 3.1, chap. 2.3) : même menu (Antennas, IO Devices, Beltpacks, Profiles, Partylines, Audio Channels, Triggers, System Logs), roue ⚙ Settings, bouton rond **+** pour les actions, sélection des lignes et *Select All*, crayon pour éditer, fenêtres *Edit …* à onglets avec **Cancel / Apply / Apply & Close**. Les actions qui ne peuvent se faire que sur place (Registration Mode, Assign Hardware, Locate…) sont visibles mais grisées.
 
-Le bandeau du haut (propre à l'outil) contient Nouveau / Ouvrir / Enregistrer, le **Plan d'appairage**, la page **Après import** et le **Tuto**, qui explique chaque page et les termes Riedel.
+Le bandeau du haut (propre à l'outil) contient Nouveau / Ouvrir / Enregistrer, le **Plan d'appairage**, le **Parc**, la page **Après import** et le **Tuto**, qui explique chaque page et les termes Riedel.
 
 Si une partie d'un fichier n'est pas reconnue (firmware plus récent par exemple), elle est signalée par un bandeau jaune, conservée telle quelle et réécrite à l'identique ; le reste reste modifiable. *⚙ › Copier le diagnostic* donne un résumé technique sans noms ni clés.
 
@@ -68,6 +68,7 @@ L'aperçu montre tout avant d'appliquer. Le panneau **Lecture du tableau** affic
 | IO Devices | Créer une config NSA-002A, Multicast IP, mode des 6 paires (Unused / 4-Wire split / 4-Wire / Input only / Output only), Pin Mode des GPIO |
 | Audio Channels | Nom, Input Gain, Priority Dim |
 | Triggers | Nom, Enabled, Normal / Force On / Force Off |
+| Parc | Suivi du matériel par numéro de série : les serials des beltpacks enregistrés et des NSA assignés sont lus dans les .bol sauvegardés sur l'antenne (plusieurs fichiers à la fois). Dernier nom, ID, config, historique, n° d'inventaire, état (OK, en réparation, HS, prêté, perdu) et note. Gardé dans le navigateur, sauvegarde .json et export CSV. Accessible même sans config ouverte |
 | Plan d'appairage | Liste Nom / User ID / Profile à imprimer ou exporter en CSV (gardée dans le navigateur). **Appliquer aux beltpacks enregistrés** : sur place, après l'enregistrement de tous les beltpacks et un Save Net Config, renomme / numérote / applique le profil à tous en un clic (association par n° de série, nom, ID ou ordre d'enregistrement) |
 
 Tous les réglages non gérés (audio des beltpacks, luminosité, quick menu, VOX…) sont **conservés tels quels**.

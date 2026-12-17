@@ -175,6 +175,9 @@ body.notuto #tuto{display:none}
 .welcome .choice h3{margin:0 0 8px;font-size:15px;font-weight:600}
 .welcome .choice p{margin:0;color:var(--mute);line-height:1.55}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+.pronly{display:none}.pcbar input,.pcbar select{background:#2a2e33;border:1px solid var(--line2);color:var(--text);border-radius:6px;height:30px;padding:0 8px;outline:none}.pcwrap{overflow-x:auto}.pcwrap td.nw{white-space:nowrap}.pcwrap td .note{display:block;font-size:11.5px}.pcstats{display:flex;gap:18px;flex-wrap:wrap;margin:2px 0 6px;font-size:13px}.pcstats b{font-size:16px}
+tr.pcin td{background:rgba(80,160,255,.08)}.pk{padding:1px 6px;border-radius:8px;font-size:12px}.pk1{background:#6a5a1a}.pk2{background:#7a4a10}.pk3{background:#7a2020}.pk4{background:#1d4a7a}.pk5{background:#555}
+@media print{#toast{display:none!important}.pcwrap tr:hover td{background:none!important}.pcwrap [data-pch]{color:#000!important;background:none;border:none}.pronly{display:inline}td input[data-pc],td select[data-pc]{display:none}.pk{background:none!important;color:#000;border:1px solid #999}tr.pcin td{background:none}}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#fff;color:var(--d-text);border-radius:8px;padding:10px 18px;display:none;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.45);font-weight:500}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;letter-spacing:.02em}
 /* --- ajouts : contrôles, import, matrice, fiche --- */
@@ -251,6 +254,7 @@ table.rt.keys td{font-size:12px}
   <button id="btnMatrix" class="ghost" disabled title="Matrice de routage"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>Matrice</button>
   <button id="btnSheet" class="ghost" disabled title="Fiche de config (PDF)"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM8 18v-2h8v2H8zm0-4v-2h8v2H8zm5-5V3.5L18.5 9H13z"/></svg>Fiche</button>
   <button id="btnPlan" class="ghost" disabled title="Plan d'appairage"><svg viewBox="0 0 24 24"><path d="M19 3h-4.18A3 3 0 0 0 12 1a3 3 0 0 0-2.82 2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm-2 14l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>Plan d'appairage</button>
+  <button id="btnParc" class="ghost" title="Parc : suivi des beltpacks par numéro de série"><svg viewBox="0 0 24 24"><path d="M20 7h-4V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM10 5h4v2h-4V5zm10 14H4v-4h16v4zm0-6H4V9h16v4z"/></svg>Parc</button>
   <button id="btnGuide" class="ghost" disabled title="Après import"><svg viewBox="0 0 24 24"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z"/></svg>Après import</button>
   <button id="btnTuto" class="ghost" title="Mode tuto"><svg viewBox="0 0 24 24"><path d="M11 18h2v-2h-2v2zm1-16a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm0-14a4 4 0 0 0-4 4h2a2 2 0 1 1 4 0c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4z"/></svg>Tuto</button>
   <input type="file" id="fileInput" accept=".bol" hidden>
@@ -2782,7 +2786,7 @@ const C = window.BolCore;
 const SX = window.SheetIO;
 const MI = window.MatrixInfer;
 const TEMPLATE_B64 = 'yd8CAAACP3icpVAxS8NAGH13OWuawSiNU7VU6VAXBxcRgtDSjGpQ4qxIStSAVq04hk6OXUt/gEKhP6Kj9Fe4KcUgBIdAPbm0TY1LBx/cu++9D+579yGVvlx7/FKvsy1x7PZFwX5a3pt4UAA0FvYPrGOjZOUPjSOjZBGAf/u8XQGFAKEAY/NUw2wQQZvrhcVxTfyXVem+Bqnb6/ZEzwPdUhTomoKiCbBOLQiBOI+YKOGXsQSQDEDUil09rbt3efPmqnru2gAtm4mpM6/0VIkcXqToiANAVoMw9D48bxDiM4CS0zYyRZHmWdIfpFwitgfWue3357YbO2cyBeec43XISJM0gcG4oEwvm7sIh0S4U3D+r2r0hXhBGQAssQfB9I8WO3VcvMHMtpCKTKe+IscyesFx4Qvn/WTi/ACSA2ck';
-let cfg = null, fileName = '', dirty = false, tab = 'welcome';
+let cfg = null, fileName = '', fileMtime = 0, dirty = false, tab = 'welcome';
 const sel = {}; // sélection de lignes par page
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2809,11 +2813,12 @@ function renderStrip() {
   $('#sFile').textContent = cfg ? (fileName || 'nouvelle config, pas encore enregistrée') + ' — ' + (cfg.network?.name || '') : '';
   $('#sDirty').textContent = cfg && dirty ? 'Non enregistré' : '';
   for (const [b, t] of [['#btnPlan', 'plan'], ['#btnGuide', 'guide'], ['#btnMatrix', 'matrix'], ['#btnSheet', 'sheet']]) { $(b).disabled = !cfg; $(b).classList.toggle('hi', tab === t); }
+  $('#btnParc').classList.toggle('hi', tab === 'parc');
   $('#btnSave').disabled = !cfg;
   $('#btnTuto').classList.toggle('hi', !document.body.classList.contains('notuto'));
 }
 function go(t) { tab = t; closePop(); render(); }
-function render() { renderStrip(); renderMenu(); (PAGES[cfg ? tab : 'welcome'] || PAGES.welcome)(); renderTuto(); }
+function render() { renderStrip(); renderMenu(); (PAGES[cfg || tab === 'parc' ? tab : 'welcome'] || PAGES.welcome)(); renderTuto(); }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b && cfg) { e.preventDefault(); go(b.dataset.tab); } });
 
 // ------------------------------------------------------------------ menus déroulants (roue ⚙ et bouton +)
@@ -2867,7 +2872,7 @@ $('#fileInput').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     cfg = await C.load(new Uint8Array(await f.arrayBuffer()));
-    fileName = f.name; dirty = false; tab = 'antennas'; for (const k in sel) delete sel[k]; render();
+    fileName = f.name; fileMtime = f.lastModified; dirty = false; tab = 'antennas'; for (const k in sel) delete sel[k]; render();
     toast(cfg.warnings.length ? 'Fichier chargé avec des avertissements (voir le bandeau jaune)' : 'Fichier chargé : ' + f.name, 4000);
   } catch (err) { alert('Impossible de lire ce fichier :\n' + err.message); }
 };
@@ -2875,6 +2880,7 @@ $('#btnNew').onclick = () => { if (confirmLose()) newDialog(); };
 $('#btnSave').onclick = saveFile;
 $('#btnPlan').onclick = () => go('plan');
 $('#btnGuide').onclick = () => go('guide');
+$('#btnParc').onclick = () => go('parc');
 $('#btnMatrix').onclick = () => go('matrix');
 $('#btnSheetIO').onclick = (e) => { e.stopPropagation(); openPop($('#btnSheetIO'), [
   ['Importer une demande (xlsx, ods, csv, pdf)…', sheetImport],
@@ -3108,7 +3114,7 @@ async function saveFile() {
     const name = `${safe}_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}_NetConfig.bol`;
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], { type: 'application/octet-stream' })); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    cfg = check; fileName = name; setDirty(false); render();
+    cfg = check; fileName = name; fileMtime = Date.now(); setDirty(false); render();
     toast('Enregistré et vérifié : ' + name, 4000);
   } catch (err) { alert('Erreur à l\'enregistrement :\n' + err.message); }
 }
@@ -4185,6 +4191,136 @@ function planApplyDlg() {
   draw();
 }
 
+// ------------------------------------------------------------------ Parc : suivi des beltpacks / NSA par numéro de série (page propre à l'outil)
+// Gardé dans ce navigateur (localStorage), jamais dans le .bol. Sauvegarde / restauration en JSON, export CSV.
+const PARC_KEY = 'bolero-parc-v1';
+const PARC_ETATS = ['OK', 'À vérifier', 'En réparation', 'HS', 'Prêté', 'Perdu'];
+function loadParc() { try { const p = JSON.parse(localStorage.getItem(PARC_KEY) || '{}'); return p && p.items ? p : { items: {} }; } catch (e) { return { items: {} }; } }
+function saveParc(p) { try { localStorage.setItem(PARC_KEY, JSON.stringify(p)); return true; } catch (e) { alert('Impossible d\'enregistrer le parc dans ce navigateur (stockage plein ou bloqué).'); return false; } }
+const ioSerial = (n) => C.hex(n.hw).toUpperCase();
+// date de la config (« AAAA-MM-JJ HH:MM », triable) : AAAAMMJJ_HHMMSS dans le nom du fichier (Save Net Config de l'antenne),
+// sinon date de modification du fichier, sinon maintenant
+function parcDate(name, lastModified) {
+  const m = /(20\d\d)(\d\d)(\d\d)(?:[_\-T ]?(\d\d)(\d\d)(\d\d)?)?/.exec(name || '');
+  if (m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) return `${m[1]}-${m[2]}-${m[3]} ${m[4] && +m[4] < 24 ? m[4] + ':' + m[5] : '00:00'}`;
+  const d = new Date(lastModified || Date.now()), z = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+// serials présents dans une config : [{ type, serial, name, uid, profile }]
+function parcDetect(c) {
+  const out = [];
+  const prof = (id) => ((c.profiles && c.profiles.list.find((p) => p.id === id)) || {}).name || '';
+  for (const b of (c.beltpacks ? c.beltpacks.list : [])) { const s = bpSerial(b); if (b.dev && /[1-9A-F]/.test(s)) out.push({ type: 'BP', serial: s, name: b.name, uid: b.uid, profile: prof(b.profile) }); }
+  for (const n of (c.io ? c.io.list : [])) { if (n.hw && n.hw.some((x) => x)) out.push({ type: 'NSA', serial: ioSerial(n), name: n.name, uid: n.id, profile: '' }); }
+  return out;
+}
+// ajoute une config au parc ; renvoie { added, updated }
+function parcAdd(p, c, file, date) {
+  const net = c.network ? c.network.name : '';
+  let added = 0, updated = 0;
+  for (const d of parcDetect(c)) {
+    const k = d.type + ':' + d.serial; let it = p.items[k];
+    if (!it) { it = p.items[k] = { type: d.type, serial: d.serial, inv: '', etat: 'OK', note: '', first: date, last: '', name: '', uid: '', profile: '', net: '', file: '', seen: [] }; added++; } else updated++;
+    if (!it.seen.some((s) => s.file === file && s.date === date)) it.seen.push({ date, file, net, name: d.name, uid: d.uid, profile: d.profile });
+    it.seen.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)); if (it.seen.length > 60) it.seen = it.seen.slice(-60);
+    if (date < it.first) it.first = date;
+    if (date >= (it.last || '')) Object.assign(it, { last: date, name: d.name, uid: d.uid, profile: d.profile, net, file });
+  }
+  return { added, updated };
+}
+let parcFilter = { q: '', etat: '', type: '' };
+PAGES.parc = () => {
+  const p = loadParc(); const items = Object.values(p.items);
+  const inCfg = new Set(cfg ? parcDetect(cfg).map((d) => d.type + ':' + d.serial) : []);
+  const newInCfg = cfg ? parcDetect(cfg).filter((d) => !p.items[d.type + ':' + d.serial]).length : 0;
+  const K = (s) => String(s ?? '').toLowerCase();
+  const f = parcFilter;
+  const list = items.filter((it) => (!f.etat || it.etat === f.etat) && (!f.type || it.type === f.type)
+    && (!f.q || [it.serial, it.inv, it.name, it.uid, it.net, it.file, it.note, it.profile].some((v) => K(v).includes(K(f.q)))))
+    .sort((a, b) => a.type.localeCompare(b.type) || (!a.inv - !b.inv) || String(a.inv).localeCompare(String(b.inv), 'fr', { numeric: true }) || a.serial.localeCompare(b.serial));
+  const count = (fn) => items.filter(fn).length;
+  const badge = (e) => `<span class="pk pk${PARC_ETATS.indexOf(e)}">${esc(e)}</span>`;
+  $('#page').innerHTML = `
+    <div class="panel"><div class="ptop"><span class="title"><b>Parc</b> — suivi du matériel par numéro de série</span><span class="sp"></span></div>
+      <p class="sub2 noprint">Les serials des beltpacks enregistrés (et des boîtiers NSA assignés) sont lus dans les .bol sauvegardés sur l'antenne (Settings › Save Net Config). Ajoute tes fichiers au fil des prestations : tu sais quel beltpack est passé où, sous quel nom. (Page propre à l'outil, rien n'est écrit dans le .bol.)</p>
+      <div class="noprint toolbar"><button class="btn primary" id="pcScan">Ajouter des fichiers .bol…</button>${cfg ? `<button class="btn" id="pcCfg">Ajouter la config ouverte${newInCfg ? ` (${newInCfg} nouveau${newInCfg > 1 ? 'x' : ''})` : ''}</button>` : ''}<button class="btn" id="pcAddM" title="Beltpack pas encore vu dans un .bol">+ Saisir un serial</button>
+        <span class="sp" style="flex:1"></span><button class="btn" id="pcPrint">Imprimer</button><button class="btn" id="pcCsv">Exporter CSV</button><button class="btn" id="pcSave" title="Fichier .json à garder ou à copier sur un autre PC">Sauvegarder le parc</button><button class="btn" id="pcLoad">Restaurer…</button><button class="btn ghost" id="pcClear">Vider</button></div>
+      <div class="pcstats">${[['Beltpacks', count((i) => i.type === 'BP')], ['NSA', count((i) => i.type === 'NSA')]].concat(PARC_ETATS.slice(1).map((e) => [e, count((i) => i.etat === e)]).filter((x) => x[1])).map(([l, n]) => `<span><b>${n}</b> ${esc(l)}</span>`).join('')}${cfg ? `<span><b>${inCfg.size}</b> dans la config ouverte</span>` : ''}</div>
+      <div class="noprint toolbar pcbar" style="margin-top:6px"><input type="search" id="pcQ" placeholder="Chercher (serial, nom, n° inventaire, config…)" value="${esc(f.q)}" style="width:320px">
+        <select id="pcT"><option value="">Tous types</option><option ${f.type === 'BP' ? 'selected' : ''} value="BP">Beltpacks</option><option ${f.type === 'NSA' ? 'selected' : ''} value="NSA">NSA</option></select>
+        <select id="pcE"><option value="">Tous états</option>${PARC_ETATS.map((e) => `<option ${f.etat === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select><span class="note">${list.length} / ${items.length}</span></div>
+      <div class="pcwrap"><table class="rt"><thead><tr><th>Type</th><th>Serial</th><th>N° inventaire</th><th class="l">Dernier nom</th><th>ID</th><th class="l">Dernière config</th><th>Vu le</th><th>Configs</th><th>État</th><th class="l">Note</th><th class="noprint"></th></tr></thead><tbody>
+      ${list.map((it) => { const k = it.type + ':' + it.serial; return `<tr class="${inCfg.has(k) ? 'pcin' : ''}"><td>${it.type}</td><td class="mono nw">${esc(it.serial)}${inCfg.has(k) ? ' <span title="Dans la config ouverte">●</span>' : ''}</td>
+        <td><input type="text" data-pc="${esc(k)}" data-f="inv" value="${esc(it.inv)}" maxlength="20" style="width:90px"><span class="pronly">${esc(it.inv)}</span></td>
+        <td class="l">${esc(it.name || '')}${it.profile ? ` <span class="note">(${esc(it.profile)})</span>` : ''}</td><td>${esc(String(it.uid ?? ''))}</td>
+        <td class="l">${esc(it.net || '')}${it.file ? `<div class="note">${esc(it.file)}</div>` : ''}</td><td class="nw" title="1re fois : ${esc((it.first || '').slice(0, 10))}">${esc((it.last || '—').slice(0, 10))}</td>
+        <td><button class="ib" data-pch="${esc(k)}" title="Historique">${it.seen.length}</button></td>
+        <td><select data-pc="${esc(k)}" data-f="etat">${PARC_ETATS.map((e) => `<option ${it.etat === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select><span class="pronly">${badge(it.etat)}</span></td>
+        <td class="l"><input type="text" data-pc="${esc(k)}" data-f="note" value="${esc(it.note)}" style="width:100%;min-width:90px"><span class="pronly">${esc(it.note)}</span></td>
+        <td class="noprint"><button class="ib" data-pcdel="${esc(k)}" title="Retirer du parc">✕</button></td></tr>`; }).join('') || `<tr><td colspan="11" class="empty">${items.length ? 'Aucun résultat.' : 'Parc vide. Ajoute des .bol sauvegardés sur l\'antenne après l\'enregistrement des beltpacks : leurs serials apparaissent ici.'}</td></tr>`}
+      </tbody></table></div>
+      <p class="sub2 noprint" style="margin-top:8px">Le parc est gardé dans ce navigateur. Pense à le sauvegarder (fichier .json) pour ne pas le perdre ou pour le reprendre sur un autre PC. Le serial est celui affiché par l'outil dans Beltpacks › Info (ID matériel lu dans le .bol).</p></div>`;
+  const re = () => render();
+  $('#pcScan').onclick = () => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.bol'; i.multiple = true;
+    i.onchange = async () => {
+      const p2 = loadParc(); let a = 0, u = 0, nf = 0; const bad = [];
+      for (const fl of i.files) { try { const c = await C.load(new Uint8Array(await fl.arrayBuffer())); const r = parcAdd(p2, c, fl.name, parcDate(fl.name, fl.lastModified)); a += r.added; u += r.updated; nf++; } catch (e) { bad.push(fl.name); } }
+      if (saveParc(p2)) { re(); toast(`${nf} fichier(s) lu(s) : ${a} nouveau(x) serial(s), ${u} mis à jour${bad.length ? ' · illisibles : ' + bad.join(', ') : ''}`, 5000); }
+    };
+    i.click();
+  };
+  if ($('#pcCfg')) $('#pcCfg').onclick = () => { const p2 = loadParc(); const r = parcAdd(p2, cfg, fileName || (cfg.network ? cfg.network.name : 'config'), parcDate(fileName, fileName ? fileMtime : 0)); if (saveParc(p2)) { re(); toast(`${r.added} nouveau(x) serial(s), ${r.updated} mis à jour`); } };
+  $('#pcAddM').onclick = () => {
+    const s = (prompt('Serial du beltpack (6 caractères hexadécimaux, comme dans Beltpacks › Info) :', '') || '').trim().toUpperCase().replace(/[^0-9A-F]/g, '');
+    if (!s) return; if (s.length !== 6) { alert('Un serial de beltpack fait 6 caractères (0-9, A-F).'); return; }
+    const p2 = loadParc(); const k = 'BP:' + s; if (p2.items[k]) { toast('Déjà dans le parc'); return; }
+    p2.items[k] = { type: 'BP', serial: s, inv: '', etat: 'OK', note: '', first: parcDate(''), last: '', name: '', uid: '', profile: '', net: '', file: '', seen: [] };
+    if (saveParc(p2)) re();
+  };
+  $('#pcPrint').onclick = () => window.print();
+  $('#pcCsv').onclick = () => {
+    const rows = [['Type', 'Serial', 'N° inventaire', 'Dernier nom', 'ID', 'Profil', 'Dernière config', 'Fichier', 'Vu le', '1re fois', 'Nb configs', 'État', 'Note']]
+      .concat(list.map((it) => [it.type, it.serial, it.inv, it.name, it.uid, it.profile, it.net, it.file, it.last, it.first, it.seen.length, it.etat, it.note].map((v, j) => (j === 8 || j === 9 ? String(v || '').slice(0, 10) : v))));
+    const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    download('\ufeff' + csv, 'Parc_Bolero_' + new Date().toISOString().slice(0, 10) + '.csv', 'text/csv');
+  };
+  $('#pcSave').onclick = () => download(JSON.stringify(Object.assign({ app: 'Bolero Offline Editor', kind: 'parc', saved: new Date().toISOString() }, loadParc()), null, 1), 'Parc_Bolero_' + new Date().toISOString().slice(0, 10) + '.json', 'application/json');
+  $('#pcLoad').onclick = () => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
+    i.onchange = async () => {
+      let o; try { o = JSON.parse(await i.files[0].text()); } catch (e) { alert('Fichier illisible.'); return; }
+      if (!o || o.kind !== 'parc' || !o.items) { alert('Ce fichier n\'est pas une sauvegarde de parc.'); return; }
+      const p2 = loadParc(); let a = 0, m = 0;
+      for (const [k, it] of Object.entries(o.items)) {
+        if (!it || !it.serial || !Array.isArray(it.seen)) continue;
+        const cur = p2.items[k];
+        if (!cur) { p2.items[k] = it; a++; continue; }
+        // fusion : historique réuni, infos de la vue la plus récente, réglages manuels gardés si vides de l'autre côté
+        for (const s of it.seen) if (!cur.seen.some((x) => x.file === s.file && x.date === s.date)) cur.seen.push(s);
+        cur.seen.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+        if ((it.last || '') > (cur.last || '')) Object.assign(cur, { last: it.last, name: it.name, uid: it.uid, profile: it.profile, net: it.net, file: it.file });
+        if (it.first && (!cur.first || it.first < cur.first)) cur.first = it.first;
+        for (const f2 of ['inv', 'note']) if (!cur[f2] && it[f2]) cur[f2] = it[f2];
+        if (cur.etat === 'OK' && it.etat && it.etat !== 'OK') cur.etat = it.etat;
+        m++;
+      }
+      if (saveParc(p2)) { re(); toast(`${a} ajouté(s), ${m} fusionné(s)`); }
+    };
+    i.click();
+  };
+  $('#pcClear').onclick = () => { if (confirm('Vider tout le parc ? (Pense à le sauvegarder avant.)')) { saveParc({ items: {} }); re(); } };
+  $('#pcQ').oninput = (e) => { parcFilter.q = e.target.value; const pos = e.target.selectionStart; re(); const q = $('#pcQ'); q.focus(); q.setSelectionRange(pos, pos); };
+  $('#pcT').onchange = (e) => { parcFilter.type = e.target.value; re(); };
+  $('#pcE').onchange = (e) => { parcFilter.etat = e.target.value; re(); };
+  $$('[data-pc]').forEach((el) => el.onchange = () => { const p2 = loadParc(); const it = p2.items[el.dataset.pc]; if (!it) return; it[el.dataset.f] = el.value.trim(); saveParc(p2); if (el.dataset.f === 'etat') re(); });
+  $$('[data-pcdel]').forEach((b) => b.onclick = () => { if (!confirm('Retirer ' + b.dataset.pcdel + ' du parc ?')) return; const p2 = loadParc(); delete p2.items[b.dataset.pcdel]; saveParc(p2); re(); });
+  $$('[data-pch]').forEach((b) => b.onclick = () => {
+    const it = loadParc().items[b.dataset.pch]; if (!it) return;
+    dlgSimple('Historique ' + it.type + ' ' + it.serial, it.seen.length ? `<table class="inf"><tr><th>Date</th><th>Config</th><th>Fichier</th><th>Nom</th><th>ID</th><th>Profil</th></tr>${it.seen.slice().reverse().map((s) => `<tr><td>${esc(s.date)}</td><td>${esc(s.net || '')}</td><td class="note">${esc(s.file || '')}</td><td>${esc(s.name || '')}</td><td>${esc(String(s.uid ?? ''))}</td><td>${esc(s.profile || '')}</td></tr>`).join('')}</table>` : '<p class="note">Saisi à la main, pas encore vu dans un .bol.</p>', () => {}, 'Close');
+  });
+};
+
 PAGES.guide = () => {
   const hasNsa = L('io').length > 0;
   $('#page').innerHTML = `
@@ -4288,6 +4424,7 @@ const TUTO = {
     <h4>Dans l’outil</h4><p>Modifiables dans General : <b>Name</b>, <b>Enabled</b>, <b>Priority Dim</b>, <b>Input Gain</b>, <b>Output Gain</b>, <b>Mute Input / Output</b>, <b>VOX</b> (mode, seuil, hold, release). Les fonctions des 5 onglets s’affichent (fonction, destination, priorité, volume) et sont <b>conservées</b> telles quelles : les ajouter ou les modifier se fait encore dans la page web de l’antenne.</p>`,
   triggers: `<h3>Triggers</h3><p>Les GPIO du NSA : <b>input</b> = entrée (bouton, contact), <b>output</b> = sortie (lampe d'appel, relais).</p><ul><li><b>Mode Force On / Force Off</b> : forcer l'état du trigger.</li><li>Le <b>Pin Mode</b> (Off, Normal, Latching, Toggle, Auto) se règle dans IO Devices › Edit.</li><li>Les Virtual Triggers se créent dans la page web après l'import.</li></ul>`,
   logs: `<h3>System Logs</h3><p>Le journal vient des antennes en fonctionnement : rien à voir hors ligne.</p>`,
+  parc: `<h3>Parc</h3><p>Le suivi de tes beltpacks (et boîtiers NSA) par <b>numéro de série</b>, d'une prestation à l'autre.</p><h4>Comment ça marche</h4><ol><li>Sur place, après l'enregistrement des beltpacks : <b>Settings › Save Net Config</b>.</li><li>Ici : <b>Ajouter des fichiers .bol</b> (plusieurs à la fois) ou <b>Ajouter la config ouverte</b>.</li><li>Chaque serial garde son dernier nom, son ID, sa config, et l'historique (bouton du nombre de configs).</li></ol><h4>À toi de compléter</h4><p><b>N° inventaire</b> (l'étiquette sur le boîtier), <b>État</b> (OK, en réparation, HS, prêté, perdu) et une <b>Note</b>.</p><p>● = présent dans la config ouverte.</p><h4>Sauvegarde</h4><p>Le parc reste dans ce navigateur, pas dans le .bol. <b>Sauvegarder le parc</b> crée un .json à garder ou à reprendre sur un autre PC avec <b>Restaurer</b> (les deux parcs sont fusionnés).</p>`,
   plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name et ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><h4>Beaucoup de beltpacks ?</h4><p>Enregistre-les tous dans l'ordre du plan, fais <b>Save Net Config</b>, ouvre ce fichier ici puis <b>Appliquer aux beltpacks enregistrés</b> : chacun reçoit son Name, son ID et son Profile (association par n° de série, nom, ID, sinon ordre d'enregistrement ; modifiable ligne par ligne). Ensuite Enregistrer et <b>Upload Net Config</b>.</p><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
   sheetio: '',
   matrix: `<h3>Matrice de routage</h3><p>Vue d'ensemble : une ligne par profil (et par beltpack si tu l'actives), une colonne par Partyline et par canal NSA.</p>
@@ -4296,7 +4433,7 @@ const TUTO = {
   sheet: `<h3>Fiche de config</h3><p>Récapitulatif à imprimer ou à enregistrer en PDF : Partylines, touches de chaque profil, NSA, beltpacks, plan d'appairage et contrôle de cohérence.</p><p>Bouton <b>Imprimer / Enregistrer en PDF</b>, puis « Enregistrer au format PDF » dans la fenêtre d'impression.</p>`,
   guide: `<h3>Après l'import</h3><p>Suis les étapes dans l'ordre. Pense à sauvegarder la config existante des antennes (<b>Save Net Config</b>) avant d'importer : l'import écrase la config sans confirmation.</p>`,
 };
-function renderTuto() { $('#tuto').innerHTML = '<button class="x" title="Fermer le tuto" id="tutoX">✕</button>' + (TUTO[cfg ? tab : 'welcome'] || ''); $('#tutoX').onclick = () => setTuto(false); }
+function renderTuto() { $('#tuto').innerHTML = '<button class="x" title="Fermer le tuto" id="tutoX">✕</button>' + (TUTO[cfg || tab === 'parc' ? tab : 'welcome'] || ''); $('#tutoX').onclick = () => setTuto(false); }
 function setTuto(on) { document.body.classList.toggle('notuto', !on); try { localStorage.setItem('boltuto', on ? '1' : '0'); } catch (x) {} renderStrip(); }
 try { if (localStorage.getItem('boltuto') === '0') document.body.classList.add('notuto'); } catch (x) {}
 
