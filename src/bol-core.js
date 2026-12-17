@@ -115,7 +115,7 @@
     'Notification / Beep Select', 'Reply', 'Menu Shortcut', 'Toggle', 'Monitor Trigger', 'Set Trigger', 'Volume Increase', 'Volume Decrease'];
   // Format "récent" (blocs v0x11) : une fonction a été ajoutée avant Reply (Reply passe de 8 à 9).
   const KEY_FUNCS_V11 = ['None', 'Talk', 'Talk - Always Listen', 'Talk & Listen', 'Listen', 'Monitor', 'Monitor Select',
-    'Fonction n°7 (ajoutée après 3.1)', 'Notification / Beep Select', 'Reply', 'Menu Shortcut', 'Toggle', 'Monitor Trigger', 'Set Trigger', 'Volume Increase', 'Volume Decrease'];
+    'Notification / Beep', 'Notification / Beep Select', 'Reply', 'Menu Shortcut', 'Toggle', 'Monitor Trigger', 'Set Trigger', 'Volume Increase', 'Volume Decrease'];
   // Fonctions éditables en toute sécurité dans l'éditeur (code -> v10, v11)
   const SAFE_FUNCS = [
     { id: 'none', label: 'None', v10: 0, v11: 0, dest: false },
@@ -410,6 +410,42 @@
   }
 
   // ---------------------------------------------------------------- bloc 7 : Audio Channels
+  // Réglages d'un canal (décodés sur antenne 3.4.1) :
+  //  tête 4 octets : flags (bit0 Enabled, bit3 Mute Input, bit4 Mute Output), Input Gain, Output Gain, Priority Dim (dB signés)
+  //  liste "Audio Usage" (u8 n × entrée comme celles des beltpacks ; z = volume)
+  //  5 onglets de fonctions (Always-On, Trigger, On-Incoming Talk, On-Notification/Beep, On-VOX) : u8 n × {func, prio, type, id u16}
+  //   (la fonction 7, Notification/Beep, porte 5 octets de plus)
+  //  queue 10 octets : VOX Mode, Threshold (dB), ?, ?, Hold (ms u16), Release (ms u16), 00 01
+  const CH_TABS = ['Always-On', 'Trigger', 'On-Incoming Talk', 'On-Notification/Beep', 'On-VOX'];
+  const FX_EXTRA = { 7: 5 };
+  function readChannelSettings(r) {
+    const start = r.p;
+    r.bytes(4);
+    const nu = r.u8(); for (let i = 0; i < nu; i++) { r.u8(); r.u16(); r.u16(); const f = r.u8(); r.bytes(popcount(f)); }
+    for (let t = 0; t < 5; t++) { const n = r.u8(); for (let i = 0; i < n; i++) { const func = r.u8(); r.u8(); r.u8(); r.u16(); r.bytes(FX_EXTRA[func] || 0); } }
+    r.bytes(10);
+    return r.b.slice(start, r.p);
+  }
+  // décode les réglages d'un canal ; null si le format n'est pas reconnu
+  function chDecode(s) {
+    try {
+      const r = new Reader(s); const head = r.bytes(4); const usage = [];
+      const nu = r.u8(); for (let i = 0; i < nu; i++) { const e = { type: r.u8(), id: r.u16(), z: r.u16(), flags: r.u8() }; e.vals = Array.from(r.bytes(popcount(e.flags))); usage.push(e); }
+      const tabs = [];
+      for (let t = 0; t < 5; t++) { const l = []; const n = r.u8(); for (let i = 0; i < n; i++) { const fx = { func: r.u8(), prio: r.u8(), type: r.u8(), id: r.u16() }; fx.extra = r.bytes(FX_EXTRA[fx.func] || 0); l.push(fx); } tabs.push(l); }
+      const tail = r.bytes(10);
+      if (r.left || tail[9] !== 1) return null;
+      return { head, usage, tabs, tail };
+    } catch (e) { return null; }
+  }
+  function chEncode(d) {
+    const w = new Writer(); w.bytes(d.head);
+    w.u8(d.usage.length); for (const e of d.usage) { w.u8(e.type); w.u16(e.id); w.u16(e.z); w.u8(e.flags); w.bytes(e.vals); }
+    for (const l of d.tabs) { w.u8(l.length); for (const fx of l) { w.u8(fx.func); w.u8(fx.prio); w.u8(fx.type); w.u16(fx.id); w.bytes(fx.extra || []); } }
+    w.bytes(d.tail); return w.out();
+  }
+  // retire les fonctions et l'Audio Usage d'un canal (pour une copie vers un autre réseau)
+  function chStripFx(s) { const d = chDecode(s); if (!d) return s.slice(); d.usage = []; d.tabs = d.tabs.map(() => []); return chEncode(d); }
   function parseAudioChannels(b, v6) {
     const r = new Reader(b); const tomb = []; const nt = r.u16();
     for (let i = 0; i < nt; i++) tomb.push({ dev: r.u8(), ts: r.u32() });
@@ -418,7 +454,7 @@
       const e = { type: r.u8(), dev: r.u8(), ch: r.u8(), ts: r.u32() };
       e.link = r.bytes(v6 ? 8 : 5);
       e.name = r.str8();
-      e.settings = r.bytes(20);
+      e.settings = readChannelSettings(r);
       list.push(e);
     }
     if (r.left) throw new Error('Audio Channels : octets en trop');
@@ -583,6 +619,14 @@
     };
     if (cfg.profiles) cfg.profiles.list.forEach(scrub);
     if (cfg.beltpacks) cfg.beltpacks.list.forEach(scrub);
+    // fonctions des canaux audio (Always-On, Trigger…) qui visaient l'élément supprimé
+    if (cfg.audio) for (const c of cfg.audio.list) {
+      const d = chDecode(c.settings); if (!d) continue;
+      const hit = (x) => x.type && pred(x);
+      if (!d.usage.some(hit) && !d.tabs.some((l) => l.some(hit))) continue;
+      d.usage = d.usage.filter((x) => !hit(x)); d.tabs = d.tabs.map((l) => l.filter((x) => !hit(x)));
+      c.settings = chEncode(d);
+    }
   }
   function removePartyline(cfg, id) {
     const pl = cfg.partylines;
@@ -753,7 +797,7 @@
       se.pairs.forEach((p, i) => { if (p.mode) setPairMode(cfg, e.id, i, p.mode); });
       for (const c of src.audio.list.filter((x) => x.dev === srcDev)) {
         const t = cfg.audio.list.find((x) => x.dev === e.id && x.ch === c.ch && x.type === c.type);
-        if (t) { t.name = c.name; t.settings = c.settings.slice(); audioMap.set(c.type + ':' + ((srcDev << 8) | c.ch), (e.id << 8) | c.ch); }
+        if (t) { t.name = c.name; t.settings = chStripFx(c.settings); { const d = chDecode(c.settings); if (d && (d.usage.length || d.tabs.some((l) => l.length))) rep.cleared.push(c.name + ' : fonctions du canal (Always-On, Trigger…) non copiées'); } audioMap.set(c.type + ':' + ((srcDev << 8) | c.ch), (e.id << 8) | c.ch); }
       }
       e.trigIn = se.trigIn.slice(0, e.trigIn.length).concat(e.trigIn.slice(se.trigIn.length));
       e.trigOut = se.trigOut.slice(0, e.trigOut.length).concat(e.trigOut.slice(se.trigOut.length));
@@ -867,6 +911,7 @@
   const api = {
     crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, clone, load, save, newFromTemplate, makeBlankTemplate,
     KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, KEY_PRIOS, KEY_ACTIONS, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
+    CH_TABS, chDecode, chEncode, chStripFx,
     funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
     propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
     emptyKeys, nextFreeId, hex, fromHex, ipToStr, eq, nowTs,

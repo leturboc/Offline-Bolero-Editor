@@ -7,6 +7,12 @@
 - Nouvelles fonctions : **Monitor Select**, **Monitor Trigger** (vers un Trigger In) et **Set Trigger** (vers un Trigger Out).
 - Menu Shortcut, Toggle et Volume Increase / Decrease : leur destination est affichée (Audio, Silent Mode, Main…). Ces touches sont conservées telles quelles.
 
+**Canaux audio (NSA) : décodés sur antenne**
+- Onglet General : **Enabled**, **Input Gain**, **Output Gain**, **Mute Input**, **Mute Output**, **Priority Dim** et **VOX** (mode Off / Standard, Threshold, Hold Time, Release Time) sont modifiables. Seul Noise Gate est conservé tel quel.
+- Les 5 onglets de fonctions (Always-On, Trigger, On-Incoming Talk, On-Notification/Beep, On-VOX) sont lus et affichés : fonction, destination, priorité, volume. Ils sont conservés tels quels, et leur modification se fait encore dans la page web.
+- Avant, un canal avec une fonction (par exemple un Always-On console › enceinte) rendait toute la page Audio Channels non modifiable. C'est corrigé.
+- Quand on supprime un beltpack, une partyline ou une NSA, les fonctions de canal qui le visaient sont retirées aussi, comme pour les touches.
+
 **Correction importante**
 - Deux cas de beltpack étaient mal relus. Ce sont un beltpack dont une touche a une action « touche mutée » autre que Unmute, et un beltpack appelé directement par un autre (Talk vers un beltpack). Pour ces beltpacks, les touches affichées étaient fausses, et les modifier pouvait écrire un fichier incohérent. C'est corrigé, avec un contrôle de plausibilité de chaque touche à la lecture. Si tu as modifié dans l'outil les touches d'un tel beltpack, refais la manipulation avec cette version.
 

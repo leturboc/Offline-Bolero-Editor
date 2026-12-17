@@ -45,6 +45,18 @@ Envoie-moi tous les fichiers ensemble, avec la version du firmware. Les fichiers
 | ☐ | `Cb22_volplus_bt_line_side.bol` | Volume Increase avec **Bluetooth + Line Input + Sidetone** à ON |
 | ☐ | `Cb23_volplus_tout.bol` | Volume Increase avec **tout** à ON |
 
+- **D** : décodé. Enabled, gains, mutes, Priority Dim et VOX sont modifiables. Les onglets de fonctions sont lus et affichés. Il manque encore le Noise Gate, et la correspondance entre les bits de l'Audio Usage et chaque onglet (pour pouvoir ajouter une fonction depuis l'outil).
+
+### D bis. Pour pouvoir ajouter des fonctions de canal depuis l'outil
+
+| ✓ | Fichier | Sur IN 1 (PRGM) ou OUT 2 (TO PRESENTATEUR) |
+|---|---|---|
+| ☐ | `Db01_noisegate_on.bol` | PRGM › General › Noise Gate = ON, rien d'autre |
+| ☐ | `Db02_trigger_talk.bol` | PRGM › onglet **Trigger** › Talk › TO PRESENTATEUR (seul) |
+| ☐ | `Db03_ontalk_listen.bol` | TO PRESENTATEUR › **On-Incoming Talk** › Listen › une partyline (seul) |
+| ☐ | `Db04_ao_volume.bol` | Reprendre l'Always-On Listen LIGHT 2, volume réglé à **-9 dB** |
+| ☐ | `Db05_ao_2fonctions.bol` | Deux fonctions dans le même Always-On (Listen LIGHT 2 + Listen une partyline) |
+
 Note aussi le **nom de la fonction n°7** : elle est dans la liste Function, entre Monitor Select et Notification / Beep.
 
 ## Priorité 1 : le plus utile

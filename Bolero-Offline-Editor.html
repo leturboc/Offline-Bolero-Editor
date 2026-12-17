@@ -384,7 +384,7 @@ table.rt.keys td{font-size:12px}
     'Notification / Beep Select', 'Reply', 'Menu Shortcut', 'Toggle', 'Monitor Trigger', 'Set Trigger', 'Volume Increase', 'Volume Decrease'];
   // Format "récent" (blocs v0x11) : une fonction a été ajoutée avant Reply (Reply passe de 8 à 9).
   const KEY_FUNCS_V11 = ['None', 'Talk', 'Talk - Always Listen', 'Talk & Listen', 'Listen', 'Monitor', 'Monitor Select',
-    'Fonction n°7 (ajoutée après 3.1)', 'Notification / Beep Select', 'Reply', 'Menu Shortcut', 'Toggle', 'Monitor Trigger', 'Set Trigger', 'Volume Increase', 'Volume Decrease'];
+    'Notification / Beep', 'Notification / Beep Select', 'Reply', 'Menu Shortcut', 'Toggle', 'Monitor Trigger', 'Set Trigger', 'Volume Increase', 'Volume Decrease'];
   // Fonctions éditables en toute sécurité dans l'éditeur (code -> v10, v11)
   const SAFE_FUNCS = [
     { id: 'none', label: 'None', v10: 0, v11: 0, dest: false },
@@ -679,6 +679,42 @@ table.rt.keys td{font-size:12px}
   }
 
   // ---------------------------------------------------------------- bloc 7 : Audio Channels
+  // Réglages d'un canal (décodés sur antenne 3.4.1) :
+  //  tête 4 octets : flags (bit0 Enabled, bit3 Mute Input, bit4 Mute Output), Input Gain, Output Gain, Priority Dim (dB signés)
+  //  liste "Audio Usage" (u8 n × entrée comme celles des beltpacks ; z = volume)
+  //  5 onglets de fonctions (Always-On, Trigger, On-Incoming Talk, On-Notification/Beep, On-VOX) : u8 n × {func, prio, type, id u16}
+  //   (la fonction 7, Notification/Beep, porte 5 octets de plus)
+  //  queue 10 octets : VOX Mode, Threshold (dB), ?, ?, Hold (ms u16), Release (ms u16), 00 01
+  const CH_TABS = ['Always-On', 'Trigger', 'On-Incoming Talk', 'On-Notification/Beep', 'On-VOX'];
+  const FX_EXTRA = { 7: 5 };
+  function readChannelSettings(r) {
+    const start = r.p;
+    r.bytes(4);
+    const nu = r.u8(); for (let i = 0; i < nu; i++) { r.u8(); r.u16(); r.u16(); const f = r.u8(); r.bytes(popcount(f)); }
+    for (let t = 0; t < 5; t++) { const n = r.u8(); for (let i = 0; i < n; i++) { const func = r.u8(); r.u8(); r.u8(); r.u16(); r.bytes(FX_EXTRA[func] || 0); } }
+    r.bytes(10);
+    return r.b.slice(start, r.p);
+  }
+  // décode les réglages d'un canal ; null si le format n'est pas reconnu
+  function chDecode(s) {
+    try {
+      const r = new Reader(s); const head = r.bytes(4); const usage = [];
+      const nu = r.u8(); for (let i = 0; i < nu; i++) { const e = { type: r.u8(), id: r.u16(), z: r.u16(), flags: r.u8() }; e.vals = Array.from(r.bytes(popcount(e.flags))); usage.push(e); }
+      const tabs = [];
+      for (let t = 0; t < 5; t++) { const l = []; const n = r.u8(); for (let i = 0; i < n; i++) { const fx = { func: r.u8(), prio: r.u8(), type: r.u8(), id: r.u16() }; fx.extra = r.bytes(FX_EXTRA[fx.func] || 0); l.push(fx); } tabs.push(l); }
+      const tail = r.bytes(10);
+      if (r.left || tail[9] !== 1) return null;
+      return { head, usage, tabs, tail };
+    } catch (e) { return null; }
+  }
+  function chEncode(d) {
+    const w = new Writer(); w.bytes(d.head);
+    w.u8(d.usage.length); for (const e of d.usage) { w.u8(e.type); w.u16(e.id); w.u16(e.z); w.u8(e.flags); w.bytes(e.vals); }
+    for (const l of d.tabs) { w.u8(l.length); for (const fx of l) { w.u8(fx.func); w.u8(fx.prio); w.u8(fx.type); w.u16(fx.id); w.bytes(fx.extra || []); } }
+    w.bytes(d.tail); return w.out();
+  }
+  // retire les fonctions et l'Audio Usage d'un canal (pour une copie vers un autre réseau)
+  function chStripFx(s) { const d = chDecode(s); if (!d) return s.slice(); d.usage = []; d.tabs = d.tabs.map(() => []); return chEncode(d); }
   function parseAudioChannels(b, v6) {
     const r = new Reader(b); const tomb = []; const nt = r.u16();
     for (let i = 0; i < nt; i++) tomb.push({ dev: r.u8(), ts: r.u32() });
@@ -687,7 +723,7 @@ table.rt.keys td{font-size:12px}
       const e = { type: r.u8(), dev: r.u8(), ch: r.u8(), ts: r.u32() };
       e.link = r.bytes(v6 ? 8 : 5);
       e.name = r.str8();
-      e.settings = r.bytes(20);
+      e.settings = readChannelSettings(r);
       list.push(e);
     }
     if (r.left) throw new Error('Audio Channels : octets en trop');
@@ -852,6 +888,14 @@ table.rt.keys td{font-size:12px}
     };
     if (cfg.profiles) cfg.profiles.list.forEach(scrub);
     if (cfg.beltpacks) cfg.beltpacks.list.forEach(scrub);
+    // fonctions des canaux audio (Always-On, Trigger…) qui visaient l'élément supprimé
+    if (cfg.audio) for (const c of cfg.audio.list) {
+      const d = chDecode(c.settings); if (!d) continue;
+      const hit = (x) => x.type && pred(x);
+      if (!d.usage.some(hit) && !d.tabs.some((l) => l.some(hit))) continue;
+      d.usage = d.usage.filter((x) => !hit(x)); d.tabs = d.tabs.map((l) => l.filter((x) => !hit(x)));
+      c.settings = chEncode(d);
+    }
   }
   function removePartyline(cfg, id) {
     const pl = cfg.partylines;
@@ -1022,7 +1066,7 @@ table.rt.keys td{font-size:12px}
       se.pairs.forEach((p, i) => { if (p.mode) setPairMode(cfg, e.id, i, p.mode); });
       for (const c of src.audio.list.filter((x) => x.dev === srcDev)) {
         const t = cfg.audio.list.find((x) => x.dev === e.id && x.ch === c.ch && x.type === c.type);
-        if (t) { t.name = c.name; t.settings = c.settings.slice(); audioMap.set(c.type + ':' + ((srcDev << 8) | c.ch), (e.id << 8) | c.ch); }
+        if (t) { t.name = c.name; t.settings = chStripFx(c.settings); { const d = chDecode(c.settings); if (d && (d.usage.length || d.tabs.some((l) => l.length))) rep.cleared.push(c.name + ' : fonctions du canal (Always-On, Trigger…) non copiées'); } audioMap.set(c.type + ':' + ((srcDev << 8) | c.ch), (e.id << 8) | c.ch); }
       }
       e.trigIn = se.trigIn.slice(0, e.trigIn.length).concat(e.trigIn.slice(se.trigIn.length));
       e.trigOut = se.trigOut.slice(0, e.trigOut.length).concat(e.trigOut.slice(se.trigOut.length));
@@ -1136,6 +1180,7 @@ table.rt.keys td{font-size:12px}
   const api = {
     crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, clone, load, save, newFromTemplate, makeBlankTemplate,
     KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, KEY_PRIOS, KEY_ACTIONS, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
+    CH_TABS, chDecode, chEncode, chStripFx,
     funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
     propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
     emptyKeys, nextFreeId, hex, fromHex, ipToStr, eq, nowTs,
@@ -3556,18 +3601,35 @@ function editAudio(i) {
         body.innerHTML = grp('Utilisé par', users.length ? `<table class="dt"><tr><th>Type</th><th>Name</th><th>Touches</th></tr>${users.map(([ty, e]) => `<tr><td>${ty}</td><td>${esc(e.name)}</td><td>${e.keys.map((kk, j) => kk.func && kk.dests.some((d) => d.type === c.type && d.id === id) ? (j === 6 ? 'Reply' : 'Key ' + (j + 1)) : '').filter(Boolean).join(', ')}</td></tr>`).join('')}</table>` : '<p class="note">Aucune touche n\'utilise ce canal.</p>');
         return;
       }
-      if (t !== 'g') { body.innerHTML = `<div class="infbox" style="margin:0 0 12px">${AUDIO_TAB_HELP[t] || ''}<br>${AUDIO_RULES[c.type] || ''} Jusqu'à 5 fonctions, chacune avec priorité (High / Standard / Low) et volume. Listen force le micro de la source à s'ouvrir ; Monitor n'écoute que quand elle parle.</div>` + keepTab(TAB_NAMES[t] || t); return; }
+      if (t !== 'g') {
+        const dec = C.chDecode(c.settings), ti = ['ao', 'trig', 'ot', 'onb', 'ov'].indexOf(t);
+        const fxl = dec && ti >= 0 ? dec.tabs[ti] : null;
+        const vol = (x) => { const u = dec.usage.find((v) => v.type === x.type && v.id === x.id); return u ? (s8(u.z >> 8)) + ' dB' : '—'; };
+        const fxHtml = fxl ? grp('Fonctions de ce canal (lues dans le fichier)', fxl.length ? `<table class="dt"><tr><th>Fonction</th><th>Destination / Source</th><th>Priority</th><th>Volume</th></tr>${fxl.map((x) => `<tr><td>${esc(C.funcInfo(cfg, x.func).label.replace(' (conservée)', ''))}</td><td>${esc(C.destName(cfg, x) || '—')}</td><td>${C.KEY_PRIOS[x.prio] || x.prio}</td><td>${[7, 8].includes(x.type) ? '—' : vol(x)}</td></tr>`).join('')}</table>` : '<p class="note">Aucune fonction.</p>') + '<p class="note">Conservées telles quelles dans le .bol. Les ajouter ou les modifier se fait encore dans la page web de l\'antenne.</p>' : '';
+        body.innerHTML = `<div class="infbox" style="margin:0 0 12px">${AUDIO_TAB_HELP[t] || ''}<br>${AUDIO_RULES[c.type] || ''} Jusqu'à 5 fonctions, chacune avec priorité (High / Standard / Low) et volume. Listen force le micro de la source à s'ouvrir ; Monitor n'écoute que quand elle parle.</div>` + (fxHtml || keepTab(TAB_NAMES[t] || t)); return; }
+      const S = c.settings, T = S.length - 10; // queue VOX : T+0 mode, T+1 seuil, T+4..5 hold, T+6..7 release
+      const bit = (m) => (S[0] & m ? 'checked' : '');
+      const num = (id, v, min, max, unit) => `<input type="number" id="${id}" min="${min}" max="${max}" value="${v}" style="width:90px"> ${unit}`;
+      const u16 = (o) => (S[o] << 8) | S[o + 1];
+      const voxOpts = [[0, 'Off'], [1, 'Standard']]; if (S[T] > 1) voxOpts.push([S[T], 'Mode ' + S[T] + ' (conservé)']);
       body.innerHTML = `<div class="cols"><div>
-        ${grp('General', fr('Name', `<input type="text" id="aN" maxlength="24" value="${esc(c.name)}">`) + fr('Type', `<span class="ro">${C.DEST_LABEL[c.type]}</span>`) + (c.type !== 5 ? fr('Priority Dim (dB)', `<input type="number" id="aD" min="-72" max="0" value="${s8(c.settings[3])}">`) : ''))}
-        ${c.type !== 6 ? grp('VOX', fr('VOX Mode, Threshold, Hold Time…', '<span class="ro">conservés</span>')) : ''}
+        ${grp('General', fr('Name', `<input type="text" id="aN" maxlength="24" value="${esc(c.name)}">`) + fr('Type', `<span class="ro">${C.DEST_LABEL[c.type]}</span>`) + fr('Enabled', `<input type="checkbox" data-bit="1" ${bit(1)}>`) + (c.type !== 5 ? fr('Priority Dim', num('aD', s8(S[3]), -72, 0, 'dB')) : ''))}
+        ${c.type !== 6 ? grp('VOX', fr('VOX Mode', `<select id="aVm">${voxOpts.map(([v, l]) => `<option value="${v}" ${S[T] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`) + fr('Threshold', num('aVt', s8(S[T + 1]), -60, 0, 'dB')) + fr('Hold Time', num('aVh', u16(T + 4), 0, 5000, 'ms')) + fr('Release Time', num('aVr', u16(T + 6), 0, 5000, 'ms')) + fr('Noise Gate', '<span class="ro">conservé</span>')) : ''}
       </div><div>
-        ${c.type !== 6 ? grp('Input', fr('Input Gain (dB)', `<input type="number" id="aG" min="-12" max="12" value="${s8(c.settings[1])}">`) + fr('Mute Input', '<span class="ro">conservé</span>')) : ''}
-        ${c.type !== 5 ? grp('Output', fr('Output Gain / Mute Output', '<span class="ro">conservés</span>')) : ''}
-        <p class="note">${c.type !== 6 ? 'Input Gain : -12 à +12 dB (niveau de ce qui entre). VOX : Off pour un programme ou de la musique, Standard pour un 4-fils (coupe le souffle). ' : ''}${c.type !== 5 ? 'Priority Dim : de combien baisse le reste quand un appel en priorité High arrive sur ce canal (Mute, -72 à 0 dB, défaut -20 ; 0 = rien ne baisse). Output Gain : Mute, -60 à +12 dB.' : ''}</p>
+        ${c.type !== 6 ? grp('Input', fr('Input Gain', num('aG', s8(S[1]), -12, 12, 'dB')) + fr('Mute Input', `<input type="checkbox" data-bit="8" ${bit(8)}>`)) : ''}
+        ${c.type !== 5 ? grp('Output', fr('Output Gain', num('aO', s8(S[2]), -60, 12, 'dB')) + fr('Mute Output', `<input type="checkbox" data-bit="16" ${bit(16)}>`)) : ''}
+        <p class="note">${c.type !== 6 ? 'Input Gain : -12 à +12 dB (niveau de ce qui entre). VOX : Off pour un programme ou de la musique, Standard pour un 4-fils (coupe le souffle). ' : ''}${c.type !== 5 ? 'Priority Dim : de combien baisse le reste quand un appel en priorité High arrive sur ce canal (-72 à 0 dB, -20 par défaut). ' : ''}Réglages décodés sur une antenne en firmware 3.4.1.</p>
       </div></div>`;
       $('#aN', body).oninput = (e) => { c.name = e.target.value; mark(); };
-      if ($('#aD', body)) $('#aD', body).onchange = (e) => { const v = Math.max(-72, Math.min(0, parseInt(e.target.value) || 0)); e.target.value = v; c.settings[3] = u8(v); mark(); };
-      const g = $('#aG', body); if (g) g.onchange = (e) => { const v = Math.max(-12, Math.min(12, parseInt(e.target.value) || 0)); e.target.value = v; c.settings[1] = u8(v); mark(); };
+      const setNum = (id, min, max, put) => { const el = $('#' + id, body); if (el) el.onchange = (e) => { const v = Math.max(min, Math.min(max, parseInt(e.target.value) || 0)); e.target.value = v; put(v); mark(); }; };
+      setNum('aD', -72, 0, (v) => { S[3] = u8(v); });
+      setNum('aG', -12, 12, (v) => { S[1] = u8(v); });
+      setNum('aO', -60, 12, (v) => { S[2] = u8(v); });
+      setNum('aVt', -60, 0, (v) => { S[T + 1] = u8(v); });
+      setNum('aVh', 0, 5000, (v) => { S[T + 4] = v >> 8; S[T + 5] = v & 0xff; });
+      setNum('aVr', 0, 5000, (v) => { S[T + 6] = v >> 8; S[T + 7] = v & 0xff; });
+      if ($('#aVm', body)) $('#aVm', body).onchange = (e) => { S[T] = +e.target.value; mark(); };
+      $$('[data-bit]', body).forEach((el) => el.onchange = () => { const m = +el.dataset.bit; S[0] = el.checked ? S[0] | m : S[0] & ~m; mark(); });
     },
   });
 }
@@ -4091,7 +4153,7 @@ const TUTO = {
       <li>⚠ Seuil trop bas : le bruit de fond déclenche tout le temps. Hold trop court : ça clignote entre les mots.</li></ul>
     <h4>Priorité et volume</h4><ul><li><b>High</b> : quand c'est actif, tout ce qui est moins prioritaire baisse chez celui qui reçoit (de la valeur <b>Priority Dim</b> de la sortie). Ex. un ordre HP en High qui baisse le programme sur l'enceinte.</li><li><b>Low</b> : est baissé dès qu'arrive plus prioritaire (ex. un programme d'ambiance). <b>Standard</b> : entre les deux.</li><li><b>Volume</b> : niveau propre à chaque fonction (absent pour un Talk vers une Output).</li></ul>
     <h4>Audio Usage</h4><p>Dans la page web : la liste des sources que ce canal reçoit, avec un <b>volume</b> et un <b>Mute</b> par source (un petit mixeur). Dans l'outil : la liste des profils et beltpacks qui ont une touche vers ce canal.</p>
-    <h4>Dans l'outil</h4><p>Modifiables : <b>Name</b>, <b>Priority Dim</b>, <b>Input Gain</b>. Les autres réglages et onglets sont <b>conservés</b> tels quels dans le .bol : à régler dans la page web après l'import (leur format n'est pas encore décodé).</p>`,
+    <h4>Dans l’outil</h4><p>Modifiables dans General : <b>Name</b>, <b>Enabled</b>, <b>Priority Dim</b>, <b>Input Gain</b>, <b>Output Gain</b>, <b>Mute Input / Output</b>, <b>VOX</b> (mode, seuil, hold, release). Les fonctions des 5 onglets s’affichent (fonction, destination, priorité, volume) et sont <b>conservées</b> telles quelles : les ajouter ou les modifier se fait encore dans la page web de l’antenne.</p>`,
   triggers: `<h3>Triggers</h3><p>Les GPIO du NSA : <b>input</b> = entrée (bouton, contact), <b>output</b> = sortie (lampe d'appel, relais).</p><ul><li><b>Mode Force On / Force Off</b> : forcer l'état du trigger.</li><li>Le <b>Pin Mode</b> (Off, Normal, Latching, Toggle, Auto) se règle dans IO Devices › Edit.</li><li>Les Virtual Triggers se créent dans la page web après l'import.</li></ul>`,
   logs: `<h3>System Logs</h3><p>Le journal vient des antennes en fonctionnement : rien à voir hors ligne.</p>`,
   plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name et ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><h4>Beaucoup de beltpacks ?</h4><p>Enregistre-les tous dans l'ordre du plan, fais <b>Save Net Config</b>, ouvre ce fichier ici puis <b>Appliquer aux beltpacks enregistrés</b> : chacun reçoit son Name, son ID et son Profile (association par n° de série, nom, ID, sinon ordre d'enregistrement ; modifiable ligne par ligne). Ensuite Enregistrer et <b>Upload Net Config</b>.</p><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
