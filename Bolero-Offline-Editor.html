@@ -4236,30 +4236,31 @@ PAGES.parc = () => {
   const K = (s) => String(s ?? '').toLowerCase();
   const f = parcFilter;
   const list = items.filter((it) => (!f.etat || it.etat === f.etat) && (!f.type || it.type === f.type)
-    && (!f.q || [it.serial, it.inv, it.name, it.uid, it.net, it.file, it.note, it.profile].some((v) => K(v).includes(K(f.q)))))
+    && (!f.q || [it.serial, it.lab, it.inv, it.name, it.uid, it.net, it.file, it.note, it.profile].some((v) => K(v).includes(K(f.q)))))
     .sort((a, b) => a.type.localeCompare(b.type) || (!a.inv - !b.inv) || String(a.inv).localeCompare(String(b.inv), 'fr', { numeric: true }) || a.serial.localeCompare(b.serial));
   const count = (fn) => items.filter(fn).length;
   const badge = (e) => `<span class="pk pk${PARC_ETATS.indexOf(e)}">${esc(e)}</span>`;
   $('#page').innerHTML = `
     <div class="panel"><div class="ptop"><span class="title"><b>Parc</b> — suivi du matériel par numéro de série</span><span class="sp"></span></div>
       <p class="sub2 noprint">Les serials des beltpacks enregistrés (et des boîtiers NSA assignés) sont lus dans les .bol sauvegardés sur l'antenne (Settings › Save Net Config). Ajoute tes fichiers au fil des prestations : tu sais quel beltpack est passé où, sous quel nom. (Page propre à l'outil, rien n'est écrit dans le .bol.)</p>
-      <div class="noprint toolbar"><button class="btn primary" id="pcScan">Ajouter des fichiers .bol…</button>${cfg ? `<button class="btn" id="pcCfg">Ajouter la config ouverte${newInCfg ? ` (${newInCfg} nouveau${newInCfg > 1 ? 'x' : ''})` : ''}</button>` : ''}<button class="btn" id="pcAddM" title="Beltpack pas encore vu dans un .bol">+ Saisir un serial</button>
+      <div class="noprint toolbar"><button class="btn primary" id="pcScan">Ajouter des fichiers .bol…</button>${cfg ? `<button class="btn" id="pcCfg">Ajouter la config ouverte${newInCfg ? ` (${newInCfg} nouveau${newInCfg > 1 ? 'x' : ''})` : ''}</button>` : ''}<button class="btn" id="pcAddM" title="Beltpack pas encore vu dans un .bol">+ Saisir un ID</button>
         <span class="sp" style="flex:1"></span><button class="btn" id="pcPrint">Imprimer</button><button class="btn" id="pcCsv">Exporter CSV</button><button class="btn" id="pcSave" title="Fichier .json à garder ou à copier sur un autre PC">Sauvegarder le parc</button><button class="btn" id="pcLoad">Restaurer…</button><button class="btn ghost" id="pcClear">Vider</button></div>
       <div class="pcstats">${[['Beltpacks', count((i) => i.type === 'BP')], ['NSA', count((i) => i.type === 'NSA')]].concat(PARC_ETATS.slice(1).map((e) => [e, count((i) => i.etat === e)]).filter((x) => x[1])).map(([l, n]) => `<span><b>${n}</b> ${esc(l)}</span>`).join('')}${cfg ? `<span><b>${inCfg.size}</b> dans la config ouverte</span>` : ''}</div>
-      <div class="noprint toolbar pcbar" style="margin-top:6px"><input type="search" id="pcQ" placeholder="Chercher (serial, nom, n° inventaire, config…)" value="${esc(f.q)}" style="width:320px">
+      <div class="noprint toolbar pcbar" style="margin-top:6px"><input type="search" id="pcQ" placeholder="Chercher (ID, serial étiquette, nom, n° inventaire, config…)" value="${esc(f.q)}" style="width:320px">
         <select id="pcT"><option value="">Tous types</option><option ${f.type === 'BP' ? 'selected' : ''} value="BP">Beltpacks</option><option ${f.type === 'NSA' ? 'selected' : ''} value="NSA">NSA</option></select>
         <select id="pcE"><option value="">Tous états</option>${PARC_ETATS.map((e) => `<option ${f.etat === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select><span class="note">${list.length} / ${items.length}</span></div>
-      <div class="pcwrap"><table class="rt"><thead><tr><th>Type</th><th>Serial</th><th>N° inventaire</th><th class="l">Dernier nom</th><th>ID</th><th class="l">Dernière config</th><th>Vu le</th><th>Configs</th><th>État</th><th class="l">Note</th><th class="noprint"></th></tr></thead><tbody>
+      <div class="pcwrap"><table class="rt"><thead><tr><th>Type</th><th title="Identifiant matériel lu dans le .bol (Beltpacks › Info). Le même d'un réseau à l'autre.">ID (.bol)</th><th>Serial étiquette</th><th>N° inventaire</th><th class="l">Dernier nom</th><th>ID</th><th class="l">Dernière config</th><th>Vu le</th><th>Configs</th><th>État</th><th class="l">Note</th><th class="noprint"></th></tr></thead><tbody>
       ${list.map((it) => { const k = it.type + ':' + it.serial; return `<tr class="${inCfg.has(k) ? 'pcin' : ''}"><td>${it.type}</td><td class="mono nw">${esc(it.serial)}${inCfg.has(k) ? ' <span title="Dans la config ouverte">●</span>' : ''}</td>
+        <td><input type="text" data-pc="${esc(k)}" data-f="lab" value="${esc(it.lab || '')}" maxlength="20" placeholder="${it.type === 'BP' ? '3300…' : ''}" style="width:130px" class="mono"><span class="pronly mono">${esc(it.lab || '')}</span></td>
         <td><input type="text" data-pc="${esc(k)}" data-f="inv" value="${esc(it.inv)}" maxlength="20" style="width:90px"><span class="pronly">${esc(it.inv)}</span></td>
         <td class="l">${esc(it.name || '')}${it.profile ? ` <span class="note">(${esc(it.profile)})</span>` : ''}</td><td>${esc(String(it.uid ?? ''))}</td>
         <td class="l">${esc(it.net || '')}${it.file ? `<div class="note">${esc(it.file)}</div>` : ''}</td><td class="nw" title="1re fois : ${esc((it.first || '').slice(0, 10))}">${esc((it.last || '—').slice(0, 10))}</td>
         <td><button class="ib" data-pch="${esc(k)}" title="Historique">${it.seen.length}</button></td>
         <td><select data-pc="${esc(k)}" data-f="etat">${PARC_ETATS.map((e) => `<option ${it.etat === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select><span class="pronly">${badge(it.etat)}</span></td>
         <td class="l"><input type="text" data-pc="${esc(k)}" data-f="note" value="${esc(it.note)}" style="width:100%;min-width:90px"><span class="pronly">${esc(it.note)}</span></td>
-        <td class="noprint"><button class="ib" data-pcdel="${esc(k)}" title="Retirer du parc">✕</button></td></tr>`; }).join('') || `<tr><td colspan="11" class="empty">${items.length ? 'Aucun résultat.' : 'Parc vide. Ajoute des .bol sauvegardés sur l\'antenne après l\'enregistrement des beltpacks : leurs serials apparaissent ici.'}</td></tr>`}
+        <td class="noprint"><button class="ib" data-pcdel="${esc(k)}" title="Retirer du parc">✕</button></td></tr>`; }).join('') || `<tr><td colspan="12" class="empty">${items.length ? 'Aucun résultat.' : 'Parc vide. Ajoute des .bol sauvegardés sur l\'antenne après l\'enregistrement des beltpacks : leurs serials apparaissent ici.'}</td></tr>`}
       </tbody></table></div>
-      <p class="sub2 noprint" style="margin-top:8px">Le parc est gardé dans ce navigateur. Pense à le sauvegarder (fichier .json) pour ne pas le perdre ou pour le reprendre sur un autre PC. Le serial est celui affiché par l'outil dans Beltpacks › Info (ID matériel lu dans le .bol).</p></div>`;
+      <p class="sub2 noprint" style="margin-top:8px">Le parc est gardé dans ce navigateur. Pense à le sauvegarder (fichier .json) pour ne pas le perdre ou pour le reprendre sur un autre PC. L'<b>ID (.bol)</b> est l'identifiant matériel lu dans le fichier (le même d'un réseau à l'autre, affiché dans Beltpacks › Info). Le <b>serial étiquette</b> (13 chiffres sur le beltpack, ex. 3300…) n'est pas dans le .bol : note-le une fois, il reste attaché à l'ID.</p></div>`;
   const re = () => render();
   $('#pcScan').onclick = () => {
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.bol'; i.multiple = true;
@@ -4272,16 +4273,16 @@ PAGES.parc = () => {
   };
   if ($('#pcCfg')) $('#pcCfg').onclick = () => { const p2 = loadParc(); const r = parcAdd(p2, cfg, fileName || (cfg.network ? cfg.network.name : 'config'), parcDate(fileName, fileName ? fileMtime : 0)); if (saveParc(p2)) { re(); toast(`${r.added} nouveau(x) serial(s), ${r.updated} mis à jour`); } };
   $('#pcAddM').onclick = () => {
-    const s = (prompt('Serial du beltpack (6 caractères hexadécimaux, comme dans Beltpacks › Info) :', '') || '').trim().toUpperCase().replace(/[^0-9A-F]/g, '');
-    if (!s) return; if (s.length !== 6) { alert('Un serial de beltpack fait 6 caractères (0-9, A-F).'); return; }
+    const s = (prompt('ID du beltpack (6 caractères hexadécimaux, comme dans Beltpacks › Info) :', '') || '').trim().toUpperCase().replace(/[^0-9A-F]/g, '');
+    if (!s) return; if (s.length !== 6) { alert('L\'ID d\'un beltpack fait 6 caractères (0-9, A-F), comme dans Beltpacks › Info. Le serial de l\'étiquette se note ensuite dans sa colonne.'); return; }
     const p2 = loadParc(); const k = 'BP:' + s; if (p2.items[k]) { toast('Déjà dans le parc'); return; }
     p2.items[k] = { type: 'BP', serial: s, inv: '', etat: 'OK', note: '', first: parcDate(''), last: '', name: '', uid: '', profile: '', net: '', file: '', seen: [] };
     if (saveParc(p2)) re();
   };
   $('#pcPrint').onclick = () => window.print();
   $('#pcCsv').onclick = () => {
-    const rows = [['Type', 'Serial', 'N° inventaire', 'Dernier nom', 'ID', 'Profil', 'Dernière config', 'Fichier', 'Vu le', '1re fois', 'Nb configs', 'État', 'Note']]
-      .concat(list.map((it) => [it.type, it.serial, it.inv, it.name, it.uid, it.profile, it.net, it.file, it.last, it.first, it.seen.length, it.etat, it.note].map((v, j) => (j === 8 || j === 9 ? String(v || '').slice(0, 10) : v))));
+    const rows = [['Type', 'ID (.bol)', 'Serial étiquette', 'N° inventaire', 'Dernier nom', 'ID', 'Profil', 'Dernière config', 'Fichier', 'Vu le', '1re fois', 'Nb configs', 'État', 'Note']]
+      .concat(list.map((it) => [it.type, it.serial, it.lab || '', it.inv, it.name, it.uid, it.profile, it.net, it.file, it.last, it.first, it.seen.length, it.etat, it.note].map((v, j) => (j === 9 || j === 10 ? String(v || '').slice(0, 10) : v))));
     const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
     download('\ufeff' + csv, 'Parc_Bolero_' + new Date().toISOString().slice(0, 10) + '.csv', 'text/csv');
   };
@@ -4301,7 +4302,7 @@ PAGES.parc = () => {
         cur.seen.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
         if ((it.last || '') > (cur.last || '')) Object.assign(cur, { last: it.last, name: it.name, uid: it.uid, profile: it.profile, net: it.net, file: it.file });
         if (it.first && (!cur.first || it.first < cur.first)) cur.first = it.first;
-        for (const f2 of ['inv', 'note']) if (!cur[f2] && it[f2]) cur[f2] = it[f2];
+        for (const f2 of ['lab', 'inv', 'note']) if (!cur[f2] && it[f2]) cur[f2] = it[f2];
         if (cur.etat === 'OK' && it.etat && it.etat !== 'OK') cur.etat = it.etat;
         m++;
       }
@@ -4424,7 +4425,7 @@ const TUTO = {
     <h4>Dans l’outil</h4><p>Modifiables dans General : <b>Name</b>, <b>Enabled</b>, <b>Priority Dim</b>, <b>Input Gain</b>, <b>Output Gain</b>, <b>Mute Input / Output</b>, <b>VOX</b> (mode, seuil, hold, release). Les fonctions des 5 onglets s’affichent (fonction, destination, priorité, volume) et sont <b>conservées</b> telles quelles : les ajouter ou les modifier se fait encore dans la page web de l’antenne.</p>`,
   triggers: `<h3>Triggers</h3><p>Les GPIO du NSA : <b>input</b> = entrée (bouton, contact), <b>output</b> = sortie (lampe d'appel, relais).</p><ul><li><b>Mode Force On / Force Off</b> : forcer l'état du trigger.</li><li>Le <b>Pin Mode</b> (Off, Normal, Latching, Toggle, Auto) se règle dans IO Devices › Edit.</li><li>Les Virtual Triggers se créent dans la page web après l'import.</li></ul>`,
   logs: `<h3>System Logs</h3><p>Le journal vient des antennes en fonctionnement : rien à voir hors ligne.</p>`,
-  parc: `<h3>Parc</h3><p>Le suivi de tes beltpacks (et boîtiers NSA) par <b>numéro de série</b>, d'une prestation à l'autre.</p><h4>Comment ça marche</h4><ol><li>Sur place, après l'enregistrement des beltpacks : <b>Settings › Save Net Config</b>.</li><li>Ici : <b>Ajouter des fichiers .bol</b> (plusieurs à la fois) ou <b>Ajouter la config ouverte</b>.</li><li>Chaque serial garde son dernier nom, son ID, sa config, et l'historique (bouton du nombre de configs).</li></ol><h4>À toi de compléter</h4><p><b>N° inventaire</b> (l'étiquette sur le boîtier), <b>État</b> (OK, en réparation, HS, prêté, perdu) et une <b>Note</b>.</p><p>● = présent dans la config ouverte.</p><h4>Sauvegarde</h4><p>Le parc reste dans ce navigateur, pas dans le .bol. <b>Sauvegarder le parc</b> crée un .json à garder ou à reprendre sur un autre PC avec <b>Restaurer</b> (les deux parcs sont fusionnés).</p>`,
+  parc: `<h3>Parc</h3><p>Le suivi de tes beltpacks (et boîtiers NSA) par <b>numéro de série</b>, d'une prestation à l'autre.</p><h4>Comment ça marche</h4><ol><li>Sur place, après l'enregistrement des beltpacks : <b>Settings › Save Net Config</b>.</li><li>Ici : <b>Ajouter des fichiers .bol</b> (plusieurs à la fois) ou <b>Ajouter la config ouverte</b>.</li><li>Chaque serial garde son dernier nom, son ID, sa config, et l'historique (bouton du nombre de configs).</li></ol><h4>À toi de compléter</h4><p><b>Serial étiquette</b> (les 13 chiffres collés sur le beltpack : ils ne sont pas dans le .bol), <b>N° inventaire</b> (l'étiquette sur le boîtier), <b>État</b> (OK, en réparation, HS, prêté, perdu) et une <b>Note</b>.</p><p>● = présent dans la config ouverte.</p><h4>Sauvegarde</h4><p>Le parc reste dans ce navigateur, pas dans le .bol. <b>Sauvegarder le parc</b> crée un .json à garder ou à reprendre sur un autre PC avec <b>Restaurer</b> (les deux parcs sont fusionnés).</p>`,
   plan: `<h3>Plan d'appairage</h3><p>La liste des beltpacks à créer sur place : <b>Name</b>, <b>ID</b> et <b>Profile</b>.</p><h4>Le jour J</h4><ol><li>Registration Mode avec le bon Profile.</li><li>Enregistrer le beltpack (OTA/NFC).</li><li>Direct Edit : Name et ID depuis cette fiche.</li><li>Cocher ✓.</li></ol><h4>Beaucoup de beltpacks ?</h4><p>Enregistre-les tous dans l'ordre du plan, fais <b>Save Net Config</b>, ouvre ce fichier ici puis <b>Appliquer aux beltpacks enregistrés</b> : chacun reçoit son Name, son ID et son Profile (association par n° de série, nom, ID, sinon ordre d'enregistrement ; modifiable ligne par ligne). Ensuite Enregistrer et <b>Upload Net Config</b>.</p><p>Astuce : note au feutre l'ID sur chaque beltpack.</p>`,
   sheetio: '',
   matrix: `<h3>Matrice de routage</h3><p>Vue d'ensemble : une ligne par profil (et par beltpack si tu l'actives), une colonne par Partyline et par canal NSA.</p>

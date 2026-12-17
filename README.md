@@ -68,7 +68,7 @@ L'aperçu montre tout avant d'appliquer. Le panneau **Lecture du tableau** affic
 | IO Devices | Créer une config NSA-002A, Multicast IP, mode des 6 paires (Unused / 4-Wire split / 4-Wire / Input only / Output only), Pin Mode des GPIO |
 | Audio Channels | Nom, Input Gain, Priority Dim |
 | Triggers | Nom, Enabled, Normal / Force On / Force Off |
-| Parc | Suivi du matériel par numéro de série : les serials des beltpacks enregistrés et des NSA assignés sont lus dans les .bol sauvegardés sur l'antenne (plusieurs fichiers à la fois). Dernier nom, ID, config, historique, n° d'inventaire, état (OK, en réparation, HS, prêté, perdu) et note. Gardé dans le navigateur, sauvegarde .json et export CSV. Accessible même sans config ouverte |
+| Parc | Suivi du matériel par numéro de série : les serials des beltpacks enregistrés et des NSA assignés sont lus dans les .bol sauvegardés sur l'antenne (plusieurs fichiers à la fois). Dernier nom, ID, config, historique, serial de l'étiquette (à noter une fois), n° d'inventaire, état (OK, en réparation, HS, prêté, perdu) et note. Gardé dans le navigateur, sauvegarde .json et export CSV. Accessible même sans config ouverte |
 | Plan d'appairage | Liste Nom / User ID / Profile à imprimer ou exporter en CSV (gardée dans le navigateur). **Appliquer aux beltpacks enregistrés** : sur place, après l'enregistrement de tous les beltpacks et un Save Net Config, renomme / numérote / applique le profil à tous en un clic (association par n° de série, nom, ID ou ordre d'enregistrement) |
 
 Tous les réglages non gérés (audio des beltpacks, luminosité, quick menu, VOX…) sont **conservés tels quels**.
