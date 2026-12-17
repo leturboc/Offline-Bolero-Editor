@@ -175,11 +175,12 @@
     return list;
   }
   // valeurs par bit (ordre croissant des bits), 1 par défaut pour un bit nouvellement levé
-  function fitVals(e, oldFlags, oldVals) {
+  // force : valeurs imposées par bit (ex. nombre de touches), sinon on garde l'ancienne valeur (1 par défaut)
+  function fitVals(e, oldFlags, oldVals, force) {
     const byBit = {}; let j = 0;
     for (let b = 0; b < 8; b++) if (oldFlags & (1 << b)) byBit[b] = (oldVals || [])[j++];
     const vals = [];
-    for (let b = 0; b < 8; b++) if (e.flags & (1 << b)) vals.push(byBit[b] ?? 1);
+    for (let b = 0; b < 8; b++) if (e.flags & (1 << b)) vals.push((force && force[b]) || (byBit[b] ?? 1));
     e.vals = vals; return e;
   }
   function writeAudioUsage(w, list) {
@@ -223,11 +224,12 @@
         const key = d.type + ':' + d.id;
         let e = map.get(key);
         if (!e) { e = { type: d.type, id: d.id, z: 0, flags: 0 }; map.set(key, e); }
-        e.flags |= 0x01;
-        if (k.func === 2 && d.type === DEST.PARTYLINE) e.flags |= 0x80;
+        e.flags |= 0x01; e.nk = (e.nk || 0) + 1;
+        if (k.func === 2 && d.type === DEST.PARTYLINE) { e.flags |= 0x80; e.nt = (e.nt || 0) + 1; }
       }
     }
-    for (const [key, e] of map) { const o = old.get(key); fitVals(e, o ? o.flags : 0, o ? o.vals : []); }
+    // vu sur antenne : la valeur des bits 0x01 / 0x80 = nombre de touches (TaL) qui visent cette destination
+    for (const [key, e] of map) { const o = old.get(key); fitVals(e, o ? o.flags : 0, o ? o.vals : [], { 0: e.nk, 7: e.nt }); delete e.nk; delete e.nt; }
     return [...map.values()].filter((e) => e.flags !== 0)
       .sort((a, b) => a.type - b.type || a.id - b.id);
   }
@@ -455,12 +457,26 @@
   const FX_BITS = 0x02 | 0x08 | 0x10 | 0x20 | 0x40;
   // Onglet Audio (profil / beltpack) : positions dans la partie qui suit les onglets de fonctions (antenne 3.4.1).
   // 16 = Headset (sur un beltpack : volume actuel, non recopié depuis le profil).
+  // Les positions >= 76 sont données pour un Quick Menu de 5 entrées (défaut) : la liste du Quick Menu
+  // (@70 : nombre puis un octet par entrée) a une longueur variable et décale tout ce qui suit.
   const PROF_AUDIO_COPY = [17, 18, 19, 20, 21, 24, 25, 26, 27, 28, 29, 31, 32, 63, 82, 83, 86, 87, 88, 89, 90, 91, 92, 95, 96];
+  const QM_AT = 70, QM_DEF = 5;
+  // repère la mise en page 3.4.1 ; renvoie { shift, qm } ou null (autre firmware : on ne touche à rien)
+  function profAudioLayout(after) {
+    if (!after || after.length < 100) return null;
+    const n = after[QM_AT], e = QM_AT + 1 + n;
+    if (n > 40 || after.length < e + 30) return null;
+    // derrière la liste : 02 00 ff ff ff ff puis VOX micro (mode 0/1) ... VOX BT (mode 0/1)
+    if (after[e] !== 2 || after[e + 1] !== 0 || after[e + 6] > 1 || after[e + 15] > 1) return null;
+    return { shift: n - QM_DEF, qm: Array.from(after.slice(QM_AT + 1, e)) };
+  }
+  function profAudioPos(lay, o) { return o >= QM_AT + 1 + QM_DEF ? o + lay.shift : o; }
   function copyProfileAudio(p, bp) {
     const pf = fxSplit(p.rest), bf = fxSplit(bp.rest);
-    if (!pf || !bf || pf.after.length < 100 || bf.after.length < 100) return;
+    const pl = pf && profAudioLayout(pf.after), bl = bf && profAudioLayout(bf.after);
+    if (!pl || !bl) return;
     const po = p.rest.length - pf.after.length, bo = bp.rest.length - bf.after.length;
-    for (const o of PROF_AUDIO_COPY) bp.rest[bo + o] = p.rest[po + o];
+    for (const o of PROF_AUDIO_COPY) bp.rest[bo + profAudioPos(bl, o)] = p.rest[po + profAudioPos(pl, o)];
   }
   // décode les réglages d'un canal ; null si le format n'est pas reconnu
   function chDecode(s) {
@@ -965,7 +981,7 @@
   const api = {
     crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, clone, load, save, newFromTemplate, makeBlankTemplate,
     KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, KEY_PRIOS, KEY_ACTIONS, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
-    CH_TABS, chDecode, chEncode, chStripFx, fxSplit, fxJoin,
+    CH_TABS, chDecode, chEncode, chStripFx, fxSplit, fxJoin, profAudioLayout, profAudioPos,
     funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
     propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
     emptyKeys, nextFreeId, hex, fromHex, ipToStr, eq, nowTs,

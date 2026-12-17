@@ -1,5 +1,11 @@
 # Notes de version
 
+## En cours
+
+- **Quick Menu** : la liste est lue et affichée (profils et beltpacks).
+- **Correction** : l'onglet Audio des profils plaçait mal les réglages VOX quand le Quick Menu n'a pas 5 entrées. Les positions suivent maintenant la longueur du Quick Menu. Sur un firmware dont la mise en page n'est pas reconnue, l'onglet Audio reste conservé tel quel, sans rien modifier.
+- **Audio Usage** : quand plusieurs touches visent la même destination, le compteur est mis à jour comme sur l'antenne (2 touches TaL vers la même partyline = 2).
+
 ## 0.1.4
 
 Réglages décodés sur une antenne BL-ANT-1010-19G en firmware 3.4.1, fichier par fichier : l'outil refait à l'octet près ce que fait l'antenne.

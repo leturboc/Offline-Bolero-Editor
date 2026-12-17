@@ -49,6 +49,13 @@ Envoie-moi tous les fichiers ensemble, avec la version du firmware. Les fichiers
 
 - **E** : décodé. Les onglets de fonctions des profils sont lus, affichés et recopiés sur les beltpacks, comme sur l'antenne. Leur ajout depuis l'outil viendra avec les D bis (même format).
 
+- **F** : décodé. L'onglet Audio des profils est modifiable (niveaux, limites, RSM, VOX, Bluetooth) et recopié sur les beltpacks.
+- **G** : en partie fait (un seul fichier, tous les changements sur le BP 20). La liste du **Quick Menu** est lue et affichée. Elle a une longueur variable et décale les réglages VOX qui la suivent : l'outil en tient compte maintenant. Les octets des Rotaries et External Keys sont repérés, mais il faut savoir ce que tu as choisi pour chacun (voir **G bis**).
+
+### G bis. Pour décoder les Rotaries et External Keys
+
+Dans le fichier G, sur le BP 20, 4 octets ont changé (avant → après) : `80 → 01`, `80 → 40`, `00 → 01`, `02 → 03`. Pour les relier aux réglages, il me faut ce que tu as mis dans Rotary 1, Rotary 2, External Key 1 (Mode et touche), et les 2 entrées du Quick Menu dans l'ordre. Une capture des onglets Rotaries et Quick Menu du BP 20 suffit.
+
 ### D bis. Pour pouvoir ajouter des fonctions de canal depuis l'outil
 
 | ✓ | Fichier | Sur IN 1 (PRGM) ou OUT 2 (TO PRESENTATEUR) |

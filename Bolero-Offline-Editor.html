@@ -444,11 +444,12 @@ table.rt.keys td{font-size:12px}
     return list;
   }
   // valeurs par bit (ordre croissant des bits), 1 par défaut pour un bit nouvellement levé
-  function fitVals(e, oldFlags, oldVals) {
+  // force : valeurs imposées par bit (ex. nombre de touches), sinon on garde l'ancienne valeur (1 par défaut)
+  function fitVals(e, oldFlags, oldVals, force) {
     const byBit = {}; let j = 0;
     for (let b = 0; b < 8; b++) if (oldFlags & (1 << b)) byBit[b] = (oldVals || [])[j++];
     const vals = [];
-    for (let b = 0; b < 8; b++) if (e.flags & (1 << b)) vals.push(byBit[b] ?? 1);
+    for (let b = 0; b < 8; b++) if (e.flags & (1 << b)) vals.push((force && force[b]) || (byBit[b] ?? 1));
     e.vals = vals; return e;
   }
   function writeAudioUsage(w, list) {
@@ -492,11 +493,12 @@ table.rt.keys td{font-size:12px}
         const key = d.type + ':' + d.id;
         let e = map.get(key);
         if (!e) { e = { type: d.type, id: d.id, z: 0, flags: 0 }; map.set(key, e); }
-        e.flags |= 0x01;
-        if (k.func === 2 && d.type === DEST.PARTYLINE) e.flags |= 0x80;
+        e.flags |= 0x01; e.nk = (e.nk || 0) + 1;
+        if (k.func === 2 && d.type === DEST.PARTYLINE) { e.flags |= 0x80; e.nt = (e.nt || 0) + 1; }
       }
     }
-    for (const [key, e] of map) { const o = old.get(key); fitVals(e, o ? o.flags : 0, o ? o.vals : []); }
+    // vu sur antenne : la valeur des bits 0x01 / 0x80 = nombre de touches (TaL) qui visent cette destination
+    for (const [key, e] of map) { const o = old.get(key); fitVals(e, o ? o.flags : 0, o ? o.vals : [], { 0: e.nk, 7: e.nt }); delete e.nk; delete e.nt; }
     return [...map.values()].filter((e) => e.flags !== 0)
       .sort((a, b) => a.type - b.type || a.id - b.id);
   }
@@ -724,12 +726,26 @@ table.rt.keys td{font-size:12px}
   const FX_BITS = 0x02 | 0x08 | 0x10 | 0x20 | 0x40;
   // Onglet Audio (profil / beltpack) : positions dans la partie qui suit les onglets de fonctions (antenne 3.4.1).
   // 16 = Headset (sur un beltpack : volume actuel, non recopié depuis le profil).
+  // Les positions >= 76 sont données pour un Quick Menu de 5 entrées (défaut) : la liste du Quick Menu
+  // (@70 : nombre puis un octet par entrée) a une longueur variable et décale tout ce qui suit.
   const PROF_AUDIO_COPY = [17, 18, 19, 20, 21, 24, 25, 26, 27, 28, 29, 31, 32, 63, 82, 83, 86, 87, 88, 89, 90, 91, 92, 95, 96];
+  const QM_AT = 70, QM_DEF = 5;
+  // repère la mise en page 3.4.1 ; renvoie { shift, qm } ou null (autre firmware : on ne touche à rien)
+  function profAudioLayout(after) {
+    if (!after || after.length < 100) return null;
+    const n = after[QM_AT], e = QM_AT + 1 + n;
+    if (n > 40 || after.length < e + 30) return null;
+    // derrière la liste : 02 00 ff ff ff ff puis VOX micro (mode 0/1) ... VOX BT (mode 0/1)
+    if (after[e] !== 2 || after[e + 1] !== 0 || after[e + 6] > 1 || after[e + 15] > 1) return null;
+    return { shift: n - QM_DEF, qm: Array.from(after.slice(QM_AT + 1, e)) };
+  }
+  function profAudioPos(lay, o) { return o >= QM_AT + 1 + QM_DEF ? o + lay.shift : o; }
   function copyProfileAudio(p, bp) {
     const pf = fxSplit(p.rest), bf = fxSplit(bp.rest);
-    if (!pf || !bf || pf.after.length < 100 || bf.after.length < 100) return;
+    const pl = pf && profAudioLayout(pf.after), bl = bf && profAudioLayout(bf.after);
+    if (!pl || !bl) return;
     const po = p.rest.length - pf.after.length, bo = bp.rest.length - bf.after.length;
-    for (const o of PROF_AUDIO_COPY) bp.rest[bo + o] = p.rest[po + o];
+    for (const o of PROF_AUDIO_COPY) bp.rest[bo + profAudioPos(bl, o)] = p.rest[po + profAudioPos(pl, o)];
   }
   // décode les réglages d'un canal ; null si le format n'est pas reconnu
   function chDecode(s) {
@@ -1234,7 +1250,7 @@ table.rt.keys td{font-size:12px}
   const api = {
     crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, clone, load, save, newFromTemplate, makeBlankTemplate,
     KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, KEY_PRIOS, KEY_ACTIONS, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
-    CH_TABS, chDecode, chEncode, chStripFx, fxSplit, fxJoin,
+    CH_TABS, chDecode, chEncode, chStripFx, fxSplit, fxJoin, profAudioLayout, profAudioPos,
     funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
     propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
     emptyKeys, nextFreeId, hex, fromHex, ipToStr, eq, nowTs,
@@ -3493,7 +3509,8 @@ function fxListHtml(tabs, usage, t) {
 function fxTabHtml(e, t) { const f = e.ok && C.fxSplit(e.rest); return f ? fxListHtml(f.tabs, e.audio, t) : keepTab(TAB_NAMES[t]); }
 // Onglet Audio d'un profil / beltpack : valeurs lues (positions trouvées sur antenne 3.4.1, à confirmer)
 function profAudioHtml(e, isBp) {
-  const f = C.fxSplit(e.rest); if (!f || f.after.length < 100) return keepTab(TAB_NAMES.audio);
+  const f = C.fxSplit(e.rest), lay = f && C.profAudioLayout(f.after); if (!lay) return keepTab(TAB_NAMES.audio);
+  const P = (o) => C.profAudioPos(lay, o);
   const a = f.after, db = (o) => s8(a[o]) + ' dB', lim = (o, z) => (a[o] === 0x80 ? z : s8(a[o]) + ' dB'), u16 = (o) => (a[o] << 8) | a[o + 1];
   const vox = (o) => (a[o] === 0 ? 'Off' : a[o] === 1 ? 'Standard' : 'mode ' + a[o]);
   const ed = !isBp;
@@ -3509,13 +3526,19 @@ function profAudioHtml(e, isBp) {
   </div><div>
     ${grp('Speaker', n('Volume', 17, -60, 12))}
     ${grp('RSM', n('RSM Volume', 31, -60, 12) + n('RSM Headset Delta', 32, -60, 12))}
-    ${grp('Microphone VOX', vm('VOX Mode', 82) + n('Threshold', 83, -72, 0) + ms('Hold Time', 86) + ms('Release Time', 88) + ng('Noise Gate', 90))}
-    ${grp('BT/Line Input VOX Dim', vm('VOX Mode', 91) + n('Threshold', 92, -72, 0) + ms('Hold Time', 95) + nl('Dim Level', 63, -72, 0, 'Mute'))}
+    ${grp('Microphone VOX', vm('VOX Mode', P(82)) + n('Threshold', P(83), -72, 0) + ms('Hold Time', P(86)) + ms('Release Time', P(88)) + ng('Noise Gate', P(90)))}
+    ${grp('BT/Line Input VOX Dim', vm('VOX Mode', P(91)) + n('Threshold', P(92), -72, 0) + ms('Hold Time', P(95)) + nl('Dim Level', 63, -72, 0, 'Mute'))}
     ${grp('Bluetooth', n('Mobile/PC Volume', 25, -60, 12))}
   </div></div><p class="note">Filtres, Echo Suppression, Speaker Enable, Plug/Unplug et BT State sont conservés tels quels (pas encore décodés).</p>`;
 }
+// Quick Menu : liste lue dans le fichier (lecture seule)
+function qmHtml(e) {
+  const f = e.ok && C.fxSplit(e.rest), lay = f && C.profAudioLayout(f.after); if (!lay) return keepTab(TAB_NAMES.qm);
+  return grp('Quick Menu (lu dans le fichier)', lay.qm.length ? `<table class="dt"><tr><th>#</th><th>Entrée</th></tr>${lay.qm.map((id, i) => `<tr><td>${i + 1}</td><td>${esc(C.destName(cfg, { type: 4, id }) || 'n°' + id)}</td></tr>`).join('')}</table>` : '<p class="note">Quick Menu vide.</p>')
+    + '<p class="note">Conservé tel quel dans le .bol. Le modifier se fait encore dans la page web de l\'antenne.</p>';
+}
 function bindProfAudio(p, body, mark) {
-  const f = C.fxSplit(p.rest); if (!f || f.after.length < 100) return;
+  const f = C.fxSplit(p.rest); if (!f || !C.profAudioLayout(f.after)) return;
   const base = p.rest.length - f.after.length, R = p.rest;
   $$('[data-pa]', body).forEach((el) => el.onchange = () => {
     const o = +el.dataset.pa; if (el.value === '' && el.dataset.z) return;
@@ -3547,6 +3570,7 @@ function editBp(i) {
       if (t === 'au') return audioUsageTab(b, body);
       if (FX_TAB_IDS.includes(t) && b.ok) { body.innerHTML = fxTabHtml(b, t) + '<p class="note">Sur un beltpack, ces fonctions viennent de son profil.</p>'; return; }
       if (t === 'audio' && b.ok) { body.innerHTML = profAudioHtml(b, true); return; }
+      if (t === 'qm' && b.ok) { body.innerHTML = qmHtml(b); return; }
       if (t !== 'general') { body.innerHTML = keepTab(TAB_NAMES[t]); return; }
       body.innerHTML = `<div class="cols"><div>
         ${grp('Name', fr('Name', `<input type="text" id="bN" maxlength="24" value="${esc(b.name)}">`) + fr('User Id', `<input type="number" id="bU" min="0" max="999" value="${b.uid}">`))}
@@ -3609,6 +3633,7 @@ function editProfile(id) {
       if (t === 'au') return audioUsageTab(p, body);
       if (FX_TAB_IDS.includes(t)) { body.innerHTML = fxTabHtml(p, t); return; }
       if (t === 'audio' && p.ok) { body.innerHTML = profAudioHtml(p, false); bindProfAudio(p, body, mark); return; }
+      if (t === 'qm' && p.ok) { body.innerHTML = qmHtml(p); return; }
       if (t !== 'general') { body.innerHTML = keepTab(TAB_NAMES[t]); return; }
       body.innerHTML = `<div class="cols"><div>
         ${grp('General', fr('Profil Name', `<input type="text" id="pN" maxlength="24" value="${esc(p.name)}">`) + fr('Profil Id', `<span class="ro">${p.id}</span>`) + fr('Headset Type, Display Mode, Language…', '<span class="ro">conservés</span>'))}
