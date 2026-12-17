@@ -92,6 +92,7 @@ Tous les réglages non gérés (audio des beltpacks, luminosité, quick menu, VO
   - `node test/roundtrip.mjs dossier/` : relecture/réécriture à l'identique.
   - `node test/consistency.mjs dossier/` : recalculs + modifications + relecture.
   - `node test/fuzz-core.cjs 1 fichiers.bol` : milliers de modifications au hasard, enregistrées et relues.
+- [`docs/protocole-tests-reglages.md`](docs/protocole-tests-reglages.md) : tests à faire sur une antenne pour décoder les réglages encore en lecture seule.
 - `node test/event-preset.cjs 1` : créateur de config, modèles fournis + 200 modèles au hasard ; chaque config doit se relire sans avertissement et redonner les mêmes touches.
 - `node test/fuzz-infer.cjs 1` : matrices au hasard ; vérifie que personne n'entend qui il ne doit pas et que tout est couvert ou signalé.
 
