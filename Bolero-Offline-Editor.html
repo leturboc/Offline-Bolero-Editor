@@ -3481,6 +3481,23 @@ function fxListHtml(tabs, usage, t) {
     + '<p class="note">Conservées telles quelles dans le .bol. Les ajouter ou les modifier se fait encore dans la page web de l\'antenne.</p>';
 }
 function fxTabHtml(e, t) { const f = e.ok && C.fxSplit(e.rest); return f ? fxListHtml(f.tabs, e.audio, t) : keepTab(TAB_NAMES[t]); }
+// Onglet Audio d'un profil / beltpack : valeurs lues (positions trouvées sur antenne 3.4.1, à confirmer)
+function profAudioHtml(e, isBp) {
+  const f = C.fxSplit(e.rest); if (!f || f.after.length < 100) return keepTab(TAB_NAMES.audio);
+  const a = f.after, db = (o) => s8(a[o]) + ' dB', lim = (o, z) => (a[o] === 0x80 ? z : s8(a[o]) + ' dB'), u16 = (o) => (a[o] << 8) | a[o + 1];
+  const vox = (o) => (a[o] === 0 ? 'Off' : a[o] === 1 ? 'Standard' : 'mode ' + a[o]);
+  const row = (l, v) => fr(l, `<span class="ro">${v}</span>`);
+  return `<div class="infbox" style="margin:0 0 12px">Valeurs <b>lues</b> dans le fichier (lecture seule pour l'instant). Compare avec la page web : si tout correspond, ces réglages deviendront modifiables.${isBp ? ' Sur un beltpack, Headset est le volume actuel du casque.' : ''}</div><div class="cols"><div>
+    ${grp('Levels', row('Headset', db(16)) + row('Sidetone', db(18)) + row('Headset Microphone', db(19)) + row('Internal Microphone', db(20)) + row('Line Input', db(21)) + row('Priority Dim', db(28)))}
+    ${grp('Limits', row('Headset Lower Volume Limit', lim(24, 'Mute')) + row('Speaker Lower Volume Limit', lim(26, 'Mute')) + row('Microphone Limiter', lim(27, 'Off')) + row('Headset Limiter', lim(29, 'Off')))}
+  </div><div>
+    ${grp('Speaker', row('Volume', db(17)))}
+    ${grp('RSM', row('RSM Volume', db(31)) + row('RSM Headset Delta', db(32)))}
+    ${grp('Microphone VOX', row('VOX Mode', vox(82)) + row('Threshold', db(83)) + row('Hold Time', u16(86) + ' ms') + row('Release Time', u16(88) + ' ms') + row('Noise Gate', a[90] ? 'ON' : 'OFF'))}
+    ${grp('BT/Line Input VOX Dim', row('VOX Mode', vox(91)) + row('Threshold', db(92)) + row('Hold Time', u16(95) + ' ms') + row('Dim Level', lim(63, 'Mute')))}
+    ${grp('Bluetooth', row('Mobile/PC Volume', db(25)))}
+  </div></div><p class="note">Filtres, Echo Suppression, Speaker Enable, Plug/Unplug et BT State sont conservés tels quels (pas encore décodés).</p>`;
+}
 const TAB_NAMES = { audio: 'Audio (niveaux, filtres, VOX, Bluetooth)', rot: 'Rotaries', qm: 'Quick Menu', ao: 'Always-On', trig: 'Trigger', ot: 'On-Talk', onb: 'On-Notification/Beep', ov: 'On-VOX', ur: 'User Rights' };
 function editBp(i) {
   openAdd.clear();
@@ -3496,6 +3513,7 @@ function editBp(i) {
       if (t === 'keys') return keysTab(b, body, mark, redraw);
       if (t === 'au') return audioUsageTab(b, body);
       if (FX_TAB_IDS.includes(t) && b.ok) { body.innerHTML = fxTabHtml(b, t) + '<p class="note">Sur un beltpack, ces fonctions viennent de son profil.</p>'; return; }
+      if (t === 'audio' && b.ok) { body.innerHTML = profAudioHtml(b, true); return; }
       if (t !== 'general') { body.innerHTML = keepTab(TAB_NAMES[t]); return; }
       body.innerHTML = `<div class="cols"><div>
         ${grp('Name', fr('Name', `<input type="text" id="bN" maxlength="24" value="${esc(b.name)}">`) + fr('User Id', `<input type="number" id="bU" min="0" max="999" value="${b.uid}">`))}
@@ -3557,6 +3575,7 @@ function editProfile(id) {
       if (t === 'keys') return keysTab(p, body, mark, redraw);
       if (t === 'au') return audioUsageTab(p, body);
       if (FX_TAB_IDS.includes(t)) { body.innerHTML = fxTabHtml(p, t); return; }
+      if (t === 'audio' && p.ok) { body.innerHTML = profAudioHtml(p, false); return; }
       if (t !== 'general') { body.innerHTML = keepTab(TAB_NAMES[t]); return; }
       body.innerHTML = `<div class="cols"><div>
         ${grp('General', fr('Profil Name', `<input type="text" id="pN" maxlength="24" value="${esc(p.name)}">`) + fr('Profil Id', `<span class="ro">${p.id}</span>`) + fr('Headset Type, Display Mode, Language…', '<span class="ro">conservés</span>'))}
@@ -3668,7 +3687,7 @@ function editAudio(i) {
       const voxOpts = [[0, 'Off'], [1, 'Standard']]; if (S[T] > 1) voxOpts.push([S[T], 'Mode ' + S[T] + ' (conservé)']);
       body.innerHTML = `<div class="cols"><div>
         ${grp('General', fr('Name', `<input type="text" id="aN" maxlength="24" value="${esc(c.name)}">`) + fr('Type', `<span class="ro">${C.DEST_LABEL[c.type]}</span>`) + fr('Enabled', `<input type="checkbox" data-bit="1" ${bit(1)}>`) + (c.type !== 5 ? fr('Priority Dim', num('aD', s8(S[3]), -72, 0, 'dB')) : ''))}
-        ${c.type !== 6 ? grp('VOX', fr('VOX Mode', `<select id="aVm">${voxOpts.map(([v, l]) => `<option value="${v}" ${S[T] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`) + fr('Threshold', num('aVt', s8(S[T + 1]), -60, 0, 'dB')) + fr('Hold Time', num('aVh', u16(T + 4), 0, 5000, 'ms')) + fr('Release Time', num('aVr', u16(T + 6), 0, 5000, 'ms')) + fr('Noise Gate', '<span class="ro">conservé</span>')) : ''}
+        ${c.type !== 6 ? grp('VOX', fr('VOX Mode', `<select id="aVm">${voxOpts.map(([v, l]) => `<option value="${v}" ${S[T] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`) + fr('Threshold', num('aVt', s8(S[T + 1]), -60, 0, 'dB')) + fr('Hold Time', num('aVh', u16(T + 4), 0, 5000, 'ms')) + fr('Release Time', num('aVr', u16(T + 6), 0, 5000, 'ms')) + fr('Noise Gate', `<input type="checkbox" id="aNg" ${S[T + 8] ? 'checked' : ''}>`)) : ''}
       </div><div>
         ${c.type !== 6 ? grp('Input', fr('Input Gain', num('aG', s8(S[1]), -12, 12, 'dB')) + fr('Mute Input', `<input type="checkbox" data-bit="8" ${bit(8)}>`)) : ''}
         ${c.type !== 5 ? grp('Output', fr('Output Gain', num('aO', s8(S[2]), -60, 12, 'dB')) + fr('Mute Output', `<input type="checkbox" data-bit="16" ${bit(16)}>`)) : ''}
@@ -3683,6 +3702,7 @@ function editAudio(i) {
       setNum('aVh', 0, 5000, (v) => { S[T + 4] = v >> 8; S[T + 5] = v & 0xff; });
       setNum('aVr', 0, 5000, (v) => { S[T + 6] = v >> 8; S[T + 7] = v & 0xff; });
       if ($('#aVm', body)) $('#aVm', body).onchange = (e) => { S[T] = +e.target.value; mark(); };
+      if ($('#aNg', body)) $('#aNg', body).onchange = (e) => { S[T + 8] = e.target.checked ? 1 : 0; mark(); };
       $$('[data-bit]', body).forEach((el) => el.onchange = () => { const m = +el.dataset.bit; S[0] = el.checked ? S[0] | m : S[0] & ~m; mark(); });
     },
   });
