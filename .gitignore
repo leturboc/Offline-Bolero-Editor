@@ -2,3 +2,11 @@
 *.bol
 !src/template-blank.bol
 node_modules/
+
+# fichiers de travail et données de config : jamais sur le dépôt public
+/*.png
+/*.jpg
+/*.bol
+/*.pdf
+/*.json
+/*.csv
