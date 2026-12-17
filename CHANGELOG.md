@@ -13,6 +13,11 @@
 - Avant, un canal avec une fonction (par exemple un Always-On console › enceinte) rendait toute la page Audio Channels non modifiable. C'est corrigé.
 - Quand on supprime un beltpack, une partyline ou une NSA, les fonctions de canal qui le visaient sont retirées aussi, comme pour les touches.
 
+**Profils et beltpacks : onglets de fonctions décodés**
+- Always-On, Trigger (avec le trigger source), On-Incoming Talk, On-Notification/Beep et On-VOX s'affichent dans Edit Profile et Edit Beltpack. Ils sont conservés tels quels.
+- Quand un profil est appliqué à un beltpack, ses onglets de fonctions et l'Audio Usage correspondant sont recopiés aussi, comme le fait l'antenne. Vérifié octet par octet sur un fichier d'antenne.
+- Supprimer une partyline, un beltpack ou une NSA retire aussi les fonctions de profil qui les visaient.
+
 **Correction importante**
 - Deux cas de beltpack étaient mal relus. Ce sont un beltpack dont une touche a une action « touche mutée » autre que Unmute, et un beltpack appelé directement par un autre (Talk vers un beltpack). Pour ces beltpacks, les touches affichées étaient fausses, et les modifier pouvait écrire un fichier incohérent. C'est corrigé, avec un contrôle de plausibilité de chaque touche à la lecture. Si tu as modifié dans l'outil les touches d'un tel beltpack, refais la manipulation avec cette version.
 

@@ -47,6 +47,8 @@ Envoie-moi tous les fichiers ensemble, avec la version du firmware. Les fichiers
 
 - **D** : décodé. Enabled, gains, mutes, Priority Dim et VOX sont modifiables. Les onglets de fonctions sont lus et affichés. Il manque encore le Noise Gate, et la correspondance entre les bits de l'Audio Usage et chaque onglet (pour pouvoir ajouter une fonction depuis l'outil).
 
+- **E** : décodé. Les onglets de fonctions des profils sont lus, affichés et recopiés sur les beltpacks, comme sur l'antenne. Leur ajout depuis l'outil viendra avec les D bis (même format).
+
 ### D bis. Pour pouvoir ajouter des fonctions de canal depuis l'outil
 
 | ✓ | Fichier | Sur IN 1 (PRGM) ou OUT 2 (TO PRESENTATEUR) |

@@ -687,21 +687,47 @@ table.rt.keys td{font-size:12px}
   //  queue 10 octets : VOX Mode, Threshold (dB), ?, ?, Hold (ms u16), Release (ms u16), 00 01
   const CH_TABS = ['Always-On', 'Trigger', 'On-Incoming Talk', 'On-Notification/Beep', 'On-VOX'];
   const FX_EXTRA = { 7: 5 };
+  // Onglets de fonctions : 5 listes u8 n × entrée. Onglet Trigger : l'entrée commence par le trigger source (type u8 + id u16).
+  // Entrée : func, prio, type, id u16 (+ 5 octets pour la fonction 7, Notification / Beep).
+  function readFxTabs(r) {
+    const tabs = [];
+    for (let t = 0; t < 5; t++) {
+      const l = []; const n = r.u8();
+      for (let i = 0; i < n; i++) {
+        const fx = {};
+        if (t === 1) fx.src = { type: r.u8(), id: r.u16() };
+        fx.func = r.u8(); fx.prio = r.u8(); fx.type = r.u8(); fx.id = r.u16(); fx.extra = r.bytes(FX_EXTRA[fx.func] || 0);
+        if (fx.func > 15 || fx.prio > 2 || fx.type > 8) throw new Error('fonction illisible');
+        l.push(fx);
+      }
+      tabs.push(l);
+    }
+    return tabs;
+  }
+  function writeFxTabs(w, tabs) {
+    tabs.forEach((l, t) => { w.u8(l.length); for (const fx of l) { if (t === 1) { w.u8(fx.src.type); w.u16(fx.src.id); } w.u8(fx.func); w.u8(fx.prio); w.u8(fx.type); w.u16(fx.id); w.bytes(fx.extra || []); } });
+  }
   function readChannelSettings(r) {
     const start = r.p;
     r.bytes(4);
     const nu = r.u8(); for (let i = 0; i < nu; i++) { r.u8(); r.u16(); r.u16(); const f = r.u8(); r.bytes(popcount(f)); }
-    for (let t = 0; t < 5; t++) { const n = r.u8(); for (let i = 0; i < n; i++) { const func = r.u8(); r.u8(); r.u8(); r.u16(); r.bytes(FX_EXTRA[func] || 0); } }
+    readFxTabs(r);
     r.bytes(10);
     return r.b.slice(start, r.p);
   }
+  // Profils et beltpacks : le bloc "rest" (après les touches) commence par les 5 onglets de fonctions.
+  function fxSplit(rest) {
+    try { const r = new Reader(rest); const tabs = readFxTabs(r); return { tabs, after: rest.slice(r.p) }; } catch (e) { return null; }
+  }
+  function fxJoin(tabs, after) { const w = new Writer(); writeFxTabs(w, tabs); w.bytes(after); return w.out(); }
+  // bits de l'Audio Usage posés par les onglets (vus sur antenne : 0x02 Always-On, 0x08 Trigger, 0x40 On-VOX ; 0x10 et 0x20 supposés)
+  const FX_BITS = 0x02 | 0x08 | 0x10 | 0x20 | 0x40;
   // décode les réglages d'un canal ; null si le format n'est pas reconnu
   function chDecode(s) {
     try {
       const r = new Reader(s); const head = r.bytes(4); const usage = [];
       const nu = r.u8(); for (let i = 0; i < nu; i++) { const e = { type: r.u8(), id: r.u16(), z: r.u16(), flags: r.u8() }; e.vals = Array.from(r.bytes(popcount(e.flags))); usage.push(e); }
-      const tabs = [];
-      for (let t = 0; t < 5; t++) { const l = []; const n = r.u8(); for (let i = 0; i < n; i++) { const fx = { func: r.u8(), prio: r.u8(), type: r.u8(), id: r.u16() }; fx.extra = r.bytes(FX_EXTRA[fx.func] || 0); l.push(fx); } tabs.push(l); }
+      const tabs = readFxTabs(r);
       const tail = r.bytes(10);
       if (r.left || tail[9] !== 1) return null;
       return { head, usage, tabs, tail };
@@ -710,7 +736,7 @@ table.rt.keys td{font-size:12px}
   function chEncode(d) {
     const w = new Writer(); w.bytes(d.head);
     w.u8(d.usage.length); for (const e of d.usage) { w.u8(e.type); w.u16(e.id); w.u16(e.z); w.u8(e.flags); w.bytes(e.vals); }
-    for (const l of d.tabs) { w.u8(l.length); for (const fx of l) { w.u8(fx.func); w.u8(fx.prio); w.u8(fx.type); w.u16(fx.id); w.bytes(fx.extra || []); } }
+    writeFxTabs(w, d.tabs);
     w.bytes(d.tail); return w.out();
   }
   // retire les fonctions et l'Audio Usage d'un canal (pour une copie vers un autre réseau)
@@ -885,6 +911,8 @@ table.rt.keys td{font-size:12px}
       if (!e.ok) return;
       for (const k of e.keys) if (k.dests.some((d) => d.type && pred(d))) { k.func = 0; k.mode = 0; k.prio = 0; k.group = 0; k.action = 1; k.dests = [{ type: 0, id: 0 }]; }
       e.audio = e.audio.filter((a) => !pred(a));
+      const fx = fxSplit(e.rest); const hit = (x) => (x.type && pred(x)) || (x.src && pred(x.src));
+      if (fx && fx.tabs.some((l) => l.some(hit))) e.rest = fxJoin(fx.tabs.map((l) => l.filter((x) => !hit(x))), fx.after);
     };
     if (cfg.profiles) cfg.profiles.list.forEach(scrub);
     if (cfg.beltpacks) cfg.beltpacks.list.forEach(scrub);
@@ -934,7 +962,23 @@ table.rt.keys td{font-size:12px}
   function applyProfileToBeltpack(cfg, bp, profileId) {
     bp.profile = profileId;
     const p = cfg.profiles && cfg.profiles.list.find((x) => x.id === profileId);
-    if (p && p.ok && bp.ok) { bp.keys = JSON.parse(JSON.stringify(p.keys)); bp.audio = rebuildAudioUsage(bp.audio, bp.keys); }
+    if (p && p.ok && bp.ok) {
+      bp.keys = JSON.parse(JSON.stringify(p.keys));
+      const pf = fxSplit(p.rest), bf = fxSplit(bp.rest);
+      if (pf && bf) {
+        bp.rest = fxJoin(JSON.parse(JSON.stringify(pf.tabs, (k, v) => (v instanceof Uint8Array ? Array.from(v) : v))), bf.after);
+        // Audio Usage : bits des onglets repris du profil, autres bits (appel entrant…) gardés
+        const m = new Map();
+        for (const a of bp.audio) { const f = a.flags & ~FX_BITS; if (f) m.set(a.type + ':' + a.id, fitVals(Object.assign({}, a, { flags: f }), a.flags, a.vals)); }
+        for (const a of p.audio) {
+          const f = a.flags & FX_BITS; if (!f) continue;
+          const k = a.type + ':' + a.id, o = m.get(k);
+          if (o) { const of = o.flags, ov = o.vals; o.flags |= f; o.z = a.z; fitVals(o, of, ov); } else m.set(k, fitVals(Object.assign({}, a, { flags: f }), a.flags, a.vals));
+        }
+        bp.audio = [...m.values()];
+      }
+      bp.audio = rebuildAudioUsage(bp.audio, bp.keys);
+    }
   }
   function propagateProfile(cfg, profile) {
     if (!cfg.beltpacks) return 0; let n = 0;
@@ -1180,7 +1224,7 @@ table.rt.keys td{font-size:12px}
   const api = {
     crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, clone, load, save, newFromTemplate, makeBlankTemplate,
     KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, KEY_PRIOS, KEY_ACTIONS, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
-    CH_TABS, chDecode, chEncode, chStripFx,
+    CH_TABS, chDecode, chEncode, chStripFx, fxSplit, fxJoin,
     funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
     propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
     emptyKeys, nextFreeId, hex, fromHex, ipToStr, eq, nowTs,
@@ -3427,6 +3471,16 @@ function infoBp(i) {
 }
 const ENTITY_TABS = (extra = []) => [{ id: 'general', label: 'General' }, { id: 'audio', label: 'Audio', ro: true }, { id: 'keys', label: 'Keys' }, { id: 'rot', label: 'Rotaries', ro: true }, { id: 'qm', label: 'Quick Menu', ro: true },
   { id: 'ao', label: 'Always-On', ro: true }, { id: 'trig', label: 'Trigger', ro: true }, { id: 'ot', label: 'On-Talk', ro: true }, { id: 'onb', label: 'On-Notification/Beep', ro: true }, { id: 'ov', label: 'On-VOX', ro: true }, { id: 'au', label: 'Audio Usage' }, ...extra];
+const FX_TAB_IDS = ['ao', 'trig', 'ot', 'onb', 'ov'];
+// liste des fonctions d'un onglet (profil, beltpack ou canal), en lecture
+function fxListHtml(tabs, usage, t) {
+  const l = tabs[FX_TAB_IDS.indexOf(t)] || [];
+  const vol = (x) => { const u = (usage || []).find((v) => v.type === x.type && v.id === x.id); return u && ![7, 8].includes(x.type) ? s8(u.z >> 8) + ' dB' : '—'; };
+  const trig = t === 'trig';
+  return grp('Fonctions (lues dans le fichier)', l.length ? `<table class="dt"><tr>${trig ? '<th>Trigger</th>' : ''}<th>Fonction</th><th>Destination / Source</th><th>Priority</th><th>Volume</th></tr>${l.map((x) => `<tr>${trig ? `<td>${esc(C.destName(cfg, x.src) || '—')}</td>` : ''}<td>${esc(C.funcInfo(cfg, x.func).label.replace(' (conservée)', ''))}</td><td>${esc(C.destName(cfg, x) || '—')}</td><td>${C.KEY_PRIOS[x.prio] || x.prio}</td><td>${vol(x)}</td></tr>`).join('')}</table>` : '<p class="note">Aucune fonction.</p>')
+    + '<p class="note">Conservées telles quelles dans le .bol. Les ajouter ou les modifier se fait encore dans la page web de l\'antenne.</p>';
+}
+function fxTabHtml(e, t) { const f = e.ok && C.fxSplit(e.rest); return f ? fxListHtml(f.tabs, e.audio, t) : keepTab(TAB_NAMES[t]); }
 const TAB_NAMES = { audio: 'Audio (niveaux, filtres, VOX, Bluetooth)', rot: 'Rotaries', qm: 'Quick Menu', ao: 'Always-On', trig: 'Trigger', ot: 'On-Talk', onb: 'On-Notification/Beep', ov: 'On-VOX', ur: 'User Rights' };
 function editBp(i) {
   openAdd.clear();
@@ -3441,6 +3495,7 @@ function editBp(i) {
       if (t === 'keys' || t === 'au') { if (!b.ok) { body.innerHTML = '<div class="keep">Les touches de ce beltpack ne sont pas lisibles (format non reconnu) : elles sont conservées telles quelles.</div>'; return; } }
       if (t === 'keys') return keysTab(b, body, mark, redraw);
       if (t === 'au') return audioUsageTab(b, body);
+      if (FX_TAB_IDS.includes(t) && b.ok) { body.innerHTML = fxTabHtml(b, t) + '<p class="note">Sur un beltpack, ces fonctions viennent de son profil.</p>'; return; }
       if (t !== 'general') { body.innerHTML = keepTab(TAB_NAMES[t]); return; }
       body.innerHTML = `<div class="cols"><div>
         ${grp('Name', fr('Name', `<input type="text" id="bN" maxlength="24" value="${esc(b.name)}">`) + fr('User Id', `<input type="number" id="bU" min="0" max="999" value="${b.uid}">`))}
@@ -3501,6 +3556,7 @@ function editProfile(id) {
       const p = P.find((x) => x.id === k);
       if (t === 'keys') return keysTab(p, body, mark, redraw);
       if (t === 'au') return audioUsageTab(p, body);
+      if (FX_TAB_IDS.includes(t)) { body.innerHTML = fxTabHtml(p, t); return; }
       if (t !== 'general') { body.innerHTML = keepTab(TAB_NAMES[t]); return; }
       body.innerHTML = `<div class="cols"><div>
         ${grp('General', fr('Profil Name', `<input type="text" id="pN" maxlength="24" value="${esc(p.name)}">`) + fr('Profil Id', `<span class="ro">${p.id}</span>`) + fr('Headset Type, Display Mode, Language…', '<span class="ro">conservés</span>'))}
@@ -3602,10 +3658,8 @@ function editAudio(i) {
         return;
       }
       if (t !== 'g') {
-        const dec = C.chDecode(c.settings), ti = ['ao', 'trig', 'ot', 'onb', 'ov'].indexOf(t);
-        const fxl = dec && ti >= 0 ? dec.tabs[ti] : null;
-        const vol = (x) => { const u = dec.usage.find((v) => v.type === x.type && v.id === x.id); return u ? (s8(u.z >> 8)) + ' dB' : '—'; };
-        const fxHtml = fxl ? grp('Fonctions de ce canal (lues dans le fichier)', fxl.length ? `<table class="dt"><tr><th>Fonction</th><th>Destination / Source</th><th>Priority</th><th>Volume</th></tr>${fxl.map((x) => `<tr><td>${esc(C.funcInfo(cfg, x.func).label.replace(' (conservée)', ''))}</td><td>${esc(C.destName(cfg, x) || '—')}</td><td>${C.KEY_PRIOS[x.prio] || x.prio}</td><td>${[7, 8].includes(x.type) ? '—' : vol(x)}</td></tr>`).join('')}</table>` : '<p class="note">Aucune fonction.</p>') + '<p class="note">Conservées telles quelles dans le .bol. Les ajouter ou les modifier se fait encore dans la page web de l\'antenne.</p>' : '';
+        const dec = C.chDecode(c.settings);
+        const fxHtml = dec && FX_TAB_IDS.includes(t) ? fxListHtml(dec.tabs, dec.usage, t) : '';
         body.innerHTML = `<div class="infbox" style="margin:0 0 12px">${AUDIO_TAB_HELP[t] || ''}<br>${AUDIO_RULES[c.type] || ''} Jusqu'à 5 fonctions, chacune avec priorité (High / Standard / Low) et volume. Listen force le micro de la source à s'ouvrir ; Monitor n'écoute que quand elle parle.</div>` + (fxHtml || keepTab(TAB_NAMES[t] || t)); return; }
       const S = c.settings, T = S.length - 10; // queue VOX : T+0 mode, T+1 seuil, T+4..5 hold, T+6..7 release
       const bit = (m) => (S[0] & m ? 'checked' : '');

@@ -418,21 +418,47 @@
   //  queue 10 octets : VOX Mode, Threshold (dB), ?, ?, Hold (ms u16), Release (ms u16), 00 01
   const CH_TABS = ['Always-On', 'Trigger', 'On-Incoming Talk', 'On-Notification/Beep', 'On-VOX'];
   const FX_EXTRA = { 7: 5 };
+  // Onglets de fonctions : 5 listes u8 n × entrée. Onglet Trigger : l'entrée commence par le trigger source (type u8 + id u16).
+  // Entrée : func, prio, type, id u16 (+ 5 octets pour la fonction 7, Notification / Beep).
+  function readFxTabs(r) {
+    const tabs = [];
+    for (let t = 0; t < 5; t++) {
+      const l = []; const n = r.u8();
+      for (let i = 0; i < n; i++) {
+        const fx = {};
+        if (t === 1) fx.src = { type: r.u8(), id: r.u16() };
+        fx.func = r.u8(); fx.prio = r.u8(); fx.type = r.u8(); fx.id = r.u16(); fx.extra = r.bytes(FX_EXTRA[fx.func] || 0);
+        if (fx.func > 15 || fx.prio > 2 || fx.type > 8) throw new Error('fonction illisible');
+        l.push(fx);
+      }
+      tabs.push(l);
+    }
+    return tabs;
+  }
+  function writeFxTabs(w, tabs) {
+    tabs.forEach((l, t) => { w.u8(l.length); for (const fx of l) { if (t === 1) { w.u8(fx.src.type); w.u16(fx.src.id); } w.u8(fx.func); w.u8(fx.prio); w.u8(fx.type); w.u16(fx.id); w.bytes(fx.extra || []); } });
+  }
   function readChannelSettings(r) {
     const start = r.p;
     r.bytes(4);
     const nu = r.u8(); for (let i = 0; i < nu; i++) { r.u8(); r.u16(); r.u16(); const f = r.u8(); r.bytes(popcount(f)); }
-    for (let t = 0; t < 5; t++) { const n = r.u8(); for (let i = 0; i < n; i++) { const func = r.u8(); r.u8(); r.u8(); r.u16(); r.bytes(FX_EXTRA[func] || 0); } }
+    readFxTabs(r);
     r.bytes(10);
     return r.b.slice(start, r.p);
   }
+  // Profils et beltpacks : le bloc "rest" (après les touches) commence par les 5 onglets de fonctions.
+  function fxSplit(rest) {
+    try { const r = new Reader(rest); const tabs = readFxTabs(r); return { tabs, after: rest.slice(r.p) }; } catch (e) { return null; }
+  }
+  function fxJoin(tabs, after) { const w = new Writer(); writeFxTabs(w, tabs); w.bytes(after); return w.out(); }
+  // bits de l'Audio Usage posés par les onglets (vus sur antenne : 0x02 Always-On, 0x08 Trigger, 0x40 On-VOX ; 0x10 et 0x20 supposés)
+  const FX_BITS = 0x02 | 0x08 | 0x10 | 0x20 | 0x40;
   // décode les réglages d'un canal ; null si le format n'est pas reconnu
   function chDecode(s) {
     try {
       const r = new Reader(s); const head = r.bytes(4); const usage = [];
       const nu = r.u8(); for (let i = 0; i < nu; i++) { const e = { type: r.u8(), id: r.u16(), z: r.u16(), flags: r.u8() }; e.vals = Array.from(r.bytes(popcount(e.flags))); usage.push(e); }
-      const tabs = [];
-      for (let t = 0; t < 5; t++) { const l = []; const n = r.u8(); for (let i = 0; i < n; i++) { const fx = { func: r.u8(), prio: r.u8(), type: r.u8(), id: r.u16() }; fx.extra = r.bytes(FX_EXTRA[fx.func] || 0); l.push(fx); } tabs.push(l); }
+      const tabs = readFxTabs(r);
       const tail = r.bytes(10);
       if (r.left || tail[9] !== 1) return null;
       return { head, usage, tabs, tail };
@@ -441,7 +467,7 @@
   function chEncode(d) {
     const w = new Writer(); w.bytes(d.head);
     w.u8(d.usage.length); for (const e of d.usage) { w.u8(e.type); w.u16(e.id); w.u16(e.z); w.u8(e.flags); w.bytes(e.vals); }
-    for (const l of d.tabs) { w.u8(l.length); for (const fx of l) { w.u8(fx.func); w.u8(fx.prio); w.u8(fx.type); w.u16(fx.id); w.bytes(fx.extra || []); } }
+    writeFxTabs(w, d.tabs);
     w.bytes(d.tail); return w.out();
   }
   // retire les fonctions et l'Audio Usage d'un canal (pour une copie vers un autre réseau)
@@ -616,6 +642,8 @@
       if (!e.ok) return;
       for (const k of e.keys) if (k.dests.some((d) => d.type && pred(d))) { k.func = 0; k.mode = 0; k.prio = 0; k.group = 0; k.action = 1; k.dests = [{ type: 0, id: 0 }]; }
       e.audio = e.audio.filter((a) => !pred(a));
+      const fx = fxSplit(e.rest); const hit = (x) => (x.type && pred(x)) || (x.src && pred(x.src));
+      if (fx && fx.tabs.some((l) => l.some(hit))) e.rest = fxJoin(fx.tabs.map((l) => l.filter((x) => !hit(x))), fx.after);
     };
     if (cfg.profiles) cfg.profiles.list.forEach(scrub);
     if (cfg.beltpacks) cfg.beltpacks.list.forEach(scrub);
@@ -665,7 +693,23 @@
   function applyProfileToBeltpack(cfg, bp, profileId) {
     bp.profile = profileId;
     const p = cfg.profiles && cfg.profiles.list.find((x) => x.id === profileId);
-    if (p && p.ok && bp.ok) { bp.keys = JSON.parse(JSON.stringify(p.keys)); bp.audio = rebuildAudioUsage(bp.audio, bp.keys); }
+    if (p && p.ok && bp.ok) {
+      bp.keys = JSON.parse(JSON.stringify(p.keys));
+      const pf = fxSplit(p.rest), bf = fxSplit(bp.rest);
+      if (pf && bf) {
+        bp.rest = fxJoin(JSON.parse(JSON.stringify(pf.tabs, (k, v) => (v instanceof Uint8Array ? Array.from(v) : v))), bf.after);
+        // Audio Usage : bits des onglets repris du profil, autres bits (appel entrant…) gardés
+        const m = new Map();
+        for (const a of bp.audio) { const f = a.flags & ~FX_BITS; if (f) m.set(a.type + ':' + a.id, fitVals(Object.assign({}, a, { flags: f }), a.flags, a.vals)); }
+        for (const a of p.audio) {
+          const f = a.flags & FX_BITS; if (!f) continue;
+          const k = a.type + ':' + a.id, o = m.get(k);
+          if (o) { const of = o.flags, ov = o.vals; o.flags |= f; o.z = a.z; fitVals(o, of, ov); } else m.set(k, fitVals(Object.assign({}, a, { flags: f }), a.flags, a.vals));
+        }
+        bp.audio = [...m.values()];
+      }
+      bp.audio = rebuildAudioUsage(bp.audio, bp.keys);
+    }
   }
   function propagateProfile(cfg, profile) {
     if (!cfg.beltpacks) return 0; let n = 0;
@@ -911,7 +955,7 @@
   const api = {
     crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, clone, load, save, newFromTemplate, makeBlankTemplate,
     KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, KEY_PRIOS, KEY_ACTIONS, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
-    CH_TABS, chDecode, chEncode, chStripFx,
+    CH_TABS, chDecode, chEncode, chStripFx, fxSplit, fxJoin,
     funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
     propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
     emptyKeys, nextFreeId, hex, fromHex, ipToStr, eq, nowTs,
