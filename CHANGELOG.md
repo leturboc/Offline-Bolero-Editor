@@ -2,6 +2,7 @@
 
 ## En cours
 
+- **Fenêtres en mode sombre**, comme le reste de l'outil (fenêtres, menus déroulants, messages).
 - **Fenêtres d'édition revues** (profils surtout) : unités (dB, ms) et cases Mute / Off alignées sur la même ligne que le champ, onglets sur une seule ligne, taille de fenêtre fixe (plus de saut en changeant d'onglet), onglets en lecture seule grisés de façon cohérente (Audio modifiable sur un profil).
 - **Nouvelle page Parc** (bouton en haut, marche sans config ouverte) : suivi des beltpacks et NSA par numéro de série. On y ajoute des .bol sauvegardés sur l'antenne (plusieurs à la fois) ; chaque serial garde son dernier nom, son ID, sa config et son historique. Chaque beltpack est reconnu par son ID matériel du .bol (le même d'un réseau à l'autre). Serial de l'étiquette (pas dans le .bol), n° d'inventaire, état et note à compléter. Recherche, filtres, impression, export CSV, sauvegarde / restauration .json (avec fusion). Rien n'est écrit dans le .bol.
 - **Quick Menu** : la liste est lue et affichée (profils et beltpacks).
