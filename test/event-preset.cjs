@@ -25,7 +25,10 @@ function randomTemplate(n) {
       keys[i] = ok.length ? E.K(f, pick(ok).name, rnd() < 0.3 ? Math.floor(rnd() * 3) : null) : E.K();
     }
     keys[6] = E.K(pick(['', 'reply', 'beep']));
-    t.profiles.push({ name: 'P' + r, bpName: rnd() < 0.3 ? 'BP' + r : '', count: Math.floor(rnd() * 6), keys });
+    const pr = { name: 'P' + r, bpName: rnd() < 0.3 ? 'BP' + r : '', count: Math.floor(rnd() * 6), keys };
+    // écoute permanente (onglet Always-On) au hasard
+    if (rnd() < 0.4) { const ok = E.destinations(t).filter((d) => E.ALLOWED.listen.includes(d.kind)); pr.ao = ok.filter(() => rnd() < 0.5).map((d) => d.name); }
+    t.profiles.push(pr);
   }
   // touches communes au hasard, dont « son service » (partyline au nom du profil)
   t.common = E.blankCommon();
@@ -55,6 +58,12 @@ function randomTemplate(n) {
         if (!q) { if (E.effKeys(t, p).slice(0, 6).some((k) => k.f)) throw new Error('profil perdu ' + p.name); continue; }
         const qk = E.effKeys(back, q);
         E.effKeys(t, p).forEach((k, i) => { if (E.cell(k) !== E.cell(qk[i])) throw new Error(`${p.name} key ${i + 1} : ${E.cell(k)} != ${E.cell(qk[i])}`); });
+        const A = (x) => (x.ao || []).map((n) => n.toUpperCase()).sort().join('|');
+        if (A(p) !== A(q)) throw new Error(`${p.name} écoute permanente : ${A(p)} != ${A(q)}`);
+        // Audio Usage : bit 0x02 posé exactement sur les destinations écoutées en permanence
+        const cp = c.profiles.list.find((x) => x.name === p.name); const ao = C.alwaysOnListen(c, cp);
+        for (const e of cp.audio) if (!!(e.flags & 2) !== ao.some((d) => d.type === e.type && d.id === e.id)) throw new Error(`${p.name} : bit Always-On faux sur ${e.type}:${e.id}`);
+        for (const d of ao) if (!cp.audio.some((e) => e.type === d.type && e.id === d.id)) throw new Error(`${p.name} : ${d.type}:${d.id} absent de l'Audio Usage`);
       }
     } catch (e) { fails++; console.log('ÉCHEC', t0.title, e.message); }
   }

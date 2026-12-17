@@ -186,6 +186,7 @@ body.notuto #tuto{display:none}
 .lbl .ls{display:flex;justify-content:space-between;gap:2mm;font-size:calc(var(--h) * .085);color:#555;white-space:nowrap;overflow:hidden}
 @page lbl{size:A4 portrait;margin:0}
 @media print{.lblpage{margin:0;box-shadow:none}.lbl{border-color:transparent}.lbl.empty{background:none}}
+.aochk{display:inline-flex;align-items:center;gap:4px;margin:2px 10px 2px 0;font-size:12px;white-space:nowrap}.ib.on{color:#7fb0ff}tr.aorow td{border-top:none;padding-top:0}
 .pronly{display:none}.pcbar input,.pcbar select{background:#2a2e33;border:1px solid var(--line2);color:var(--text);border-radius:6px;height:30px;padding:0 8px;outline:none}.pcwrap{overflow-x:auto}.pcwrap td.nw{white-space:nowrap}.pcwrap td .note{display:block;font-size:11.5px}.pcstats{display:flex;gap:18px;flex-wrap:wrap;margin:2px 0 6px;font-size:13px}.pcstats b{font-size:16px}
 tr.pcin td{background:rgba(80,160,255,.08)}.pk{padding:1px 6px;border-radius:8px;font-size:12px}.pk1{background:#6a5a1a}.pk2{background:#7a4a10}.pk3{background:#7a2020}.pk4{background:#1d4a7a}.pk5{background:#555}
 @media print{#toast{display:none!important}.pcwrap tr:hover td{background:none!important}.pcwrap [data-pch]{color:#000!important;background:none;border:none}.pronly{display:inline}td input[data-pc],td select[data-pc]{display:none}.pk{background:none!important;color:#000;border:1px solid #999}tr.pcin td{background:none}}
@@ -737,6 +738,25 @@ table.rt.keys td{font-size:12px}
     try { const r = new Reader(rest); const tabs = readFxTabs(r); return { tabs, after: rest.slice(r.p) }; } catch (e) { return null; }
   }
   function fxJoin(tabs, after) { const w = new Writer(); writeFxTabs(w, tabs); w.bytes(after); return w.out(); }
+  // Écoute permanente : fonctions Listen de l'onglet Always-On d'un profil (vu sur antenne : Audio Usage bit 0x02)
+  function alwaysOnListen(cfg, p) {
+    const f = p && p.ok && fxSplit(p.rest); if (!f) return null;
+    const code = funcCode(cfg, 'listen'); return f.tabs[0].filter((x) => x.func === code).map((x) => ({ type: x.type, id: x.id }));
+  }
+  function setAlwaysOnListen(cfg, p, dests) {
+    const f = fxSplit(p.rest); if (!f) throw new Error(`Profil « ${p.name} » : onglets de fonctions non lisibles`);
+    const code = funcCode(cfg, 'listen'); const seen = new Set();
+    const add = dests.filter((d) => [2, 3, 5].includes(d.type) && !seen.has(d.type + ':' + d.id) && seen.add(d.type + ':' + d.id))
+      .map((d) => ({ func: code, prio: 0, type: d.type, id: d.id, extra: new Uint8Array(0) }));
+    f.tabs[0] = f.tabs[0].filter((x) => x.func !== code).concat(add);
+    p.rest = fxJoin(f.tabs, f.after);
+    // bit 0x02 de l'Audio Usage = destination présente dans l'onglet Always-On
+    const ao = new Map(); f.tabs[0].forEach((x) => { const k = x.type + ':' + x.id; ao.set(k, (ao.get(k) || 0) + 1); });
+    const map = new Map(p.audio.map((e) => [e.type + ':' + e.id, e]));
+    for (const k of ao.keys()) if (!map.has(k)) { const [t, id] = k.split(':').map(Number); if (AUDIO_DEST_TYPES.includes(t)) map.set(k, { type: t, id, z: 0, flags: 0, vals: [] }); }
+    p.audio = [...map.entries()].map(([k, e]) => { const n = Object.assign({}, e, { flags: (e.flags & ~0x02) | (ao.has(k) ? 0x02 : 0) }); return fitVals(n, e.flags, e.vals, { 1: ao.get(k) }); })
+      .filter((e) => e.flags !== 0).sort((a, b) => a.type - b.type || a.id - b.id);
+  }
   // bits de l'Audio Usage posés par les onglets (vus sur antenne : 0x02 Always-On, 0x08 Trigger, 0x40 On-VOX ; 0x10 et 0x20 supposés)
   const FX_BITS = 0x02 | 0x08 | 0x10 | 0x20 | 0x40;
   // Onglet Audio (profil / beltpack) : positions dans la partie qui suit les onglets de fonctions (antenne 3.4.1).
@@ -1265,7 +1285,7 @@ table.rt.keys td{font-size:12px}
   const api = {
     crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, clone, load, save, newFromTemplate, makeBlankTemplate,
     KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, KEY_PRIOS, KEY_ACTIONS, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
-    CH_TABS, chDecode, chEncode, chStripFx, fxSplit, fxJoin, profAudioLayout, profAudioPos,
+    CH_TABS, chDecode, chEncode, chStripFx, fxSplit, fxJoin, alwaysOnListen, setAlwaysOnListen, profAudioLayout, profAudioPos,
     funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
     propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
     emptyKeys, nextFreeId, hex, fromHex, ipToStr, eq, nowTs,
@@ -1632,10 +1652,19 @@ table.rt.keys td{font-size:12px}
       });
       // profil identique : on n'y touche pas (sinon les réglages propres à chaque beltpack seraient écrasés)
       const same = (a, b) => a.func === b.func && a.mode === b.mode && a.dests.length === b.dests.length && a.dests.every((d, j) => d.type === b.dests[j].type && (d.type === 0 || d.id === b.dests[j].id));
+      // écoute permanente (onglet Always-On) : seulement si la demande la précise (modèles)
+      let ao = null, aoChanged = false;
+      if (Array.isArray(r.alwaysOn)) {
+        ao = [];
+        for (const name of r.alwaysOn) { const d = findDest('listen', name); if (!d || ![2, 3, 5].includes(d.type)) err(r.ref + ', écoute permanente', `« ${name} » introuvable (partyline, 4-Wire ou Input)`); else ao.push(d); }
+        const cur = C.alwaysOnListen(cfg, p);
+        if (!cur) { err(r.ref, 'écoute permanente impossible (onglets de fonctions non lisibles)'); ao = null; }
+        else aoChanged = cur.length !== ao.length || cur.some((d, j) => d.type !== ao[j].type || d.id !== ao[j].id);
+      }
       const changed = keys.some((k, i) => !same(k, p.keys[i]));
-      if (!changed && !bpNameChanged && !isNew) continue;
+      if (!changed && !bpNameChanged && !isNew && !aoChanged) continue;
       if (!isNew) rep.updated.push('Profil ' + p.name);
-      C.setKeys(cfg, p, keys); p.ts = C.nowTs(); C.propagateProfile(cfg, p);
+      C.setKeys(cfg, p, keys); if (ao) C.setAlwaysOnListen(cfg, p, ao); p.ts = C.nowTs(); C.propagateProfile(cfg, p);
     }
     // Beltpacks : plan d'appairage (+ mise à jour des beltpacks déjà enregistrés, reconnus par leur numéro de série)
     for (const r of req.beltpacks) {
@@ -2540,7 +2569,7 @@ table.rt.keys td{font-size:12px}
  *
  * Un modèle décrit une config type, entièrement modifiable :
  *   { title, network, partylines:[{name}], nsa:[{nsa, pair, type, name, out}],
- *     profiles:[{name, bpName, count, keys:[7 × {f, d, m}]}] }
+ *     profiles:[{name, bpName, count, keys:[7 × {f, d, m}], ao:[noms écoutés en permanence (onglet Always-On)]}] }
  *   f = '' | tal | talk | tl | listen | monitor | reply | beep ; d = destination (nom) ; m = null (défaut) | 0 Momentary | 1 Latching | 2 Auto
  * toRequest() le transforme en demande (même format que l'import tableur), appliquée par SheetIO.applyRequest.
  */
@@ -2600,7 +2629,9 @@ table.rt.keys td{font-size:12px}
     for (const p of t.profiles) {
       if (!String(p.name || '').trim()) continue;
       const ek = effKeys(t, p);
-      req.profiles.push({ name: p.name.trim(), bpName: String(p.bpName || '').trim(), keys: ek.slice(0, MAX_KEYS).map(cell), reply: cell(ek[6]), ref: 'Modèle, profil ' + p.name, cols: [] });
+      const pr = { name: p.name.trim(), bpName: String(p.bpName || '').trim(), keys: ek.slice(0, MAX_KEYS).map(cell), reply: cell(ek[6]), ref: 'Modèle, profil ' + p.name, cols: [] };
+      if (Array.isArray(p.ao)) pr.alwaysOn = p.ao.map((x) => String(x || '').trim()).filter(Boolean);
+      req.profiles.push(pr);
     }
     for (const r of plan(t)) req.beltpacks.push({ name: r.name, uid: r.uid, profile: r.profile, serial: '', note: '', ref: 'Modèle, ' + r.name });
     return req;
@@ -2644,6 +2675,7 @@ table.rt.keys td{font-size:12px}
         if (!ds.length) w.push(`${where} : « ${k.d} » n'existe pas (ni partyline ni canal NSA).`);
         else if (!ds.some((d) => ALLOWED[k.f].includes(d.kind))) w.push(`${where} : ${FUNC_LONG[k.f]} impossible vers ${ds[0].kind} « ${k.d} ».`);
       });
+      (p.ao || []).forEach((n) => { if (!dests.some((d) => up(d.name) === up(n) && ALLOWED.listen.includes(d.kind))) w.push(`${p.name}, écoute permanente : « ${n} » n'existe pas (partyline, 4-Wire ou Input).`); });
     }
     (t.common || []).forEach((k, i) => {
       if (!k.f || NO_DEST[k.f]) return;
@@ -2677,6 +2709,7 @@ table.rt.keys td{font-size:12px}
   function renameDest(t, from, to) {
     if (!up(from) || up(from) === up(to)) return;
     for (const k of [].concat(...t.profiles.map((p) => p.keys), t.common || [])) if (k.d !== SERVICE && up(k.d) === up(from)) k.d = to;
+    for (const p of t.profiles) if (p.ao) p.ao = p.ao.map((n) => (up(n) === up(from) ? to : n));
   }
 
   // ------------------------------------------------------------ modèle <- config ouverte (.bol)
@@ -2707,7 +2740,8 @@ table.rt.keys td{font-size:12px}
         return K(fi.id, C.destName(cfg, d), k.mode === defMode(fi.id) ? null : k.mode);
       });
       while (keys.length < 7) keys.push(K());
-      t.profiles.push({ name: p.name, bpName: p.bpName && up(p.bpName) !== up(p.name) ? p.bpName : '', count: nBp || 1, keys });
+      const ao = (C.alwaysOnListen(cfg, p) || []).map((d) => C.destName(cfg, d)).filter(Boolean);
+      t.profiles.push(Object.assign({ name: p.name, bpName: p.bpName && up(p.bpName) !== up(p.name) ? p.bpName : '', count: nBp || 1, keys }, ao.length ? { ao } : {}));
     }
     detectCommon(t);
     return t;
@@ -2767,7 +2801,17 @@ table.rt.keys td{font-size:12px}
       ],
     };
   }
-  const BUILTINS = [captation, congres];
+  // congrès, variante chef ITC : il entend toutes les partylines en permanence (onglet Always-On), ses touches servent à parler
+  function congresChef() {
+    const t = congres();
+    t.title = 'Congrès + chef ITC (écoute de toutes les partylines)';
+    const itc = t.profiles.find((p) => p.name === 'ITC');
+    itc.name = 'CHEF ITC'; itc.bpName = 'CHEF ITC';
+    itc.keys = [K('tal', 'ALL'), K('talk', 'SON'), K('talk', 'LIGHT'), K('talk', 'VIDEO'), K('tl', 'ITC'), K('listen', 'PRGM'), K('reply')];
+    itc.ao = ['SON', 'LIGHT', 'VIDEO', 'REAL', 'TOP', 'CAMERA', 'POURSUITE', 'ITC'];
+    return t;
+  }
+  const BUILTINS = [captation, congres, congresChef];
   function empty() { return { title: 'Nouveau modèle', network: 'EVENEMENT', common: blankCommon(), partylines: [{ name: 'GENERAL' }], nsa: [], profiles: [{ name: 'POSTE', bpName: '', count: 1, keys: [K('tal', 'GENERAL')].concat([K(), K(), K(), K(), K(), K('reply')]) }] }; }
 
   // nettoie un modèle importé (fichier .json) : champs manquants, types
@@ -2780,7 +2824,7 @@ table.rt.keys td{font-size:12px}
       common: (() => { const c = (Array.isArray(x.common) ? x.common : []).slice(0, 7).map(key); while (c.length < 7) c.push(K()); return c; })(),
       partylines: (x.partylines || []).slice(0, 32).map((p) => ({ name: s(p && p.name) })),
       nsa: (x.nsa || []).slice(0, 60).map((n) => ({ nsa: s(n.nsa, 24), pair: Math.max(1, Math.min(6, parseInt(n.pair, 10) || 1)), type: PAIR_TYPES.includes(n.type) ? n.type : 'Output only', name: s(n.name, 24), out: s(n.out, 24) })),
-      profiles: x.profiles.slice(0, 60).map((p) => { const keys = (Array.isArray(p.keys) ? p.keys : []).slice(0, 7).map(key); while (keys.length < 7) keys.push(K()); return { name: s(p.name, 24), bpName: s(p.bpName, 24), count: Math.max(0, Math.min(999, parseInt(p.count, 10) || 0)), keys }; }),
+      profiles: x.profiles.slice(0, 60).map((p) => { const keys = (Array.isArray(p.keys) ? p.keys : []).slice(0, 7).map(key); while (keys.length < 7) keys.push(K()); const o = { name: s(p.name, 24), bpName: s(p.bpName, 24), count: Math.max(0, Math.min(999, parseInt(p.count, 10) || 0)), keys }; if (Array.isArray(p.ao)) o.ao = p.ao.slice(0, 32).map((n) => s(n, 24)).filter(Boolean); return o; }),
     };
   }
   const count = (t) => plan(t).length;
@@ -2941,7 +2985,7 @@ function userTemplates() { try { const a = JSON.parse(localStorage.getItem(TPL_K
 function saveUserTemplates(a) { try { localStorage.setItem(TPL_KEY, JSON.stringify(a)); return true; } catch (e) { alert('Impossible d\'enregistrer dans ce navigateur (stockage plein ou bloqué). Exporte le modèle en .json.'); return false; } }
 function eventDlg() {
   const E = window.EventPreset;
-  let src = 'b:0'; let t = E.BUILTINS[0]();
+  let src = 'b:0'; let t = E.BUILTINS[0](); const aoOpen = new Set();
   if (cfg && cfg.network) t.network = cfg.network.name;
   const kindOf = (name) => { const d = E.destinations(t).filter((x) => x.name.toUpperCase() === String(name || '').trim().toUpperCase()); return d; };
   const SVC = E.SERVICE;
@@ -2988,14 +3032,15 @@ function eventDlg() {
         <div class="evtbl"><table class="inf evk"><tr><th>Profil</th><th>Nom BP</th><th>Nb</th>${[1, 2, 3, 4, 5, 6].map((k) => `<th>Key ${k}</th>`).join('')}<th>Reply</th><th></th></tr>
         <tr class="all"><td colspan="3"><b>Touches communes</b><div class="note">Posées sur tous les profils, même ajoutés plus tard. Enregistrées avec le modèle.</div></td>${com.map((k, i) => keyCell(k, i, 'data-all="1"', true)).join('')}<td></td></tr>
         ${t.profiles.map((p, r) => `<tr><td><input type="text" data-pr="${r}" data-f="name" maxlength="24" value="${esc(p.name)}" style="width:96px"></td><td><input type="text" data-pr="${r}" data-f="bpName" maxlength="24" value="${esc(p.bpName)}" placeholder="${esc(p.name)}" style="width:80px"></td><td><input type="number" data-pr="${r}" data-f="count" min="0" max="999" value="${p.count}" style="width:52px"></td>
-          ${p.keys.map((k, i) => proCell(p, k, i, r)).join('')}<td style="white-space:nowrap"><button class="ib" data-prup="${r}" title="Monter" ${r ? '' : 'disabled'}>↑</button><button class="ib" data-prdup="${r}" title="Dupliquer">⧉</button><button class="ib" data-prdel="${r}" title="Supprimer">✕</button></td></tr>`).join('')}
+          ${p.keys.map((k, i) => proCell(p, k, i, r)).join('')}<td style="white-space:nowrap"><button class="ib${(p.ao || []).length ? ' on' : ''}" data-prao="${r}" title="Écoute permanente (onglet Always-On) : ${(p.ao || []).length ? esc(p.ao.join(', ')) : 'aucune'}">🎧${(p.ao || []).length || ''}</button><button class="ib" data-prup="${r}" title="Monter" ${r ? '' : 'disabled'}>↑</button><button class="ib" data-prdup="${r}" title="Dupliquer">⧉</button><button class="ib" data-prdel="${r}" title="Supprimer">✕</button></td></tr>
+          ${aoOpen.has(r) || (p.ao || []).length ? `<tr class="aorow"><td colspan="3" class="note" style="text-align:right">Écoute permanente<br><span style="font-size:10.5px">(Always-On)</span></td><td colspan="8">${aoOpen.has(r) ? E.destinations(t).filter((d) => E.ALLOWED.listen.includes(d.kind)).map((d) => `<label class="aochk"><input type="checkbox" data-aop="${r}" value="${esc(d.name)}" ${(p.ao || []).some((n) => n.toUpperCase() === d.name.toUpperCase()) ? 'checked' : ''}> ${esc(d.name)}</label>`).join('') + ` <button class="btn" data-aoall="${r}" style="font-size:11px;padding:2px 8px">Toutes les partylines</button>` : `<span class="note">${esc(p.ao.join(' · '))}</span>`}</td></tr>` : ''}`).join('')}
         </table></div><button class="btn" id="evPrAdd">+ Profil</button></div>
       ${info.length ? `<p class="note">ℹ ${info.map(esc).join('<br>ℹ ')}</p>` : ''}
       ${warns.length ? `<div class="evwarn">${warns.map((w) => '⚠ ' + esc(w)).join('<br>')}</div>` : '<p class="note">TAL = Talk - Always Listen (Auto par défaut) · T&L = Talk & Listen · Mom. = momentané. Le plan d\'appairage est rempli avec un beltpack par poste (Nom BP + numéro).</p>'}`;
     bind();
   };
   const set = (k, p, v) => { if (p === 'f') { k.f = v; if (E.NO_DEST[v]) k.d = ''; k.m = null; } else if (p === 'd') k.d = v; else if (p === 'm') k.m = +v === E.defMode(k.f) ? null : +v; };
-  const load = (v) => {
+  const load = (v) => { aoOpen.clear();
     if (v.startsWith('b:')) t = E.BUILTINS[+v.slice(2)]();
     else if (v.startsWith('u:')) t = E.sanitize(userTemplates()[+v.slice(2)]);
     else if (v === 'new') t = E.empty();
@@ -3035,6 +3080,9 @@ function eventDlg() {
     $$('[data-prdel]', D).forEach((b) => b.onclick = () => { t.profiles.splice(+b.dataset.prdel, 1); draw(); });
     $$('[data-prdup]', D).forEach((b) => b.onclick = () => { const r = +b.dataset.prdup; const c = E.clone(t.profiles[r]); c.name = (c.name + ' 2').slice(0, 24); t.profiles.splice(r + 1, 0, c); draw(); });
     $$('[data-prup]', D).forEach((b) => b.onclick = () => { const r = +b.dataset.prup; if (r) { const [x] = t.profiles.splice(r, 1); t.profiles.splice(r - 1, 0, x); draw(); } });
+    $$('[data-prao]', D).forEach((b) => b.onclick = () => { const r = +b.dataset.prao; if (aoOpen.has(r)) aoOpen.delete(r); else aoOpen.add(r); draw(); });
+    $$('[data-aop]', D).forEach((el) => el.onchange = () => { const p = t.profiles[+el.dataset.aop]; const v = el.value; p.ao = (p.ao || []).filter((n) => n.toUpperCase() !== v.toUpperCase()); if (el.checked) p.ao.push(v); if (!p.ao.length) p.ao = undefined; draw(); });
+    $$('[data-aoall]', D).forEach((b) => b.onclick = () => { const p = t.profiles[+b.dataset.aoall]; p.ao = t.partylines.map((x) => x.name.trim()).filter(Boolean); draw(); });
     $('#evPrAdd', D).onclick = () => { t.profiles.push({ name: 'POSTE ' + (t.profiles.length + 1), bpName: '', count: 1, keys: E.blankKeys() }); draw(); };
     $('#evSave', D).onclick = () => {
       const name = prompt('Nom du modèle :', t.title); if (!name || !name.trim()) return;

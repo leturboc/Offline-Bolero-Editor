@@ -352,10 +352,19 @@
       });
       // profil identique : on n'y touche pas (sinon les réglages propres à chaque beltpack seraient écrasés)
       const same = (a, b) => a.func === b.func && a.mode === b.mode && a.dests.length === b.dests.length && a.dests.every((d, j) => d.type === b.dests[j].type && (d.type === 0 || d.id === b.dests[j].id));
+      // écoute permanente (onglet Always-On) : seulement si la demande la précise (modèles)
+      let ao = null, aoChanged = false;
+      if (Array.isArray(r.alwaysOn)) {
+        ao = [];
+        for (const name of r.alwaysOn) { const d = findDest('listen', name); if (!d || ![2, 3, 5].includes(d.type)) err(r.ref + ', écoute permanente', `« ${name} » introuvable (partyline, 4-Wire ou Input)`); else ao.push(d); }
+        const cur = C.alwaysOnListen(cfg, p);
+        if (!cur) { err(r.ref, 'écoute permanente impossible (onglets de fonctions non lisibles)'); ao = null; }
+        else aoChanged = cur.length !== ao.length || cur.some((d, j) => d.type !== ao[j].type || d.id !== ao[j].id);
+      }
       const changed = keys.some((k, i) => !same(k, p.keys[i]));
-      if (!changed && !bpNameChanged && !isNew) continue;
+      if (!changed && !bpNameChanged && !isNew && !aoChanged) continue;
       if (!isNew) rep.updated.push('Profil ' + p.name);
-      C.setKeys(cfg, p, keys); p.ts = C.nowTs(); C.propagateProfile(cfg, p);
+      C.setKeys(cfg, p, keys); if (ao) C.setAlwaysOnListen(cfg, p, ao); p.ts = C.nowTs(); C.propagateProfile(cfg, p);
     }
     // Beltpacks : plan d'appairage (+ mise à jour des beltpacks déjà enregistrés, reconnus par leur numéro de série)
     for (const r of req.beltpacks) {

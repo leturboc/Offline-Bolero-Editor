@@ -15,6 +15,10 @@ Suivi du matériel et préparation du jour J. Le numéro de version est affiché
 - **Étiquettes** : planche A4 à imprimer, une étiquette par beltpack (Name en gros, ID, Profile, réseau, serial). Formats 24, 10 ou 40 par page, depuis les beltpacks enregistrés ou le plan. « Sauter » pour reprendre une planche entamée.
 - **Contrôler** : après le Save Net Config sur place, compare le plan aux beltpacks enregistrés : conformes, à corriger (nom, ID ou profil différent), pas enregistrés, hors plan, ID en double.
 
+**Créateur de config : écoute permanente**
+- Nouveau modèle **Congrès + chef ITC** : le profil CHEF ITC entend toutes les partylines en permanence (onglet Always-On du profil), et ses touches servent à parler (TaL ALL, Talk SON / LIGHT / VIDEO, T&L ITC, Listen PRGM).
+- Dans le créateur, le bouton 🎧 de chaque profil choisit les partylines (ou canaux Input / 4-Wire) écoutées en permanence. Elles sont reprises d'un .bol ouvert, enregistrées avec le modèle, et recopiées sur les beltpacks du profil.
+
 **Affichage**
 - **Fenêtres en mode sombre**, comme le reste de l'outil (fenêtres, menus déroulants, messages).
 - **Fenêtres d'édition revues** (profils surtout) : unités (dB, ms) et cases Mute / Off alignées sur la même ligne que le champ, onglets sur une seule ligne, taille de fenêtre fixe (plus de saut en changeant d'onglet), onglets en lecture seule grisés de façon cohérente (Audio modifiable sur un profil).

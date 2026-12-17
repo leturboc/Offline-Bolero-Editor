@@ -3,7 +3,7 @@
  *
  * Un modèle décrit une config type, entièrement modifiable :
  *   { title, network, partylines:[{name}], nsa:[{nsa, pair, type, name, out}],
- *     profiles:[{name, bpName, count, keys:[7 × {f, d, m}]}] }
+ *     profiles:[{name, bpName, count, keys:[7 × {f, d, m}], ao:[noms écoutés en permanence (onglet Always-On)]}] }
  *   f = '' | tal | talk | tl | listen | monitor | reply | beep ; d = destination (nom) ; m = null (défaut) | 0 Momentary | 1 Latching | 2 Auto
  * toRequest() le transforme en demande (même format que l'import tableur), appliquée par SheetIO.applyRequest.
  */
@@ -63,7 +63,9 @@
     for (const p of t.profiles) {
       if (!String(p.name || '').trim()) continue;
       const ek = effKeys(t, p);
-      req.profiles.push({ name: p.name.trim(), bpName: String(p.bpName || '').trim(), keys: ek.slice(0, MAX_KEYS).map(cell), reply: cell(ek[6]), ref: 'Modèle, profil ' + p.name, cols: [] });
+      const pr = { name: p.name.trim(), bpName: String(p.bpName || '').trim(), keys: ek.slice(0, MAX_KEYS).map(cell), reply: cell(ek[6]), ref: 'Modèle, profil ' + p.name, cols: [] };
+      if (Array.isArray(p.ao)) pr.alwaysOn = p.ao.map((x) => String(x || '').trim()).filter(Boolean);
+      req.profiles.push(pr);
     }
     for (const r of plan(t)) req.beltpacks.push({ name: r.name, uid: r.uid, profile: r.profile, serial: '', note: '', ref: 'Modèle, ' + r.name });
     return req;
@@ -107,6 +109,7 @@
         if (!ds.length) w.push(`${where} : « ${k.d} » n'existe pas (ni partyline ni canal NSA).`);
         else if (!ds.some((d) => ALLOWED[k.f].includes(d.kind))) w.push(`${where} : ${FUNC_LONG[k.f]} impossible vers ${ds[0].kind} « ${k.d} ».`);
       });
+      (p.ao || []).forEach((n) => { if (!dests.some((d) => up(d.name) === up(n) && ALLOWED.listen.includes(d.kind))) w.push(`${p.name}, écoute permanente : « ${n} » n'existe pas (partyline, 4-Wire ou Input).`); });
     }
     (t.common || []).forEach((k, i) => {
       if (!k.f || NO_DEST[k.f]) return;
@@ -140,6 +143,7 @@
   function renameDest(t, from, to) {
     if (!up(from) || up(from) === up(to)) return;
     for (const k of [].concat(...t.profiles.map((p) => p.keys), t.common || [])) if (k.d !== SERVICE && up(k.d) === up(from)) k.d = to;
+    for (const p of t.profiles) if (p.ao) p.ao = p.ao.map((n) => (up(n) === up(from) ? to : n));
   }
 
   // ------------------------------------------------------------ modèle <- config ouverte (.bol)
@@ -170,7 +174,8 @@
         return K(fi.id, C.destName(cfg, d), k.mode === defMode(fi.id) ? null : k.mode);
       });
       while (keys.length < 7) keys.push(K());
-      t.profiles.push({ name: p.name, bpName: p.bpName && up(p.bpName) !== up(p.name) ? p.bpName : '', count: nBp || 1, keys });
+      const ao = (C.alwaysOnListen(cfg, p) || []).map((d) => C.destName(cfg, d)).filter(Boolean);
+      t.profiles.push(Object.assign({ name: p.name, bpName: p.bpName && up(p.bpName) !== up(p.name) ? p.bpName : '', count: nBp || 1, keys }, ao.length ? { ao } : {}));
     }
     detectCommon(t);
     return t;
@@ -230,7 +235,17 @@
       ],
     };
   }
-  const BUILTINS = [captation, congres];
+  // congrès, variante chef ITC : il entend toutes les partylines en permanence (onglet Always-On), ses touches servent à parler
+  function congresChef() {
+    const t = congres();
+    t.title = 'Congrès + chef ITC (écoute de toutes les partylines)';
+    const itc = t.profiles.find((p) => p.name === 'ITC');
+    itc.name = 'CHEF ITC'; itc.bpName = 'CHEF ITC';
+    itc.keys = [K('tal', 'ALL'), K('talk', 'SON'), K('talk', 'LIGHT'), K('talk', 'VIDEO'), K('tl', 'ITC'), K('listen', 'PRGM'), K('reply')];
+    itc.ao = ['SON', 'LIGHT', 'VIDEO', 'REAL', 'TOP', 'CAMERA', 'POURSUITE', 'ITC'];
+    return t;
+  }
+  const BUILTINS = [captation, congres, congresChef];
   function empty() { return { title: 'Nouveau modèle', network: 'EVENEMENT', common: blankCommon(), partylines: [{ name: 'GENERAL' }], nsa: [], profiles: [{ name: 'POSTE', bpName: '', count: 1, keys: [K('tal', 'GENERAL')].concat([K(), K(), K(), K(), K(), K('reply')]) }] }; }
 
   // nettoie un modèle importé (fichier .json) : champs manquants, types
@@ -243,7 +258,7 @@
       common: (() => { const c = (Array.isArray(x.common) ? x.common : []).slice(0, 7).map(key); while (c.length < 7) c.push(K()); return c; })(),
       partylines: (x.partylines || []).slice(0, 32).map((p) => ({ name: s(p && p.name) })),
       nsa: (x.nsa || []).slice(0, 60).map((n) => ({ nsa: s(n.nsa, 24), pair: Math.max(1, Math.min(6, parseInt(n.pair, 10) || 1)), type: PAIR_TYPES.includes(n.type) ? n.type : 'Output only', name: s(n.name, 24), out: s(n.out, 24) })),
-      profiles: x.profiles.slice(0, 60).map((p) => { const keys = (Array.isArray(p.keys) ? p.keys : []).slice(0, 7).map(key); while (keys.length < 7) keys.push(K()); return { name: s(p.name, 24), bpName: s(p.bpName, 24), count: Math.max(0, Math.min(999, parseInt(p.count, 10) || 0)), keys }; }),
+      profiles: x.profiles.slice(0, 60).map((p) => { const keys = (Array.isArray(p.keys) ? p.keys : []).slice(0, 7).map(key); while (keys.length < 7) keys.push(K()); const o = { name: s(p.name, 24), bpName: s(p.bpName, 24), count: Math.max(0, Math.min(999, parseInt(p.count, 10) || 0)), keys }; if (Array.isArray(p.ao)) o.ao = p.ao.slice(0, 32).map((n) => s(n, 24)).filter(Boolean); return o; }),
     };
   }
   const count = (t) => plan(t).length;
