@@ -453,24 +453,32 @@
     try { const r = new Reader(rest); const tabs = readFxTabs(r); return { tabs, after: rest.slice(r.p) }; } catch (e) { return null; }
   }
   function fxJoin(tabs, after) { const w = new Writer(); writeFxTabs(w, tabs); w.bytes(after); return w.out(); }
-  // Écoute permanente : fonctions Listen de l'onglet Always-On d'un profil (vu sur antenne : Audio Usage bit 0x02)
-  function alwaysOnListen(cfg, p) {
-    const f = p && p.ok && fxSplit(p.rest); if (!f) return null;
-    const code = funcCode(cfg, 'listen'); return f.tabs[0].filter((x) => x.func === code).map((x) => ({ type: x.type, id: x.id }));
+  // Écoute permanente : fonctions Listen de l'onglet Always-On (profil ou canal NSA). Vu sur antenne :
+  // Listen › beltpack dans l'Always-On d'un canal Output = entrée {func 4, prio 0, type, id} + Audio Usage bit 0x02.
+  function aoListOf(cfg, tabs) { const code = funcCode(cfg, 'listen'); return tabs[0].filter((x) => x.func === code).map((x) => ({ type: x.type, id: x.id })); }
+  function aoApply(cfg, tabs, usage, dests) {
+    const code = funcCode(cfg, 'listen'); const seen = new Set();
+    const add = dests.filter((d) => [1, 2, 3, 5].includes(d.type) && !seen.has(d.type + ':' + d.id) && seen.add(d.type + ':' + d.id))
+      .map((d) => ({ func: code, prio: 0, type: d.type, id: d.id, extra: new Uint8Array(0) }));
+    tabs[0] = tabs[0].filter((x) => x.func !== code).concat(add);
+    // bit 0x02 de l'Audio Usage = destination présente dans l'onglet Always-On
+    const ao = new Map(); tabs[0].forEach((x) => { const k = x.type + ':' + x.id; ao.set(k, (ao.get(k) || 0) + 1); });
+    const map = new Map(usage.map((e) => [e.type + ':' + e.id, e]));
+    for (const k of ao.keys()) if (!map.has(k)) { const [t, id] = k.split(':').map(Number); if (AUDIO_DEST_TYPES.includes(t)) map.set(k, { type: t, id, z: 0, flags: 0, vals: [] }); }
+    return [...map.entries()].map(([k, e]) => { const n = Object.assign({}, e, { flags: (e.flags & ~0x02) | (ao.has(k) ? 0x02 : 0) }); return fitVals(n, e.flags, e.vals, { 1: ao.get(k) }); })
+      .filter((e) => e.flags !== 0).sort((a, b) => a.type - b.type || a.id - b.id);
   }
+  function alwaysOnListen(cfg, p) { const f = p && p.ok && fxSplit(p.rest); return f ? aoListOf(cfg, f.tabs) : null; }
   function setAlwaysOnListen(cfg, p, dests) {
     const f = fxSplit(p.rest); if (!f) throw new Error(`Profil « ${p.name} » : onglets de fonctions non lisibles`);
-    const code = funcCode(cfg, 'listen'); const seen = new Set();
-    const add = dests.filter((d) => [2, 3, 5].includes(d.type) && !seen.has(d.type + ':' + d.id) && seen.add(d.type + ':' + d.id))
-      .map((d) => ({ func: code, prio: 0, type: d.type, id: d.id, extra: new Uint8Array(0) }));
-    f.tabs[0] = f.tabs[0].filter((x) => x.func !== code).concat(add);
+    p.audio = aoApply(cfg, f.tabs, p.audio, dests.filter((d) => d.type !== 1));
     p.rest = fxJoin(f.tabs, f.after);
-    // bit 0x02 de l'Audio Usage = destination présente dans l'onglet Always-On
-    const ao = new Map(); f.tabs[0].forEach((x) => { const k = x.type + ':' + x.id; ao.set(k, (ao.get(k) || 0) + 1); });
-    const map = new Map(p.audio.map((e) => [e.type + ':' + e.id, e]));
-    for (const k of ao.keys()) if (!map.has(k)) { const [t, id] = k.split(':').map(Number); if (AUDIO_DEST_TYPES.includes(t)) map.set(k, { type: t, id, z: 0, flags: 0, vals: [] }); }
-    p.audio = [...map.entries()].map(([k, e]) => { const n = Object.assign({}, e, { flags: (e.flags & ~0x02) | (ao.has(k) ? 0x02 : 0) }); return fitVals(n, e.flags, e.vals, { 1: ao.get(k) }); })
-      .filter((e) => e.flags !== 0).sort((a, b) => a.type - b.type || a.id - b.id);
+  }
+  // canal NSA (Output, 4-Wire) : la partyline écoutée en permanence sort sur ce canal
+  function channelAlwaysOn(cfg, ch) { const d = ch && ch.settings && chDecode(ch.settings); return d ? aoListOf(cfg, d.tabs) : null; }
+  function setChannelAlwaysOn(cfg, ch, dests) {
+    const d = chDecode(ch.settings); if (!d) throw new Error(`Canal « ${ch.name} » : réglages non lisibles`);
+    d.usage = aoApply(cfg, d.tabs, d.usage, dests); ch.settings = chEncode(d);
   }
   // bits de l'Audio Usage posés par les onglets (vus sur antenne : 0x02 Always-On, 0x08 Trigger, 0x40 On-VOX ; 0x10 et 0x20 supposés)
   const FX_BITS = 0x02 | 0x08 | 0x10 | 0x20 | 0x40;
@@ -1000,7 +1008,7 @@
   const api = {
     crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, clone, load, save, newFromTemplate, makeBlankTemplate,
     KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, KEY_PRIOS, KEY_ACTIONS, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
-    CH_TABS, chDecode, chEncode, chStripFx, fxSplit, fxJoin, alwaysOnListen, setAlwaysOnListen, profAudioLayout, profAudioPos,
+    CH_TABS, chDecode, chEncode, chStripFx, fxSplit, fxJoin, alwaysOnListen, setAlwaysOnListen, channelAlwaysOn, setChannelAlwaysOn, profAudioLayout, profAudioPos,
     funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
     propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
     emptyKeys, nextFreeId, hex, fromHex, ipToStr, eq, nowTs,

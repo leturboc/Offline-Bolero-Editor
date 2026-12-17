@@ -14,7 +14,7 @@ function randomTemplate(n) {
   const npl = 1 + Math.floor(rnd() * 12);
   for (let i = 0; i < npl; i++) t.partylines.push({ name: 'PL' + i });
   const nn = Math.floor(rnd() * 8);
-  for (let i = 0; i < nn; i++) t.nsa.push({ nsa: 'NSA ' + (i < 6 ? 'A' : 'B'), pair: (i % 6) + 1, type: pick(E.PAIR_TYPES), name: 'CH' + i, out: 'CHO' + i });
+  for (let i = 0; i < nn; i++) { const x = { nsa: 'NSA ' + (i < 6 ? 'A' : 'B'), pair: (i % 6) + 1, type: pick(E.PAIR_TYPES), name: 'CH' + i, out: 'CHO' + i }; if (x.type !== 'Input only' && rnd() < 0.5) x.ao = [pick(t.partylines).name]; t.nsa.push(x); }
   const np = 1 + Math.floor(rnd() * 10);
   for (let r = 0; r < np; r++) {
     const keys = E.blankKeys();
@@ -64,6 +64,12 @@ function randomTemplate(n) {
         const cp = c.profiles.list.find((x) => x.name === p.name); const ao = C.alwaysOnListen(c, cp);
         for (const e of cp.audio) if (!!(e.flags & 2) !== ao.some((d) => d.type === e.type && d.id === e.id)) throw new Error(`${p.name} : bit Always-On faux sur ${e.type}:${e.id}`);
         for (const d of ao) if (!cp.audio.some((e) => e.type === d.type && e.id === d.id)) throw new Error(`${p.name} : ${d.type}:${d.id} absent de l'Audio Usage`);
+      }
+      // sorties NSA : la partyline sortie en permanence revient à l'identique
+      for (const x of t.nsa) {
+        const y = back.nsa.find((z) => z.nsa === x.nsa && z.pair === x.pair);
+        const A = (v) => (v && v.type !== 'Input only' ? (v.ao || []).join('|').toUpperCase() : '');
+        if (!y || A(x) !== A(y)) throw new Error(`${x.nsa} paire ${x.pair} : sortie ${A(x)} != ${y ? A(y) : '(perdu)'}`);
       }
     } catch (e) { fails++; console.log('ÉCHEC', t0.title, e.message); }
   }

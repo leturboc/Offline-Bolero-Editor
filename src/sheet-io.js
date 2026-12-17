@@ -317,6 +317,20 @@
       const bp = (cfg.beltpacks ? cfg.beltpacks.list : []).find((b) => key(b.name) === K); if (bp) return { type: 1, id: bp.slot };
       return null;
     };
+    // canaux NSA qui sortent une partyline en permanence (onglet Always-On du canal : Listen › partyline)
+    for (const r of req.nsa) {
+      if (!Array.isArray(r.alwaysOn) || isNaN(r.pair)) continue;
+      const io = (cfg.io ? cfg.io.list : []).find((x) => key(x.name) === key(r.name)); if (!io) continue;
+      const out = (cfg.audio ? cfg.audio.list : []).filter((c) => c.dev === io.id && c.ch === r.pair - 1 && (c.type === 6 || c.type === 3));
+      if (!out.length) { if (r.alwaysOn.length) err(r.ref, 'écoute permanente : seulement sur un canal Output ou 4-Wire'); continue; }
+      const ds = [];
+      for (const name of r.alwaysOn) { const d = findDest('listen', name); if (!d || ![2, 3, 5].includes(d.type)) err(r.ref + ', sortie', `« ${name} » introuvable (partyline, 4-Wire ou Input)`); else ds.push(d); }
+      for (const c of out) {
+        const cur = C.channelAlwaysOn(cfg, c); if (!cur) { err(r.ref, `canal « ${c.name} » : réglages non lisibles`); continue; }
+        if (cur.length === ds.length && cur.every((d, j) => d.type === ds[j].type && d.id === ds[j].id)) continue;
+        C.setChannelAlwaysOn(cfg, c, ds); c.ts = C.nowTs(); rep.updated.push('Canal ' + c.name);
+      }
+    }
     const allowed = { tal: [2], talk: [1, 2, 3, 6], tl: [1, 2, 3], listen: [1, 2, 3, 5], monitor: [1, 2, 3, 5] };
     if (req.profiles.length && !cfg.profiles) err('Profiles', 'partie du fichier non lisible');
     else for (const r of req.profiles) {

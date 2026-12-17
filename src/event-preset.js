@@ -2,7 +2,7 @@
  * Bolero Offline Editor — créateur de config par modèles (captation, conférence, congrès ITC…)
  *
  * Un modèle décrit une config type, entièrement modifiable :
- *   { title, network, partylines:[{name}], nsa:[{nsa, pair, type, name, out}],
+ *   { title, network, partylines:[{name}], nsa:[{nsa, pair, type, name, out, ao:[partyline sortie en permanence]}],
  *     profiles:[{name, bpName, count, keys:[7 × {f, d, m}], ao:[noms écoutés en permanence (onglet Always-On)]}] }
  *   f = '' | tal | talk | tl | listen | monitor | reply | beep ; d = destination (nom) ; m = null (défaut) | 0 Momentary | 1 Latching | 2 Auto
  * toRequest() le transforme en demande (même format que l'import tableur), appliquée par SheetIO.applyRequest.
@@ -59,7 +59,7 @@
   function toRequest(t) {
     const req = { network: { name: String(t.network || 'EVENEMENT').trim().slice(0, 32) || 'EVENEMENT' }, partylines: [], profiles: [], nsa: [], beltpacks: [], ignored: [], warnings: check(t) };
     for (const p of t.partylines) if (String(p.name || '').trim()) req.partylines.push({ name: p.name.trim(), enabled: p.enabled !== false, showOnReply: p.showOnReply !== false, ref: 'Modèle, Partyline ' + p.name });
-    for (const x of t.nsa) if (String(x.nsa || '').trim()) req.nsa.push({ name: x.nsa.trim(), ip: '', pair: +x.pair, type: x.type, nameA: x.name || '', nameB: x.out || '', ref: `Modèle, ${x.nsa} paire ${x.pair}` });
+    for (const x of t.nsa) if (String(x.nsa || '').trim()) { const n = { name: x.nsa.trim(), ip: '', pair: +x.pair, type: x.type, nameA: x.name || '', nameB: x.out || '', ref: `Modèle, ${x.nsa} paire ${x.pair}` }; if (Array.isArray(x.ao) && x.type !== 'Input only') n.alwaysOn = x.ao.map((v) => String(v || '').trim()).filter(Boolean); req.nsa.push(n); }
     for (const p of t.profiles) {
       if (!String(p.name || '').trim()) continue;
       const ek = effKeys(t, p);
@@ -95,6 +95,7 @@
       if (!(x.pair >= 1 && x.pair <= MAX_IEM)) w.push(`${x.nsa} : paire ${x.pair} (1 à 6).`);
       if (seen.has(k)) w.push(`${x.nsa} : paire ${x.pair} utilisée deux fois.`); seen.add(k);
       if (!String(x.name || '').trim()) w.push(`${x.nsa} paire ${x.pair} : canal sans nom.`);
+      (x.ao || []).forEach((n) => { if (!t.partylines.some((p) => up(p.name) === up(n))) w.push(`${x.nsa} paire ${x.pair} : la partyline « ${n} » à sortir n'existe pas.`); });
     }
     const dests = destinations(t); const names = new Set(t.profiles.map((p) => up(p.name)));
     if (names.size !== t.profiles.filter((p) => up(p.name)).length) w.push('Deux profils ont le même nom.');
@@ -143,7 +144,7 @@
   function renameDest(t, from, to) {
     if (!up(from) || up(from) === up(to)) return;
     for (const k of [].concat(...t.profiles.map((p) => p.keys), t.common || [])) if (k.d !== SERVICE && up(k.d) === up(from)) k.d = to;
-    for (const p of t.profiles) if (p.ao) p.ao = p.ao.map((n) => (up(n) === up(from) ? to : n));
+    for (const p of [...t.profiles, ...t.nsa]) if (p.ao) p.ao = p.ao.map((n) => (up(n) === up(from) ? to : n));
   }
 
   // ------------------------------------------------------------ modèle <- config ouverte (.bol)
@@ -156,7 +157,9 @@
       const ch = L('audio').filter((c) => c.dev === n.id && c.ch === i); const nm = (ty) => (ch.find((c) => c.type === ty) || {}).name || '';
       const type = C.PAIR_MODES[pr.mode];
       const name = pr.mode === 1 ? nm(5) : pr.mode === 2 ? nm(3) : pr.mode === 3 ? nm(5) : nm(6);
-      t.nsa.push({ nsa: n.name, pair: i + 1, type, name, out: pr.mode === 1 ? nm(6) : '' });
+      const outCh = L('audio').find((c) => c.dev === n.id && c.ch === i && (c.type === 6 || c.type === 3));
+      const ao = ((outCh && C.channelAlwaysOn(cfg, outCh)) || []).filter((d) => d.type === 2).map((d) => C.destName(cfg, d)).filter(Boolean);
+      t.nsa.push(Object.assign({ nsa: n.name, pair: i + 1, type, name, out: pr.mode === 1 ? nm(6) : '' }, ao.length ? { ao } : {}));
     });
     const bps = L('beltpacks');
     for (const p of L('profiles')) {
@@ -235,14 +238,15 @@
       ],
     };
   }
-  // congrès, variante chef ITC : il entend toutes les partylines en permanence (onglet Always-On), ses touches servent à parler
+  // congrès, variante chef ITC : chaque partyline sort sur un canal NSA (Output) vers une petite console de monitoring ;
+  // le beltpack du chef sert à parler
   function congresChef() {
     const t = congres();
-    t.title = 'Congrès + chef ITC (écoute de toutes les partylines)';
+    t.title = 'Congrès + chef ITC (monitoring des partylines sur NSA)';
     const itc = t.profiles.find((p) => p.name === 'ITC');
     itc.name = 'CHEF ITC'; itc.bpName = 'CHEF ITC';
     itc.keys = [K('tal', 'ALL'), K('talk', 'SON'), K('talk', 'LIGHT'), K('talk', 'VIDEO'), K('tl', 'ITC'), K('listen', 'PRGM'), K('reply')];
-    itc.ao = ['SON', 'LIGHT', 'VIDEO', 'REAL', 'TOP', 'CAMERA', 'POURSUITE', 'ITC'];
+    t.partylines.forEach((p, i) => t.nsa.push({ nsa: i < 6 ? 'MONITOR 1' : 'MONITOR 2', pair: (i % 6) + 1, type: 'Output only', name: ('MON ' + p.name).slice(0, 24), out: '', ao: [p.name] }));
     return t;
   }
   const BUILTINS = [captation, congres, congresChef];
@@ -257,7 +261,7 @@
       title: s(x.title || 'Modèle importé', 60), network: s(x.network || 'EVENEMENT'),
       common: (() => { const c = (Array.isArray(x.common) ? x.common : []).slice(0, 7).map(key); while (c.length < 7) c.push(K()); return c; })(),
       partylines: (x.partylines || []).slice(0, 32).map((p) => ({ name: s(p && p.name) })),
-      nsa: (x.nsa || []).slice(0, 60).map((n) => ({ nsa: s(n.nsa, 24), pair: Math.max(1, Math.min(6, parseInt(n.pair, 10) || 1)), type: PAIR_TYPES.includes(n.type) ? n.type : 'Output only', name: s(n.name, 24), out: s(n.out, 24) })),
+      nsa: (x.nsa || []).slice(0, 60).map((n) => Object.assign({ nsa: s(n.nsa, 24), pair: Math.max(1, Math.min(6, parseInt(n.pair, 10) || 1)), type: PAIR_TYPES.includes(n.type) ? n.type : 'Output only', name: s(n.name, 24), out: s(n.out, 24) }, Array.isArray(n.ao) ? { ao: n.ao.slice(0, 4).map((v) => s(v, 24)).filter(Boolean) } : {})),
       profiles: x.profiles.slice(0, 60).map((p) => { const keys = (Array.isArray(p.keys) ? p.keys : []).slice(0, 7).map(key); while (keys.length < 7) keys.push(K()); const o = { name: s(p.name, 24), bpName: s(p.bpName, 24), count: Math.max(0, Math.min(999, parseInt(p.count, 10) || 0)), keys }; if (Array.isArray(p.ao)) o.ao = p.ao.slice(0, 32).map((n) => s(n, 24)).filter(Boolean); return o; }),
     };
   }
