@@ -124,10 +124,17 @@
     { id: 'tl', label: 'Talk & Listen', v10: 3, v11: 3, dest: true },
     { id: 'listen', label: 'Listen', v10: 4, v11: 4, dest: true },
     { id: 'monitor', label: 'Monitor', v10: 5, v11: 5, dest: true },
+    { id: 'monsel', label: 'Monitor Select', v10: 6, v11: 6, dest: false },
+    { id: 'montrig', label: 'Monitor Trigger', v10: 11, v11: 12, dest: true },
+    { id: 'settrig', label: 'Set Trigger', v10: 12, v11: 13, dest: true },
     { id: 'beep', label: 'Notification / Beep Select', v10: 7, v11: 8, dest: false },
     { id: 'reply', label: 'Reply', v10: 8, v11: 9, dest: false },
   ];
   const KEY_MODES = ['Momentary', 'Latching', 'Auto'];
+  const KEY_PRIOS = ['Standard', 'High', 'Low'];
+  // Destinations de type 4 (Menu Shortcut, Toggle, Volume +/-) : valeurs vues sur antenne 3.4.1, liste incomplète
+  const MENU_ITEMS = { 4: 'Audio', 88: 'Silent Mode', 128: 'Main' };
+  const KEY_ACTIONS = ['Keep Mute State', 'Unmute', 'Momentary Unmute'];
   // Types de destination
   const DEST = { NONE: 0, BELTPACK: 1, PARTYLINE: 2, FOURWIRE: 3, INPUT: 5, OUTPUT: 6, TRIG_IN: 7, TRIG_OUT: 8 };
   const DEST_LABEL = { 1: 'Beltpack', 2: 'Partyline', 3: '4-Wire', 5: 'Input', 6: 'Output', 7: 'Trigger In', 8: 'Trigger Out' };
@@ -155,56 +162,78 @@
   }
 
   // ---------------------------------------------------------------- touches + liste "Audio Usage"
+  // Entrée : type, id, z (u16, sans doute un volume), flags (u8), puis un octet par bit levé dans flags
+  // (vu sur antenne 3.4.1 : flags 0x04 → 1 octet, 0x05 → 2, 0x81 → 2, 0x01 → 1).
+  const popcount = (x) => { let n = 0; for (; x; x >>= 1) n += x & 1; return n; };
   function readAudioUsage(r) {
     const n = r.u16(); const list = [];
-    for (let i = 0; i < n; i++) list.push({ type: r.u8(), id: r.u16(), z: r.u16(), flags: r.varint(), last: r.u8() });
+    for (let i = 0; i < n; i++) {
+      const e = { type: r.u8(), id: r.u16(), z: r.u16(), flags: r.u8() };
+      e.vals = Array.from(r.bytes(popcount(e.flags)));
+      list.push(e);
+    }
     return list;
+  }
+  // valeurs par bit (ordre croissant des bits), 1 par défaut pour un bit nouvellement levé
+  function fitVals(e, oldFlags, oldVals) {
+    const byBit = {}; let j = 0;
+    for (let b = 0; b < 8; b++) if (oldFlags & (1 << b)) byBit[b] = (oldVals || [])[j++];
+    const vals = [];
+    for (let b = 0; b < 8; b++) if (e.flags & (1 << b)) vals.push(byBit[b] ?? 1);
+    e.vals = vals; return e;
   }
   function writeAudioUsage(w, list) {
     w.u16(list.length);
-    for (const e of list) { w.u8(e.type); w.u16(e.id); w.u16(e.z); w.varint(e.flags); w.u8(e.last); }
+    for (const e of list) {
+      const vals = e.vals && e.vals.length === popcount(e.flags) ? e.vals : fitVals(Object.assign({}, e), 0, []).vals;
+      w.u8(e.type); w.u16(e.id); w.u16(e.z); w.u8(e.flags); w.bytes(vals);
+    }
   }
   function readKeys(r, v11) {
     const keys = [];
     for (let k = 0; k < 7; k++) {
-      const key = { func: r.u8(), mode: r.u8(), prio: r.u8(), group: r.u8(), dests: [] };
-      const n = r.u8();
-      for (let i = 0; i < n; i++) {
-        const t = v11 ? r.u16() : r.u8();
-        key.dests.push(t ? { type: t, id: r.u16() } : { type: 0, id: 0 });
-      }
+      // func, mode, priorité (0 Standard, 1 High, 2 Low), key group (0 Off, 1-5),
+      // action touche mutée (0 Keep Mute State, 1 Unmute, 2 Momentary Unmute), puis UNE destination
+      const key = { func: r.u8(), mode: r.u8(), prio: r.u8(), group: r.u8(), action: r.u8(), dests: [] };
+      const t = v11 ? r.u16() : r.u8();
+      key.dests.push(t ? { type: t, id: r.u16() } : { type: 0, id: 0 });
+      if (key.mode > 2 || key.prio > 2 || key.group > 5 || key.action > 2 || t > 8) throw new Error('touche ' + (k + 1) + ' illisible');
       keys.push(key);
     }
     return keys;
   }
   function writeKeys(w, keys, v11) {
     for (const k of keys) {
-      w.u8(k.func); w.u8(k.mode); w.u8(k.prio); w.u8(k.group); w.u8(k.dests.length);
-      for (const d of k.dests) { if (v11) w.u16(d.type); else w.u8(d.type); if (d.type) w.u16(d.id); }
+      const d = (k.dests && k.dests[0]) || { type: 0, id: 0 };
+      w.u8(k.func); w.u8(k.mode); w.u8(k.prio || 0); w.u8(k.group || 0); w.u8(k.action ?? 1);
+      if (v11) w.u16(d.type); else w.u8(d.type); if (d.type) w.u16(d.id);
     }
   }
   // Recalcule la liste "Audio Usage" à partir des touches (comme le fait l'interface Riedel) :
   //  bit 0 = utilisé par une touche, bit 7 = écoute permanente (Talk - Always Listen), autres bits conservés.
+  const AUDIO_DEST_TYPES = [1, 2, 3, 5, 6]; // vu sur antenne : Menu (4) et Triggers (7, 8) n'entrent pas dans la liste
   function rebuildAudioUsage(oldList, keys) {
     const map = new Map();
-    for (const e of oldList) map.set(e.type + ':' + e.id, Object.assign({}, e, { flags: e.flags & ~0x81 }));
+    const old = new Map();
+    for (const e of oldList) { old.set(e.type + ':' + e.id, e); map.set(e.type + ':' + e.id, Object.assign({}, e, { flags: e.flags & ~0x81 })); }
     for (const k of keys) {
       if (!k.func) continue;
       for (const d of k.dests) {
-        if (!d.type) continue;
+        if (!AUDIO_DEST_TYPES.includes(d.type)) continue;
         const key = d.type + ':' + d.id;
         let e = map.get(key);
-        if (!e) { e = { type: d.type, id: d.id, z: 0, flags: 0, last: 1 }; map.set(key, e); }
+        if (!e) { e = { type: d.type, id: d.id, z: 0, flags: 0 }; map.set(key, e); }
         e.flags |= 0x01;
         if (k.func === 2 && d.type === DEST.PARTYLINE) e.flags |= 0x80;
       }
     }
+    for (const [key, e] of map) { const o = old.get(key); fitVals(e, o ? o.flags : 0, o ? o.vals : []); }
     return [...map.values()].filter((e) => e.flags !== 0)
       .sort((a, b) => a.type - b.type || a.id - b.id);
   }
   function emptyKeys(v11) {
     const keys = [];
-    for (let i = 0; i < 7; i++) keys.push({ func: i === 6 ? (v11 ? 9 : 8) : 0, mode: 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] });
+    for (let i = 0; i < 7; i++) keys.push({ func: i === 6 ? (v11 ? 9 : 8) : 0, mode: 0, prio: 0, group: 0, action: 1, dests: [{ type: 0, id: 0 }] });
     return keys;
   }
 
@@ -279,12 +308,13 @@
   }
   // L'en-tête d'un beltpack commence par son identifiant interne (u16) : croissant, mais pas forcément
   // continu (0,1,2… dans un réseau neuf ; 6,7,8,10… après des suppressions). Les touches "Beltpack" y font référence.
-  function looksLikeBpStart(b, q, prevSlot, lenient) {
+  function looksLikeBpStart(b, q, prevSlot, lenient, v11) {
     if (!lenient && !bpTailBefore(b, q)) return false;
     try {
       const r = new Reader(b, q);
       const slot = r.u16(); if (slot <= prevSlot || slot > prevSlot + 1000) return false;
       r.bytes(8); r.bytes(32); r.u16(); const name = r.str8(); r.u16(); readAudioUsage(r);
+      if (!lenient) readKeys(r, v11); // touches plausibles (lève une erreur sinon)
       return !/[\x00-\x1f]/.test(name) && (!lenient || name.length > 0);
     } catch (e) { return false; }
   }
@@ -315,7 +345,7 @@
       const slot = (b[start] << 8) | b[start + 1];
       let end = -1;
       if (i === n - 1) end = tombStart;
-      else for (let q = start + 60; q < tombStart; q++) if (looksLikeBpStart(b, q, slot, lenient)) { end = q; break; }
+      else for (let q = start + 60; q < tombStart; q++) if (looksLikeBpStart(b, q, slot, lenient, v11)) { end = q; break; }
       if (end < 0) throw new Error('Beltpacks : impossible de délimiter le beltpack n°' + (i + 1));
       const raw = b.slice(start, end);
       const e = { raw, slot };
@@ -548,7 +578,7 @@
   function removeRefs(cfg, pred) {
     const scrub = (e) => {
       if (!e.ok) return;
-      for (const k of e.keys) if (k.dests.some((d) => d.type && pred(d))) { k.func = 0; k.mode = 0; k.prio = 0; k.group = 0; k.dests = [{ type: 0, id: 0 }]; }
+      for (const k of e.keys) if (k.dests.some((d) => d.type && pred(d))) { k.func = 0; k.mode = 0; k.prio = 0; k.group = 0; k.action = 1; k.dests = [{ type: 0, id: 0 }]; }
       e.audio = e.audio.filter((a) => !pred(a));
     };
     if (cfg.profiles) cfg.profiles.list.forEach(scrub);
@@ -676,7 +706,7 @@
     cfg.triggers.list = cfg.triggers.list.filter((t) => t.dev !== dev);
     cfg.audio.tomb = cfg.audio.tomb.filter((t) => t.dev !== dev); cfg.audio.tomb.push({ dev, ts: nowTs() });
     cfg.triggers.tomb = cfg.triggers.tomb.filter((t) => t.dev !== dev); cfg.triggers.tomb.push({ dev, ts: nowTs() });
-    removeRefs(cfg, (d) => d.type >= 3 && d.type <= 8 && (d.id >> 8) === dev);
+    removeRefs(cfg, (d) => d.type >= 3 && d.type <= 8 && d.type !== 4 && (d.id >> 8) === dev);
   }
   function ipToStr(b) { return b[0] + '.' + b[1] + '.' + b[2] + '.' + b[3]; }
 
@@ -685,6 +715,8 @@
     if (!d || !d.type) return '';
     if (d.type === DEST.PARTYLINE) { const p = cfg.partylines && cfg.partylines.list.find((x) => x.id === d.id); return p ? p.name : 'PL ' + d.id; }
     if (d.type === DEST.BELTPACK) { const b = cfg.beltpacks && cfg.beltpacks.list.find((x) => x.slot === d.id); return b ? b.name : 'BP ' + d.id; }
+    if (d.type === DEST.TRIG_IN || d.type === DEST.TRIG_OUT) { const t = cfg.triggers && cfg.triggers.list.find((x) => x.type === d.type && ((x.dev << 8) | x.idx) === d.id); return t ? t.name : (d.type === 7 ? 'TI ' : 'TO ') + (d.id >> 8) + '/' + ((d.id & 0xff) + 1); }
+    if (d.type === 4) return MENU_ITEMS[d.id] || 'Réglage n°' + d.id;
     const c = cfg.audio && cfg.audio.list.find((x) => x.type === d.type && ((x.dev << 8) | x.ch) === d.id);
     return c ? c.name : (DEST_LABEL[d.type] || 'Type ' + d.type) + ' ' + (d.id >> 8) + '/' + ((d.id & 0xff) + 1);
   }
@@ -753,7 +785,7 @@
             const t = audioMap.get(d.type + ':' + d.id); if (t == null) ok = false; else d.id = t;
           } else ok = false;
         }
-        if (!ok) { keys[ki] = { func: 0, mode: 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] }; rep.cleared.push(name + ' : ' + (ki === 6 ? 'Reply' : 'Key ' + (ki + 1))); }
+        if (!ok) { keys[ki] = { func: 0, mode: 0, prio: 0, group: 0, action: 1, dests: [{ type: 0, id: 0 }] }; rep.cleared.push(name + ' : ' + (ki === 6 ? 'Reply' : 'Key ' + (ki + 1))); }
       }
       p.audio = [];
       setKeys(cfg, p, keys);
@@ -770,7 +802,7 @@
     const gen = plId('GENERAL');
     const made = [];
     const tal = funcCode(cfg, 'tal');
-    const key = (plid, mode = 2) => ({ func: tal, mode, prio: 0, group: 0, dests: [{ type: DEST.PARTYLINE, id: plid }] });
+    const key = (plid, mode = 2) => ({ func: tal, mode, prio: 0, group: 0, action: 1, dests: [{ type: DEST.PARTYLINE, id: plid }] });
     const mk = (name, keysFn) => {
       if (cfg.profiles.list.some((p) => p.name.toUpperCase() === name.toUpperCase())) return;
       const p = addProfile(cfg, name, 0); const keys = JSON.parse(JSON.stringify(p.keys));
@@ -798,7 +830,8 @@
       }
     };
     const L = (c, k) => (c[k] ? c[k].list : []);
-    const keysF = (i) => [i === 6 ? 'Reply' : 'Key ' + (i + 1), (x, c) => (x.ok ? keyText(c, x.keys[i]) || 'None' : '(non lisible)')];
+    const extra = (k) => { const t = []; if (k.prio) t.push(KEY_PRIOS[k.prio] || 'prio ' + k.prio); if (k.group) t.push('Key Group ' + k.group); if ((k.action ?? 1) !== 1) t.push(KEY_ACTIONS[k.action] || 'action ' + k.action); return t.length ? ' [' + t.join(', ') + ']' : ''; };
+    const keysF = (i) => [i === 6 ? 'Reply' : 'Key ' + (i + 1), (x, c) => (x.ok ? (keyText(c, x.keys[i]) || 'None') + extra(x.keys[i]) : '(non lisible)')];
     const K = [0, 1, 2, 3, 4, 5, 6].map(keysF);
     byKey(L(a, 'partylines'), L(b, 'partylines'), opts.byName ? (x) => x.name.trim().toUpperCase() : (x) => x.id, 'Partylines', (x) => x.id + ' ' + x.name, [['Name', (x) => x.name], ['Enabled', (x) => (x.enabled ? 'oui' : 'non')], ['Show on Reply', (x) => (x.showOnReply ? 'oui' : 'non')]]);
     byKey(L(a, 'profiles'), L(b, 'profiles'), opts.byName ? (x) => x.name.trim().toUpperCase() : (x) => x.id, 'Profiles', (x) => x.name, [['Name', (x) => x.name], ['Name (BP)', (x) => x.bpName], ...K, ['Autres réglages (audio, menus…)', (x) => (x.ok ? 'empreinte ' + hash(x.rest) : '')]]);
@@ -833,7 +866,7 @@
 
   const api = {
     crc16xmodem, unpackContainer, packContainer, parseRaw, serializeRaw, clone, load, save, newFromTemplate, makeBlankTemplate,
-    KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
+    KEY_FUNCS_V10, KEY_FUNCS_V11, SAFE_FUNCS, KEY_MODES, KEY_PRIOS, KEY_ACTIONS, DEST, DEST_LABEL, PAIR_MODES, TRIGGER_FORCE, PIN_MODES, BLOCK_NAMES,
     funcCode, funcInfo, addPartyline, removePartyline, addProfile, removeProfile, setKeys, applyProfileToBeltpack,
     propagateProfile, removeBeltpack, setIoMulticast, addIoDevice, removeIoDevice, setPairMode, channelTypeForMode, rebuildAudioUsage,
     emptyKeys, nextFreeId, hex, fromHex, ipToStr, eq, nowTs,

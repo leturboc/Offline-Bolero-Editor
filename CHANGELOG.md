@@ -2,6 +2,14 @@
 
 ## Prochaine version
 
+**Touches : nouveaux réglages, décodés sur antenne (firmware 3.4.1)**
+- Additional Settings de chaque touche : **Priority** (Standard, High, Low), **Key Group** (Off, 1 à 5) et **Action - Muted Key Pressed** (Keep Mute State, Unmute, Momentary Unmute). Ils sont modifiables, et la comparaison de fichiers les affiche.
+- Nouvelles fonctions : **Monitor Select**, **Monitor Trigger** (vers un Trigger In) et **Set Trigger** (vers un Trigger Out).
+- Menu Shortcut, Toggle et Volume Increase / Decrease : leur destination est affichée (Audio, Silent Mode, Main…). Ces touches sont conservées telles quelles.
+
+**Correction importante**
+- Deux cas de beltpack étaient mal relus. Ce sont un beltpack dont une touche a une action « touche mutée » autre que Unmute, et un beltpack appelé directement par un autre (Talk vers un beltpack). Pour ces beltpacks, les touches affichées étaient fausses, et les modifier pouvait écrire un fichier incohérent. C'est corrigé, avec un contrôle de plausibilité de chaque touche à la lecture. Si tu as modifié dans l'outil les touches d'un tel beltpack, refais la manipulation avec cette version.
+
 - Fichier enregistré : en-tête de compression zlib identique à celui des antennes (`78 01`). Purement cosmétique : les données et leur somme de contrôle ne changent pas.
 
 ## 0.1.3

@@ -11,7 +11,7 @@ const sem=(c)=>JSON.stringify({
  au:c.audio&&c.audio.list.map(a=>[a.type,a.dev,a.ch,a.name]),
  tr:c.triggers&&c.triggers.list.map(t=>[t.type,t.dev,t.idx,t.name,t.enabled,t.force])});
 // invariants : chaque touche pointe vers quelque chose qui existe
-const dangling=(c)=>{const bad=[];const ex=(d)=>{if(!d.type)return true;if(d.type===2)return c.partylines.list.some(p=>p.id===d.id);if(d.type===1)return c.beltpacks.list.some(b=>b.slot===d.id);if(d.type>=3&&d.type<=6)return c.audio.list.some(a=>a.type===d.type&&((a.dev<<8)|a.ch)===d.id);return true;};
+const dangling=(c)=>{const bad=[];const ex=(d)=>{if(!d.type)return true;if(d.type===2)return c.partylines.list.some(p=>p.id===d.id);if(d.type===1)return c.beltpacks.list.some(b=>b.slot===d.id);if(d.type===7||d.type===8)return c.triggers.list.some(t=>t.type===d.type&&((t.dev<<8)|t.idx)===d.id);if([3,5,6].includes(d.type))return c.audio.list.some(a=>a.type===d.type&&((a.dev<<8)|a.ch)===d.id);return true;};
  for(const e of [...c.profiles.list,...c.beltpacks.list])if(e.ok)for(const k of e.keys)for(const d of k.dests)if(!ex(d))bad.push(e.name+' '+JSON.stringify(d));return bad;};
 (async()=>{let fails=0;
 for(const f of process.argv.slice(3)){
@@ -23,10 +23,13 @@ for(const f of process.argv.slice(3)){
   addPr:()=>{if(c.profiles.list.length<40)C.addProfile(c,pick(NAMES),pick(c.profiles.list).id)},
   rmPr:()=>{const l=c.profiles.list.filter(p=>p.id);if(l.length)C.removeProfile(c,pick(l).id)},
   keys:()=>{const e=pick([...c.profiles.list,...c.beltpacks.list].filter(x=>x.ok));if(!e)return;const keys=JSON.parse(JSON.stringify(e.keys));
-   const i=Math.floor(rnd()*6);const fid=pick(['tal','talk','tl','listen','monitor','none']);
+   const i=Math.floor(rnd()*6);const fid=pick(['tal','talk','tl','listen','monitor','none','monsel','montrig','settrig']);
    const dests=[...c.partylines.list.map(p=>({type:2,id:p.id})),...c.audio.list.map(a=>({type:a.type,id:(a.dev<<8)|a.ch})),...c.beltpacks.list.map(b=>({type:1,id:b.slot}))];
-   if(fid==='none'||!dests.length)keys[i]={func:0,mode:0,prio:0,group:0,dests:[{type:0,id:0}]};
-   else keys[i]={func:C.funcCode(c,fid),mode:Math.floor(rnd()*3),prio:0,group:0,dests:[pick(dests)]};
+   const tg=c.triggers.list.filter(t=>t.type===(fid==='montrig'?7:8)).map(t=>({type:t.type,id:(t.dev<<8)|t.idx}));
+   if(fid==='monsel'){keys[i]={func:C.funcCode(c,fid),mode:0,prio:0,group:0,action:1,dests:[{type:0,id:0}]};}
+   else if((fid==='montrig'||fid==='settrig')){if(tg.length)keys[i]={func:C.funcCode(c,fid),mode:Math.floor(rnd()*3),prio:0,group:0,action:1,dests:[pick(tg)]};}
+   else if(fid==='none'||!dests.length)keys[i]={func:0,mode:0,prio:0,group:0,action:1,dests:[{type:0,id:0}]};
+   else keys[i]={func:C.funcCode(c,fid),mode:Math.floor(rnd()*3),prio:Math.floor(rnd()*3),group:Math.floor(rnd()*6),action:Math.floor(rnd()*3),dests:[pick(dests)]};
    C.setKeys(c,e,keys);if(c.profiles.list.includes(e))C.propagateProfile(c,e);},
   apply:()=>{const b=pick(c.beltpacks.list);if(b)C.applyProfileToBeltpack(c,b,pick(c.profiles.list).id)},
   rmBP:()=>{if(c.beltpacks.list.length>2)C.removeBeltpack(c,Math.floor(rnd()*c.beltpacks.list.length))},

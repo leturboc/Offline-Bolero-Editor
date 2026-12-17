@@ -14,7 +14,7 @@ for (const f of files) {
   const pl = C.addPartyline(cfg.partylines.list.length < 12 ? cfg : (C.removePartyline(cfg, cfg.partylines.list.at(-1).id), cfg), 'TEST PL');
   const pr = C.addProfile(cfg, 'TEST PROFIL', 0);
   const keys = C.emptyKeys(cfg.v11);
-  keys[0] = { func: C.funcCode(cfg, 'tal'), mode: 2, prio: 0, group: 0, dests: [{ type: C.DEST.PARTYLINE, id: pl.id }] };
+  keys[0] = { func: C.funcCode(cfg, 'tal'), mode: 2, prio: 0, group: 0, action: 1, dests: [{ type: C.DEST.PARTYLINE, id: pl.id }] };
   C.setKeys(cfg, pr, keys);
   if (cfg.beltpacks.list[0]) C.applyProfileToBeltpack(cfg, cfg.beltpacks.list[0], pr.id);
   const nsa = C.addIoDevice(cfg, 'NSA TEST');

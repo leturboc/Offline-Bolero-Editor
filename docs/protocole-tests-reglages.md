@@ -28,6 +28,25 @@ Envoie-moi tous les fichiers ensemble, avec la version du firmware. Les fichiers
 
 ---
 
+## Où on en est (antenne BL-ANT-1010-19G, firmware 3.4.1-15)
+
+- **A** : en partie fait. L'antenne accepte un fichier de l'outil (partylines, profils et touches conservés tels quels). L'enregistrement des beltpacks et l'auto-assignation des User ID sont compris. Reste : renvoyer le Save après Upload d'un fichier de l'outil qui renomme des beltpacks, et le test A05 (Upload d'un fichier sans beltpack).
+- **B** : décodé et modifiable dans l'outil (Priority, Key Group, Action - Muted Key Pressed). L'outil reproduit l'antenne à l'octet près.
+- **C** : décodé. Monitor Select, Monitor Trigger, Set Trigger et Talk / Listen vers un beltpack sont modifiables. Menu Shortcut, Toggle et Volume Increase / Decrease sont lus et conservés, mais pas encore modifiables. Reste à faire, voir **C bis** ci-dessous.
+
+### C bis. Pour rendre Menu Shortcut, Toggle et Volume modifiables
+
+| ✓ | Fichier | Key 2 = |
+|---|---|---|
+| ☐ | `Cb01_menu_<nom>.bol`… | Menu Shortcut, un fichier par menu proposé (note le nom de chacun) |
+| ☐ | `Cb10_toggle_<nom>.bol`… | Toggle, un fichier par réglage proposé |
+| ☐ | `Cb20_volplus_key1.bol` | Volume Increase avec **Key 1 seul** à ON (Main OFF) |
+| ☐ | `Cb21_volplus_reply.bol` | Volume Increase avec **Reply Key seul** à ON |
+| ☐ | `Cb22_volplus_bt_line_side.bol` | Volume Increase avec **Bluetooth + Line Input + Sidetone** à ON |
+| ☐ | `Cb23_volplus_tout.bol` | Volume Increase avec **tout** à ON |
+
+Note aussi le **nom de la fonction n°7** : elle est dans la liste Function, entre Monitor Select et Notification / Beep.
+
 ## Priorité 1 : le plus utile
 
 ### A. Acceptation des fichiers de l'outil

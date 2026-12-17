@@ -696,6 +696,7 @@ function destOptions() {
   L('partylines').forEach((p) => o.push({ type: 2, id: p.id, label: p.name, group: 'Partylines' }));
   L('beltpacks').forEach((b) => o.push({ type: 1, id: b.slot, label: `${b.name} (ID ${b.uid})`, group: 'Beltpacks' }));
   L('audio').forEach((c) => o.push({ type: c.type, id: (c.dev << 8) | c.ch, label: `${c.name}`, group: 'Audio Channels (' + C.DEST_LABEL[c.type] + ')' }));
+  L('triggers').forEach((t) => o.push({ type: t.type, id: (t.dev << 8) | t.idx, label: `${t.name}`, group: C.DEST_LABEL[t.type] || 'Triggers' }));
   return o;
 }
 function destAllowed(funcId, type) {
@@ -703,12 +704,16 @@ function destAllowed(funcId, type) {
   if (funcId === 'talk') return [1, 2, 3, 6].includes(type);
   if (funcId === 'tl') return [1, 2, 3].includes(type);
   if (funcId === 'listen' || funcId === 'monitor') return [1, 2, 3, 5].includes(type);
-  return true;
+  if (funcId === 'montrig') return type === 7;
+  if (funcId === 'settrig') return type === 8;
+  return ![7, 8].includes(type);
 }
 function destLabel(d) {
   if (!d || !d.type) return '—';
   const o = destOptions().find((x) => x.type === d.type && x.id === d.id);
-  return o ? o.label : `${C.DEST_LABEL[d.type] || 'Type ' + d.type} #${d.id} (introuvable)`;
+  if (o) return o.label;
+  if (d.type === 4) return C.destName(cfg, d);
+  return `${C.DEST_LABEL[d.type] || 'Type ' + d.type} #${d.id} (introuvable)`;
 }
 const openAdd = new Set();
 // Onglet "Keys" : cadres Key 1…6 et Reply, comme la page web (Function, Destination / Source, Additional Settings)
@@ -719,7 +724,8 @@ function keysTab(entity, body, mark, redraw) {
     const fi = C.funcInfo(cfg, k.func);
     const funcSel = `<select data-k="${i}" data-f="func">${C.SAFE_FUNCS.filter((f) => i === 6 ? ['none', 'reply'].includes(f.id) || f.id === fi.id : true).map((f) => `<option value="${f.id}" ${f.id === fi.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}${fi.raw ? `<option value="${fi.id}" selected>${esc(fi.label)}</option>` : ''}</select>`;
     let dest = '';
-    if (fi.dest && fi.id !== 'none') {
+    if (fi.raw && k.dests[0] && k.dests[0].type === 4) dest = fr('Destination', `<span class="ro">${esc(C.destName(cfg, k.dests[0]))} (conservée)</span>`);
+    else if (fi.dest && fi.id !== 'none') {
       const d0 = k.dests[0] || { type: 0, id: 0 }, cur = d0.type ? `${d0.type}:${d0.id}` : '';
       const groups = {}; opts.filter((o) => fi.raw || destAllowed(fi.id, o.type)).forEach((o) => (groups[o.group] = groups[o.group] || []).push(o));
       const known = opts.some((o) => `${o.type}:${o.id}` === cur);
@@ -729,8 +735,9 @@ function keysTab(entity, body, mark, redraw) {
     const isOpen = openAdd.has(i);
     const add = fi.id === 'none' ? '' : `<div class="addset ${isOpen ? 'open' : ''}" data-add="${i}">Additional Settings</div>${isOpen ? `
       ${fr('Mode', `<select data-k="${i}" data-f="mode">${C.KEY_MODES.map((m, j) => `<option value="${j}" ${k.mode === j ? 'selected' : ''}>${m}</option>`).join('')}${k.mode > 2 ? `<option value="${k.mode}" selected>Mode ${k.mode}</option>` : ''}</select>`)}
-      ${fr('Priority', `<span class="ro">${k.prio === 0 ? 'Standard' : 'valeur ' + k.prio + ' (conservée)'}</span>`)}
-      ${fr('Key Group', `<span class="ro">${k.group === 0 ? 'Off' : 'valeur ' + k.group + ' (conservée)'}</span>`)}` : ''}`;
+      ${fr('Priority', `<select data-k="${i}" data-f="prio">${C.KEY_PRIOS.map((m, j) => `<option value="${j}" ${k.prio === j ? 'selected' : ''}>${m}</option>`).join('')}</select>`)}
+      ${fr('Key Group', `<select data-k="${i}" data-f="group">${['Off', 1, 2, 3, 4, 5].map((m, j) => `<option value="${j}" ${k.group === j ? 'selected' : ''}>${m}</option>`).join('')}</select>`)}
+      ${fr('Action - Muted Key Pressed', `<select data-k="${i}" data-f="action">${C.KEY_ACTIONS.map((m, j) => `<option value="${j}" ${(k.action ?? 1) === j ? 'selected' : ''}>${m}</option>`).join('')}</select>`)}` : ''}`;
     return grp(names[i], fr('Function', funcSel) + dest + add);
   };
   const K = entity.keys;
@@ -745,11 +752,11 @@ function keysTab(entity, body, mark, redraw) {
       k.func = C.funcCode(cfg, s.value);
       if (!info.dest) k.dests = [{ type: 0, id: 0 }];
       else if (k.dests[0] && k.dests[0].type && !destAllowed(info.id, k.dests[0].type)) k.dests = [{ type: 0, id: 0 }];
-      if (s.value === 'none') { k.mode = 0; k.prio = 0; k.group = 0; } else if (s.value === 'tal' && k.mode === 0) k.mode = 2;
+      if (s.value === 'none') { k.mode = 0; k.prio = 0; k.group = 0; k.action = 1; } else if (s.value === 'tal' && k.mode === 0) k.mode = 2;
     } else if (f === 'dest') {
       const [t, id] = s.value ? s.value.split(':').map(Number) : [0, 0];
       k.dests = [t ? { type: t, id } : { type: 0, id: 0 }].concat(k.dests.slice(1));
-    } else if (f === 'mode') k.mode = +s.value;
+    } else if (f === 'mode' || f === 'prio' || f === 'group' || f === 'action') k[f] = +s.value;
     C.setKeys(cfg, entity, keys); mark(); redraw();
   });
 }
@@ -1446,7 +1453,7 @@ PAGES.matrix = () => {
     const r = rows[+td.dataset.r], c = cols[+td.dataset.c], e = r.e;
     const isHere = (k) => k.func && k.dests.some((d) => d.type === c.type && d.id === c.id);
     const cur = e.keys.findIndex((k, j) => j < 6 && isHere(k));
-    const blank = () => ({ func: 0, mode: 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] });
+    const blank = () => ({ func: 0, mode: 0, prio: 0, group: 0, action: 1, dests: [{ type: 0, id: 0 }] });
     const commit = (keys) => {
       C.setKeys(cfg, e, keys);
       if (r.kind === 'p') { e.ts = C.nowTs(); const n = C.propagateProfile(cfg, e); if (n) toast(`Profil « ${e.name} » : appliqué à ${n} beltpack(s)`); }
@@ -1458,7 +1465,7 @@ PAGES.matrix = () => {
       const old = cur >= 0 ? keys[cur] : null;
       if (cur >= 0 && cur !== i) keys[cur] = blank();
       const keepMode = old && C.funcInfo(cfg, old.func).id === fid ? old.mode : null;
-      keys[i] = { func: C.funcCode(cfg, fid), mode: keepMode ?? (fid === 'tal' ? 2 : 0), prio: (old || keys[i]).prio || 0, group: (old || keys[i]).group || 0, dests: [{ type: c.type, id: c.id }] };
+      keys[i] = { func: C.funcCode(cfg, fid), mode: keepMode ?? (fid === 'tal' ? 2 : 0), prio: (old || keys[i]).prio || 0, group: (old || keys[i]).group || 0, action: (old || keys[i]).action ?? 1, dests: [{ type: c.type, id: c.id }] };
       commit(keys);
     };
     const keyName = (j) => { const k = e.keys[j]; if (!k.func) return 'libre'; const t = C.keyText(cfg, k); return t.length > 34 ? t.slice(0, 33) + '…' : t; };
@@ -1711,7 +1718,7 @@ const TUTO = {
   sheetio: '',
   matrix: `<h3>Matrice de routage</h3><p>Vue d'ensemble : une ligne par profil (et par beltpack si tu l'actives), une colonne par Partyline et par canal NSA.</p>
     <h4>Utilisation</h4><ul><li>Clic sur une case : choisis la fonction (Talk - Always Listen, Talk, Talk &amp; Listen, Listen, Monitor), puis <b>la touche</b> : Auto (la touche actuelle ou la 1re libre) ou Key 1 à 6. Une touche déjà prise est remplacée (son contenu est affiché).</li><li>Clic sur une case remplie : changer la fonction, <b>Déplacer sur une autre touche</b>, ou <b>Retirer</b>.</li><li>« 2·TAL » = Key 2 en Talk - Always Listen.</li></ul>
-    <h4>Bon à savoir</h4><p>Comme dans la page web, modifier un profil l'applique à tous ses beltpacks. Pour régler le mode (Momentary, Latching, Auto) ou la priorité, passe par <b>Profiles › Edit › Keys</b>.</p>`,
+    <h4>Bon à savoir</h4><p>Comme dans la page web, modifier un profil l'applique à tous ses beltpacks. Pour régler le mode (Momentary, Latching, Auto), la priorité, le Key Group ou l’action touche mutée, passe par <b>Profiles › Edit › Keys</b>.</p>`,
   sheet: `<h3>Fiche de config</h3><p>Récapitulatif à imprimer ou à enregistrer en PDF : Partylines, touches de chaque profil, NSA, beltpacks, plan d'appairage et contrôle de cohérence.</p><p>Bouton <b>Imprimer / Enregistrer en PDF</b>, puis « Enregistrer au format PDF » dans la fenêtre d'impression.</p>`,
   guide: `<h3>Après l'import</h3><p>Suis les étapes dans l'ordre. Pense à sauvegarder la config existante des antennes (<b>Save Net Config</b>) avant d'importer : l'import écrase la config sans confirmation.</p>`,
 };

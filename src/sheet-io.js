@@ -334,8 +334,8 @@
         const k = parseKeyCell(cell);
         if (k.keep) return;
         if (k.error) { err(where, `« ${cell} » : ${k.error}`); return; }
-        if (k.fid === 'none') { keys[i] = { func: 0, mode: 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] }; return; }
-        if (k.fid === 'reply' || k.fid === 'beep') { keys[i] = { func: C.funcCode(cfg, k.fid), mode: k.mode ?? 0, prio: 0, group: 0, dests: [{ type: 0, id: 0 }] }; return; }
+        if (k.fid === 'none') { keys[i] = { func: 0, mode: 0, prio: 0, group: 0, action: 1, dests: [{ type: 0, id: 0 }] }; return; }
+        if (k.fid === 'reply' || k.fid === 'beep') { keys[i] = { func: C.funcCode(cfg, k.fid), mode: k.mode ?? 0, prio: 0, group: 0, action: 1, dests: [{ type: 0, id: 0 }] }; return; }
         if (i === 6) { err(where, 'la touche Reply n\'accepte que Reply ou None'); return; }
         if (!k.dest) { err(where, `« ${cell} » : destination manquante`); return; }
         let d = findDest(k.fid === 'auto' ? 'tal' : k.fid, k.dest);
@@ -348,7 +348,7 @@
         if (!d) { err(where, `destination « ${k.dest} » introuvable (ni Partyline, ni canal NSA, ni beltpack)`); return; }
         if (k.fid === 'auto') k.fid = d.type === 2 ? 'tal' : d.type === 5 ? 'listen' : d.type === 6 ? 'talk' : 'tl';
         if (!allowed[k.fid].includes(d.type)) { err(where, `${SHORT[k.fid]} n'est pas possible vers ${C.DEST_LABEL[d.type]} « ${k.dest} »`); return; }
-        keys[i] = { func: C.funcCode(cfg, k.fid), mode: k.mode ?? DEFAULT_MODE[k.fid] ?? 0, prio: keys[i].prio || 0, group: keys[i].group || 0, dests: [d] };
+        keys[i] = { func: C.funcCode(cfg, k.fid), mode: k.mode ?? DEFAULT_MODE[k.fid] ?? 0, prio: keys[i].prio || 0, group: keys[i].group || 0, action: keys[i].action ?? 1, dests: [d] };
       });
       // profil identique : on n'y touche pas (sinon les réglages propres à chaque beltpack seraient écrasés)
       const same = (a, b) => a.func === b.func && a.mode === b.mode && a.dests.length === b.dests.length && a.dests.every((d, j) => d.type === b.dests[j].type && (d.type === 0 || d.id === b.dests[j].id));
@@ -382,7 +382,7 @@
     const cellOf = (k) => {
       const fi = C.funcInfo(cfg, k.func);
       if (fi.id === 'none') return '';
-      if (fi.raw) return '(conservé) ' + C.keyText(cfg, k);
+      if (fi.raw || !SHORT[fi.id]) return '(conservé) ' + C.keyText(cfg, k);
       const dest = k.dests.filter((d) => d.type).map((d) => C.destName(cfg, d)).join(', ');
       const def = DEFAULT_MODE[fi.id] ?? 0;
       return SHORT[fi.id] + (dest ? ' ' + dest : '') + (k.mode !== def && C.KEY_MODES[k.mode] ? ' (' + C.KEY_MODES[k.mode] + ')' : '');
